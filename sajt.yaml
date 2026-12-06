@@ -2,7 +2,7 @@
 # Sajten läser filen vid varje bygge; Claude läser den när en prompt säger "adressen i sajt.yaml".
 namn: Daphne                        # sajtens namn – i fliken, menyn och på PDF:erna
 agare: 'Louise'                     # ditt namn – står på one-pagers och i kalenderfilen
-adress: 'https://noterat.example.se'  # sajtens adress, utan / sist (din egen domän eller workers.dev-adressen)
+adress: 'https://daphne.lou-dufwa.workers.dev'  # sajtens adress, utan / sist (din egen domän eller workers.dev-adressen)
 epost: 'lou.dufwa@gmail.com'                         # dit Claude skickar morgonbriefen och agenternas larm (Gmail-kopplingen)
 github: 'LouiseDL/Daphne'          # repot på GitHub, t.ex. 'dittkonto/noterat' – för länkarna till filerna på sidan Agenter
 hallbarhet_lista: ''                # adressen till fondbolagets publicerade uteslutningslista – agenten Hållbarhet läser den (frivilligt)
