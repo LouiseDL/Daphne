@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daphne – Aktietips</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Daphne</h1>
+      <p class="tagline">Enkla aktierekommendationer för den långsiktiga spararen</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h2>Veckans aktieförslag</h2>
+      <p>Här är ett urval bolag som vi tycker är intressanta för ett långsiktigt sparande.
+        Filtrera på kategori för att hitta det som passar dig.</p>
+      <div class="filters" role="group" aria-label="Filtrera aktier">
+        <button class="filter active" data-filter="alla">Alla</button>
+        <button class="filter" data-filter="sverige">Sverige</button>
+        <button class="filter" data-filter="global">Globalt</button>
+        <button class="filter" data-filter="utdelning">Utdelning</button>
+        <button class="filter" data-filter="tillvaxt">Tillväxt</button>
+      </div>
+    </section>
+
+    <section id="stocks" class="grid" aria-live="polite"></section>
+
+    <section class="tips">
+      <h2>Tre tumregler</h2>
+      <ol>
+        <li><strong>Sprid riskerna.</strong> Äg flera bolag i olika branscher och länder.</li>
+        <li><strong>Tänk långsiktigt.</strong> Aktier passar pengar du inte behöver de närmaste 5 åren.</li>
+        <li><strong>Håll nere avgifterna.</strong> Låga courtage och fondavgifter gör stor skillnad över tid.</li>
+      </ol>
+    </section>
+
+    <aside class="disclaimer">
+      <strong>Observera:</strong> Innehållet på den här sidan är endast i informationssyfte och utgör inte
+      finansiell rådgivning. Historisk avkastning är ingen garanti för framtida avkastning. Värdet på
+      aktier kan både öka och minska och du kan förlora hela det investerade beloppet. Gör alltid din
+      egen analys innan du investerar.
+    </aside>
+  </main>
+
+  <footer>
+    <div class="wrap">© 2026 Daphne</div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
