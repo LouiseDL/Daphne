@@ -3,8 +3,9 @@
    stora tal, Source Serif 4 i löptexten och Inter i siffror, tabeller och menyer. Alltid ljust. Typsnitten ligger på
    sajten själv (public/fonter/, SIL Open Font License) – ingenting hämtas utifrån.
    Vinrött är märkets accent (halsbandet, linjer, etiketter, numreringen) och står aldrig på ett tal som visar plus
-   eller minus. Färg i övrigt används fritt där den betyder något – status, kategorier, grafer, markeringar – i
-   färgskalan nedan (--fg-*), dämpade och tryckta toner. Status visas alltid med form, färg och ord – aldrig bara färg. */
+   eller minus. Färger som har en regel för hur de ska se ut – statusfärgerna, markeringarnas rött och grönt, den gula
+   innehavsmarkeringen, flikfärgerna, textfärgerna i anteckningarna – behåller sina värden. Färg i övrigt används fritt
+   där den betyder något, i färgskalan nedan (--fg-*). Status visas alltid med form, färg och ord – aldrig bara färg. */
 
 @font-face { font-family: 'Bodoni Moda'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Bodoni Moda'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-italic.woff2') format('woff2'); }
@@ -44,20 +45,20 @@
   --line: #ded7c8;
   --line-strong: #c4b9a6;
   --grey: #8a857c;
-  --mark: #f1e2a8; /* gul markering för innehav */
+  --mark: #f3e1a0; /* gul markering för innehav, i guld */
   --mark-ink: var(--grafit);
 
-  /* Status – egna färger, skilda från vinrött: tegelrött (minus, åtgärd), grönt (plus, ljuspunkt) och saffran
-     ("se upp", bevaka). */
-  --red: #b8351a;
+  /* Status – färgerna som har en regel behåller sina värden från början: rött (minus, åtgärd, 🔴), bärnsten (se upp,
+     bevaka, 🟡) och grönt (plus, ljuspunkt). De är egna och skilda från märkets vinrött. */
+  --red: #a8321f;
   --green: #2a7448;
-  --amber: #8a5a12; /* text */
-  --amber-fill: #c8902a; /* linjer, kanter och ytor */
+  --amber: #8f5600;
+  --amber-fill: #bf7700;
 
   /* Färgskalan för det som betyder något – kategorier, grafer, markeringar, taggar. Alla regnbågens färger går bra
      där de har en poäng, i de här dämpade, tryckta tonerna som lirar med papperet, svart och vinrött. Textfärger,
      minst 4,5:1 mot papperet. */
-  --fg-rod: #b8351a;
+  --fg-rod: #a8321f;
   --fg-orange: #a8561c;
   --fg-gul: #7d6410;
   --fg-gul-yta: #e9d58a;
@@ -2646,9 +2647,9 @@ a.punkt-ref:hover {
     --brun: #8c1c22;
     --massing: #8c1c22;
     --massing-text: #8c1c22;
-    --amber: #8a5a12;
-    --amber-fill: #c8902a;
-    --red: #a8301a;
+    --amber: #7f4c00;
+    --amber-fill: #bf7700;
+    --red: #9a2a19;
     --green: #1e6b35;
     --line: #d1d5db;
     --line-strong: #9ca3af;
