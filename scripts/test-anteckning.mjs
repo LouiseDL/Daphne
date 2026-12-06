@@ -1,6 +1,6 @@
 // Test av anteckningarna i Workern (typ anteckning, worker/inlagg.js) utan nätet: byggInlagg, filnamnet och filen för en
 // anteckning – ny, ändrad, borttagen – och det som ska stoppas. Kör från repots rot:  node scripts/test-anteckning.mjs
-// Anteckningarna sparas direkt i repot (mina ord), aldrig genom bufferten. Hela Workern prövas av test-dagbok.mjs.
+// Anteckningarna sparas direkt i repot (mina ord), aldrig genom bufferten. Workern byggs med npx wrangler deploy --dry-run.
 import assert from 'node:assert/strict';
 import YAML from 'yaml';
 import { byggInlagg, filnamn, fil } from '../worker/inlagg.js';

@@ -68,35 +68,12 @@ const veckaNu = dennaVecka(u.nu);
 const plan = await veckoplan(veckaNu);
 // Flaggorna på startsidan: Åtgärd först, sedan Bevaka, sist Ljuspunkt.
 const flaggOrdning = ['atgard', 'bevaka', 'ljuspunkt'];
+// Kom igång står hopfälld under omslaget (sedan 6 december 2026) med nästa punkt synlig – omslaget först.
 const ki = komIgang();
+const nastaKi = ki.punkter.find((p) => !p.klar);
 const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) => flaggOrdning.indexOf(a.typ) - flaggOrdning.indexOf(b.typ)) : [];
 ---
 <Base titel={SAJTEN.namn} aktiv="idag" sokbar={false} bred innehall={false} magasin>
-  {
-    !ki.klart && (
-      <details class="sektion komigang sans" aria-label="Kom igång" open={ki.klara < ki.alla - 1}>
-        <summary>
-          <h2>Kom igång med {SAJTEN.namn}</h2>
-          <span class="ki-rakna">{ki.klara} av {ki.alla} klara</span>
-        </summary>
-        <p class="ki-ingress">
-          Punkterna bockas av sig själva när det som behövs finns i repot. Det enklaste är att skriva <em>"hjälp mig komma igång"</em> till
-          Claude – då tas en punkt i taget. Hela vägen står i <a href="/handbok/kom-igang/">Kom igång</a>.
-        </p>
-        <ol class="ki-lista">
-          {ki.punkter.map((p) => (
-            <li class={p.klar ? 'ki-klar' : ''}>
-              <span class="ki-bock" aria-hidden="true">{p.klar ? '✓' : ''}</span>
-              <div>
-                <a href={p.lank}><strong>{p.titel}</strong></a> <span class="ki-lage">{p.lage}</span>
-                {!p.klar && <div class="ki-sag">Säg till Claude: <em>"{p.sag}"</em></div>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </details>
-    )
-  }
   <div class="startsidan" id="startsidan">
   <div class="omslag" aria-label="Läget">
     {
@@ -183,6 +160,33 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
     </div>
   </div>
   <Drift />
+  {
+    !ki.klart && (
+      <details class="komigang sans" aria-label="Kom igång">
+        <summary>
+          <h2>Kom igång med {SAJTEN.namn}</h2>
+          <span class="ki-rakna">
+            {ki.klara} av {ki.alla} klara{nastaKi && <> · nästa: <strong>{nastaKi.titel}</strong></>}
+          </span>
+        </summary>
+        <p class="ki-ingress">
+          Punkterna bockas av sig själva när det som behövs finns i repot. Det enklaste är att skriva <em>"hjälp mig komma igång"</em> till
+          Claude – då tas en punkt i taget. Hela vägen står i <a href="/handbok/kom-igang/">Kom igång</a>.
+        </p>
+        <ol class="ki-lista">
+          {ki.punkter.map((p) => (
+            <li class={p.klar ? 'ki-klar' : ''}>
+              <span class="ki-bock" aria-hidden="true">{p.klar ? '✓' : ''}</span>
+              <div>
+                <a href={p.lank}><strong>{p.titel}</strong></a> <span class="ki-lage">{p.lage}</span>
+                {!p.klar && <div class="ki-sag">Säg till Claude: <em>"{p.sag}"</em></div>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </details>
+    )
+  }
 
 
   <div class="start">
@@ -414,6 +418,8 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
   }
   .ark--svart :global(.las-mer) {
     color: var(--paper);
+    align-self: flex-start;
+    margin: -10px 0 0;
   }
   .ark-foreg {
     color: rgba(246, 243, 236, 0.7);
@@ -479,7 +485,7 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
     background: var(--paper);
   }
   .ark--oversyn {
-    justify-content: space-between;
+    justify-content: flex-start;
   }
   .ark-framsteg {
     display: block;
@@ -643,10 +649,13 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
     color: var(--gron);
     font-size: 0.92rem;
   }
-  .komigang summary { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; cursor: pointer; list-style: none; }
+  .komigang summary { display: flex; align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 0.3rem 1rem; cursor: pointer; list-style: none; }
   .komigang summary::-webkit-details-marker { display: none; }
-  .komigang summary h2 { margin: 0; }
-  .ki-rakna { color: var(--dampat, #83857d); font-size: 0.9rem; white-space: nowrap; }
+  .komigang summary h2 { margin: 0; font-size: 1.15rem; }
+  .komigang summary::after { content: 'Visa'; margin-left: auto; font-size: 0.8rem; text-decoration: underline; text-underline-offset: 0.2em; color: var(--ink-2); }
+  .komigang[open] summary::after { content: 'Dölj'; }
+  .komigang[open] summary { margin-bottom: 0.4rem; }
+  .ki-rakna { color: var(--dampat, #83857d); font-size: 0.9rem; }
   .ki-ingress { margin: 0.6rem 0 0.8rem; }
   .ki-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.55rem; }
   .ki-lista li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.4rem; align-items: start; }
@@ -656,7 +665,7 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
   .ki-lage { color: var(--dampat, #83857d); }
   .ki-sag { font-size: 0.9rem; margin-top: 0.15rem; }
   .komigang {
-    margin: 0 0 1.5rem;
+    margin: 1.2rem 0 1.5rem;
     padding: 1rem 1.25rem;
     border: 1px solid var(--line);
     border-left: 4px solid var(--gron, #141414);
