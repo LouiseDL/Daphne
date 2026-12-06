@@ -3,7 +3,7 @@
 namn: Daphne                        # sajtens namn – i fliken, menyn och på PDF:erna
 agare: 'Louise'                     # ditt namn – står på one-pagers och i kalenderfilen
 adress: 'https://noterat.example.se'  # sajtens adress, utan / sist (din egen domän eller workers.dev-adressen)
-epost: ''                           # dit Claude skickar morgonbriefen och agenternas larm (Gmail-kopplingen)
+epost: 'lou.dufwa@gmail.com'                         # dit Claude skickar morgonbriefen och agenternas larm (Gmail-kopplingen)
 github: 'LouiseDL/Daphne'          # repot på GitHub, t.ex. 'dittkonto/noterat' – för länkarna till filerna på sidan Agenter
 hallbarhet_lista: ''                # adressen till fondbolagets publicerade uteslutningslista – agenten Hållbarhet läser den (frivilligt)
 motto: ['Gräv där du står.']   # raden bredvid märket överst – ändra eller töm
