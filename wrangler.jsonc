@@ -33,7 +33,15 @@
   // DATABASERNA: D1, KV och Vectorize läggs in här av arbetsflödet Cloudflare-uppsättning
   // (Actions i GitHub, Kom igång steg 5) när de skapats. Utan dem fungerar sajten, men utan sökningen på betydelse,
   // knappen PDF och bufferten (markeringar sparas då direkt i repot).
-  // <bindningar>
+  "vectorize": [
+    { "binding": "SOK_INDEX", "index_name": "daphne-sok" }
+  ],
+  "kv_namespaces": [
+    { "binding": "SOK_KV", "id": "8fe8fd811a734a87bd9d0eef1969a082" }
+  ],
+  "d1_databases": [
+    { "binding": "BUFFERT", "database_name": "daphne-buffert", "database_id": "ef0548a2-ba22-4fc3-b720-1b63ac70977e" }
+  ],
   "triggers": {
     "crons": ["* * * * *"]
   },
