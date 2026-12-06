@@ -293,9 +293,31 @@ p {
   .topp:not(.topp--magasin) .ordmarke .motto {
     display: none;
   }
+  /* Startsidan på mobilen: det kompakta huvudet, så att omslaget med briefen börjar högst upp */
+  .topp--magasin .topp-band .topp-inner {
+    padding-top: 12px;
+    padding-bottom: 4px;
+  }
+  .topp--magasin .ordmarke {
+    display: flex;
+  }
+  .topp--magasin .ordmarke .genvagar {
+    order: 0;
+  }
+  .topp--magasin .ordmarke .logga,
+  .topp--magasin .ordmarke a.hem {
+    flex-direction: row;
+  }
   .topp--magasin .ordmarke .ordmarke-hund {
-    width: 80px;
-    height: 59px;
+    width: 44px;
+    height: 33px;
+  }
+  .topp--magasin .ordmarke .ordmarke-namn {
+    font-size: 1.45rem;
+    letter-spacing: 0.08em;
+  }
+  .topp--magasin .ordmarke .motto {
+    display: none;
   }
 }
 .ordmarke .sok-lank {
@@ -660,10 +682,34 @@ p {
   max-height: 80vh;
   overflow-y: auto;
 }
+/* Huvudmenyns grupper: på datorn i raden som förut (display: contents); på mobilen en rad att svepa i, med ⋯ fast
+   till höger utanför rullningen, så att listan under den inte klipps. Kanten tonar ut där fler val finns. */
+.nav-rull {
+  display: contents;
+}
 @media (max-width: 640px) {
   .nav {
-    gap: 0 14px;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0 10px;
     font-size: 0.74rem;
+  }
+  .nav-rull {
+    display: flex;
+    gap: 0 16px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    padding-right: 24px;
+  }
+  .nav-rull::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-mer {
+    flex: none;
   }
 }
 /* Undermenyn: gruppens sidor som flikar under huvudmenyn */

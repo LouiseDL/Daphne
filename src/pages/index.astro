@@ -71,6 +71,8 @@ const flaggOrdning = ['atgard', 'bevaka', 'ljuspunkt'];
 // Kom igång står hopfälld under omslaget (sedan 6 december 2026) med nästa punkt synlig – omslaget först.
 const ki = komIgang();
 const nastaKi = ki.punkter.find((p) => !p.klar);
+// Fem saker i briefrutan på mobilen: de tre första, bara pilen och den feta början ("↓ **AI-kedjan föll i fredags**").
+const femKort = (senaste?.data.fem_saker ?? []).slice(0, 3).map((x: string) => (x.match(/^\s*[↑↓→]?\s*\*\*[^*]+\*\*/)?.[0] ?? x).replace(/:\*\*$/, '**'));
 const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) => flaggOrdning.indexOf(a.typ) - flaggOrdning.indexOf(b.typ)) : [];
 ---
 <Base titel={SAJTEN.namn} aktiv="idag" sokbar={false} bred innehall={false} magasin>
@@ -84,6 +86,11 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
             <a href={url.dag(senaste.id)}>{senaste.data.omslag ?? briefTitel(senaste)}</a>
           </h1>
           {senaste.data.ingress ? <p class="ark-ingress ingress--kort">{senaste.data.ingress}</p> : utdrag && <p class="ark-ingress">{utdrag}…</p>}
+          {ny && senaste.data.fem_saker && senaste.data.fem_saker.length > 0 && (
+            <div class="ark-fem">
+              <FemSaker saker={femKort} />
+            </div>
+          )}
           <p class="ark-fot">
             <a class="ark-las" href={url.dag(senaste.id)}>Läs briefen →</a>
             {d.dagar[1] && (
@@ -498,22 +505,62 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
     height: 100%;
     background: var(--svart);
   }
+  /* De tre första av fem saker i briefrutan – bara på mobilen, där rutan Fem saker då inte visas */
+  .ark-fem {
+    display: none;
+  }
   @media (max-width: 900px) {
-    .ark--brief,
-    .ark--vin,
-    .ark--brief ~ .ark--vitt {
-      grid-column: 1 / -1;
-    }
     .ark--brief {
+      grid-column: 1 / -1;
       grid-row: auto;
       min-height: 0;
       padding: 28px 24px;
     }
-  }
-  @media (min-width: 560px) and (max-width: 900px) {
     .ark--vin,
     .ark--brief ~ .ark--vitt {
       grid-column: span 6;
+    }
+  }
+  @media (max-width: 640px) {
+    .omslag {
+      gap: 10px;
+      margin-top: 0;
+    }
+    .ark {
+      padding: 18px;
+    }
+    .ark--brief {
+      gap: 14px;
+      padding: 24px 20px;
+    }
+    .ark-namn {
+      font-size: 1.55rem;
+    }
+    .ark-tal {
+      font-size: 2.4rem;
+    }
+    .ark-fem {
+      display: block;
+      border-top: 1px solid rgba(246, 243, 236, 0.25);
+      padding-top: 10px;
+    }
+    .ark-fem :global(ol.fem) {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+    .ark-fem :global(ol.fem > li::marker) {
+      color: #e9a3a7;
+    }
+    .ark-fem :global(a) {
+      color: var(--paper);
+    }
+    .omslag-rad > .ark--fem {
+      display: none;
+    }
+    .omslag-rad {
+      gap: 10px;
     }
   }
   @media print {

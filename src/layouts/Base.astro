@@ -20,8 +20,8 @@ interface Props {
   laddaOm?: boolean;
   /** Bolaget sidan gäller (bolagssidan, en anteckning om ett bolag): genvägen Anteckna öppnar rutan för det bolaget. */
   anteckningBolag?: string;
-  /** Magasinshuvudet: märket och namnet stort och centrerat, som på ett magasinsomslag (startsidan). Alla andra sidor
-   *  har det kompakta huvudet – liten Daphne, namnet och mottot på en rad. */
+  /** Magasinshuvudet: märket och namnet stort och centrerat, som på ett magasinsomslag (startsidan, på datorn och
+   *  surfplattan). Alla andra sidor – och startsidan på mobilen – har det kompakta huvudet: liten Daphne och namnet. */
   magasin?: boolean;
 }
 type Aktiv =
@@ -271,7 +271,9 @@ const byggdIso = INNEHALL;
       </div>
       <div class="topp-inner">
         <nav class="nav" aria-label="Huvudmeny">
-          {grupper.map((g) => <a href={g.href} aria-current={aktivGrupp?.id === g.id ? 'page' : undefined}>{g.namn}</a>)}
+          <div class="nav-rull">
+            {grupper.map((g) => <a href={g.href} aria-current={aktivGrupp?.id === g.id ? 'page' : undefined}>{g.namn}</a>)}
+          </div>
           <details class="nav-mer">
             <summary class:list={{ aktuell: [...ovrigt, ...verktyg].some((n) => n.id === aktivId) }} aria-label="Mer">⋯</summary>
             <div class="nav-mer-lista">
@@ -327,6 +329,15 @@ const byggdIso = INNEHALL;
         <span>Beslut, översyn, åtgärd …</span>
       </a>
     </div>
+    <script>
+      // Menyn på mobilen är en rad att svepa i: den valda gruppen rullas fram, så att den syns också när den ligger
+      // längst till höger (Logg).
+      {
+        const rull = document.querySelector<HTMLElement>('.nav-rull');
+        const vald = rull?.querySelector<HTMLElement>('[aria-current="page"]');
+        if (rull && vald && rull.scrollWidth > rull.clientWidth) rull.scrollLeft = Math.max(0, vald.offsetLeft - rull.offsetLeft - 16);
+      }
+    </script>
     <script>
       // Portföljväljaren (menyn Portfölj): valet gäller på alla portföljsidor. Det sparas i webbläsaren bara när jag
       // trycker på väljaren (eller byter portfölj i simuleringen); en adress med ?portfolj= visar den portföljen den gången
