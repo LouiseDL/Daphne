@@ -1,0 +1,8 @@
+// Inställningar för Cloudflare Workers. Sidans filer ligger i mappen "public".
+{
+  "name": "daphne",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
