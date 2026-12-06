@@ -2,9 +2,9 @@
    Formspråket: ljust papper, svart tryck och vinrött som enda accent – som ett modemagasin. Bodoni Moda i rubriker och
    stora tal, Source Serif 4 i löptexten och Inter i siffror, tabeller och menyer. Alltid ljust. Typsnitten ligger på
    sajten själv (public/fonter/, SIL Open Font License) – ingenting hämtas utifrån.
-   Vinrött är dekor och märke (halsbandet, linjer, etiketter, numreringen) och står aldrig på ett tal som visar plus
-   eller minus. Statusfärgerna (rött, bärnsten, grönt) är egna och skilda från märkesfärgerna, och status visas alltid
-   med form, färg och ord – aldrig bara färg. */
+   Vinrött är märkets accent (halsbandet, linjer, etiketter, numreringen) och står aldrig på ett tal som visar plus
+   eller minus. Färg i övrigt används fritt där den betyder något – status, kategorier, grafer, markeringar – i
+   färgskalan nedan (--fg-*), dämpade och tryckta toner. Status visas alltid med form, färg och ord – aldrig bara färg. */
 
 @font-face { font-family: 'Bodoni Moda'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Bodoni Moda'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-italic.woff2') format('woff2'); }
@@ -47,12 +47,24 @@
   --mark: #f1e2a8; /* gul markering för innehav */
   --mark-ink: var(--grafit);
 
-  /* Status – medvetet skilda från vinrött: tegelrött, grönt och en dämpad ockra för "se upp" (ingen orange – den
-     följer papperets och sandens toner) */
+  /* Status – egna färger, skilda från vinrött: tegelrött (minus, åtgärd), grönt (plus, ljuspunkt) och saffran
+     ("se upp", bevaka). */
   --red: #b8351a;
   --green: #2a7448;
-  --amber: #6f5c31;
-  --amber-fill: #a8915e;
+  --amber: #8a5a12; /* text */
+  --amber-fill: #c8902a; /* linjer, kanter och ytor */
+
+  /* Färgskalan för det som betyder något – kategorier, grafer, markeringar, taggar. Alla regnbågens färger går bra
+     där de har en poäng, i de här dämpade, tryckta tonerna som lirar med papperet, svart och vinrött. Textfärger,
+     minst 4,5:1 mot papperet. */
+  --fg-rod: #b8351a;
+  --fg-orange: #a8561c;
+  --fg-gul: #7d6410;
+  --fg-gul-yta: #e9d58a;
+  --fg-gron: #2a7448;
+  --fg-turkos: #26706c;
+  --fg-bla: #2f5d8a;
+  --fg-lila: #6b4c8a;
 
   --display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
   --serif: 'Source Serif 4', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
@@ -1987,12 +1999,11 @@ a.bolag-lank:hover {
 .flaggkort--atgard .flaggkort-typ {
   color: var(--red);
 }
-/* Bevaka i tryckets svart – Åtgärd i statusrött och Ljuspunkt i grönt står ut mot det */
 .flaggkort--bevaka {
-  border-left-color: var(--svart) !important;
+  border-left-color: var(--amber-fill) !important;
 }
 .flaggkort--bevaka .flaggkort-typ {
-  color: var(--svart);
+  color: var(--amber);
 }
 .flaggkort--ljuspunkt {
   border-left-color: var(--green) !important;
@@ -2635,8 +2646,8 @@ a.punkt-ref:hover {
     --brun: #8c1c22;
     --massing: #8c1c22;
     --massing-text: #8c1c22;
-    --amber: #6f5c31;
-    --amber-fill: #a8915e;
+    --amber: #8a5a12;
+    --amber-fill: #c8902a;
     --red: #a8301a;
     --green: #1e6b35;
     --line: #d1d5db;
