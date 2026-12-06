@@ -52,10 +52,10 @@
   // ANTHROPIC_API_KEY (samma ställe) är nyckeln till Claude-API:t för knapparna Granska med Claude och
   // Fråga Claude; utan den säger knapparna att nyckeln saknas.
   "vars": {
-    "SKRIVARE": "<din e-postadress, samma som du loggar in med i Access>",
-    "ACCESS_TEAM": "<ditt-team>.cloudflareaccess.com",
-    "ACCESS_AUD": "<Application Audience (AUD) Tag från Access-applikationen>",
-    "GITHUB_REPO": "<ditt-github-konto>/<repots namn>",
+    "SKRIVARE": "lou.dufwa@gmail.com",
+    "ACCESS_TEAM": "gentle-dawn-8407.cloudflareaccess.com",
+    "ACCESS_AUD": "4875295a8e75d410a6004438cbc288efe350e4378c70a974939f316dd173e0ed",
+    "GITHUB_REPO": "LouiseDL/Daphne",
     "GITHUB_GREN": "main",
     "SOK_BATCH": "16"
   }
