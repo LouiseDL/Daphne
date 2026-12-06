@@ -1,18 +1,18 @@
 ---
 titel: Förstudie
-version: '2.14'
-datum: 2026-12-03
+version: '2.15'
+datum: 2026-12-06
 bygger_pa: 'The Humble Kelly Process – deep-dive-prompten v2 (compact), AlphaSense-versionen; v1.6 av den här prompten'
 per_dag: 2
 prioritet: 1
-ersatter: 'v2.13 (2026-12-02)'
+ersatter: 'v2.14 (2026-12-03)'
 ---
 
-# Förstudie – bolagen på analyslistan, kort (prompt v2.14)
+# Förstudie – bolagen på analyslistan, kort (prompt v2.15)
 
 > **Mallen:** prompten kommer från en färdig uppsättning och nämner ibland källor, verktyg eller mappar som inte är kopplade här. Saknas något: hoppa över den delen och säg det i en rad. Ändra prompten med "uppdatera prompten: …" i chatten.
 
-*Komplett och självständig version 2.14. Underagenternas uppdrag står i rollfilerna i `prompter/forstudie/` – en per roll, och `gemensamt.md` för alla. Vad som ändrats i varje version står i `prompter/historik/forstudie.md` och under prompten på sajten – historiken behöver inte läsas för att följa prompten. Den fullständiga genomgången av ett bolag görs sedan v2.0 av djupdykningen (`prompter/djupdykning.md`) – på bolagen jag tagit till Djupanalys.*
+*Komplett och självständig version 2.15. Underagenternas uppdrag står i rollfilerna i `prompter/forstudie/` – en per roll, och `gemensamt.md` för alla. Vad som ändrats i varje version står i `prompter/historik/forstudie.md` och under prompten på sajten – historiken behöver inte läsas för att följa prompten. Den fullständiga genomgången av ett bolag görs sedan v2.0 av djupdykningen (`prompter/djupdykning.md`) – på bolagen jag tagit till Djupanalys.*
 
 ## Formen ur mina kommentarer
 
@@ -59,7 +59,7 @@ Slutsatsen ska gå att ta till sig på några minuter, och hela förstudien på 
 5. **Commit och push.** En commit för körningen – förstudierna, graferna och sidorna som sparats lokalt; sidorna som arbetsflödet Presentationsbilder hämtat har det redan committat: "Förstudie ÅÅÅÅ-MM-DD: Bolag A, Bolag B", med en rad per bolag i brödtexten – slutsatsen och sammanfattningen. `git pull --rebase` och `git push` till `main`. Aldrig force-push, aldrig omskriven historik.
 6. **Avsluta** med en rad per bolag – slutsatsen, sammanfattningen, granskarens dom (och om skrivaren sade emot en invändning), antalet rättade fel och länken `<adress>/forstudie/<filens id>/` – och kända luckor.
 
-**Schemalagd körning** (varje dag 13.49, när inga andra körningar går). Ingen kan svara: inga frågor, inga mail och inga utkast. Kopplingarna är GitHub-åtkomsten (också för arbetsflödet Presentationsbilder), webbsökningen och webbhämtningen och Google Drive (bara läsa) – och till och med 16 december 2026 Quartr (bara läsa, om den finns i körningen; avsnittet Underlag). Kräver en hämtning ett godkännande som inte kommer: vänta inte – ta en annan källa och skriv luckan.
+**Schemalagd körning** (varje dag 13.49, när inga andra körningar går). Ingen kan svara: inga frågor, inga mail och inga utkast. Kopplingarna är GitHub-åtkomsten (också för arbetsflödet Presentationsbilder), webbsökningen och webbhämtningen och Google Drive (bara läsa) – och Quartr (bara läsa, om den finns i körningen; avsnittet Underlag). Kräver en hämtning ett godkännande som inte kommer: vänta inte – ta en annan källa och skriv luckan.
 
 ## Underlag (läs i denna ordning – det som räcker för sållningen)
 
@@ -76,14 +76,14 @@ Har jag ägt bolaget: vad var tesen, och hur gick det? Står bolaget i `bevaknin
 4. **Offentliga register:** insynshandeln de senaste tolv månaderna (FI:s insynsregister, SEC Form 4, brittiska PDMR-meddelanden) och storägarna.
 5. **Webben:** kursen, börsvärdet och multiplarna med datum och källa (bolagets IR-sida, börsen, Marketscreener eller motsvarande), analytikernas estimat där de finns fritt, och det senaste årets nyheter om bolaget och ledningen i etablerade källor.
 
-### Tillfälligt till och med 16 december 2026 – rapporterna och rapportcallet ur Quartr
+### Rapporterna och rapportcallet ur Quartr
 
-*Ett prov under min testperiod hos Quartr (sedan v2.13). Gäller körningar till och med 16 december 2026. Från 17 december hoppas avsnittet över och punkt 3 gäller som den står, tills jag säger annat.*
+*Sedan v2.13 som prov, tills vidare sedan v2.15 (6 december 2026): gäller alla körningar tills jag säger annat.*
 
 Finns Quartr-kopplingen i körningen (verktygen som börjar med `mcp__Quartr__`) hämtas bolagets egna dokument i punkt 3 **därifrån i första hand och av sig självt** – jag behöver inte be om det. Ramen är densamma: fem sidor, och det som bara är intressant hör till djupdykningen.
 
 - **Bolaget (du som samordnar, innan sifferläsaren startas).** `search_companies` på ISIN eller ticker, annars namnet, och kontrollera namn, land och ticker mot raden i `ko.json` – gissa aldrig ett id, och hellre inget bolag än fel bolag. Lista sedan dokumenten (`list_documents`) och rapporttillfällena (`list_events`) och spara `quartr.md` i arbetsmappen: bolagets id och, för vart och ett av dokumenten nedan, titeln, dagen och `documentId` eller `eventId`. Underagenterna läser ur Quartr med de numren; har en underagent inte verktygen hämtar du texten åt den till filer i arbetsmappen.
-- **Det som hämtas:** den senaste årsredovisningen, de fyra senaste kvartalsrapporterna och den senaste presentationen (`read_document`, i sin helhet – fortsätt med `nextPage`), och **transkriptet från det senaste rapportcallet** (`read_transcript`, hela, med frågestunden). Transkriptet läses under provet alltid när Quartr har det – inte bara när det finns fritt. Är kapitalmarknadsdagen nyare än rapportpresentationen och säger mer tas den i stället.
+- **Det som hämtas:** den senaste årsredovisningen, de fyra senaste kvartalsrapporterna och den senaste presentationen (`read_document`, i sin helhet – fortsätt med `nextPage`), och **transkriptet från det senaste rapportcallet** (`read_transcript`, hela, med frågestunden). Transkriptet läses alltid när Quartr har det – inte bara när det finns fritt. Är kapitalmarknadsdagen nyare än rapportpresentationen och säger mer tas den i stället.
 - **Vem som läser** är som förut: sifferläsaren räkningarna i rapporterna, skrivaren texten, presentationen och transkriptet. `get_financials` får ersätta sammanställningen på webben (sifferläsarens tredje källa), märkt *Quartr* och avstämd mot årsredovisningen som andra sammanställningar. Bolagets egna rapporter går före.
 - **Källan är dokumentet, inte Quartr.** Noten anger dokumentet, dagen och sidan – för callet rapporttillfället, dagen och vem som sade det – och länkar till adressen Quartr lämnar (`url`). Bevisreglerna gäller oförändrade, och texten nämner aldrig hur underlaget hämtades.
 - **Bilderna** hämtas som förut (avsnittet Bilder ur källorna): Quartr ger texten, inte sidorna som bild.

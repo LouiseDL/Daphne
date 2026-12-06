@@ -1,17 +1,17 @@
 ---
 titel: Djupdykning
-version: '2.12'
-datum: 2026-12-02
-ersatter: 'v2.11 (2026-12-01)'
+version: '2.13'
+datum: 2026-12-06
+ersatter: 'v2.12 (2026-12-02)'
 bygger_pa: 'The Humble Kelly Process – deep-dive-prompten v2 (compact), AlphaSense-versionen; förstudieprompten v1.6'
 per_dag: 1
 ---
 
-# Djupdykning – bolagen i Djupanalys genom hela Humble Kelly-processen (prompt v2.12)
+# Djupdykning – bolagen i Djupanalys genom hela Humble Kelly-processen (prompt v2.13)
 
 > **Mallen:** prompten kommer från en färdig uppsättning och nämner ibland källor, verktyg eller mappar som inte är kopplade här. Saknas något: hoppa över den delen och säg det i en rad. Ändra prompten med "uppdatera prompten: …" i chatten.
 
-*Komplett och självständig version 2.12. Underagenternas uppdrag står i rollfilerna i `prompter/djupdykning/` – en per roll, och `gemensamt.md` för alla. Vad som ändrats i varje version står i `prompter/historik/djupdykning.md` och under prompten på sajten – historiken behöver inte läsas för att följa prompten. Sållningen av bolagen på analyslistan görs av förstudien (`prompter/forstudie.md`); djupdykningen tar vid när jag tagit ett bolag till Djupanalys.*
+*Komplett och självständig version 2.13. Underagenternas uppdrag står i rollfilerna i `prompter/djupdykning/` – en per roll, och `gemensamt.md` för alla. Vad som ändrats i varje version står i `prompter/historik/djupdykning.md` och under prompten på sajten – historiken behöver inte läsas för att följa prompten. Sållningen av bolagen på analyslistan görs av förstudien (`prompter/forstudie.md`); djupdykningen tar vid när jag tagit ett bolag till Djupanalys.*
 
 ## Formen ur mina kommentarer
 
@@ -69,7 +69,7 @@ Slutsatsen ska gå att ta till sig på några minuter; resten är hela analysen 
 5. **Commit och push.** En commit för körningen – djupdykningarna, graferna och sidorna som sparats lokalt; sidorna som arbetsflödet Presentationsbilder hämtat har det redan committat: "Djupdykning ÅÅÅÅ-MM-DD: Bolag A", med en rad per bolag i brödtexten – slutsatsen och sammanfattningen. `git pull --rebase` och `git push` till `main`. Aldrig force-push, aldrig omskriven historik.
 6. **Avsluta** med en rad per bolag – slutsatsen, sammanfattningen, svaret på min fråga (eller den avgörande frågan) och länken `<adress>/djupdykning/<filens id>/` – och kända luckor, de viktigaste först, som en lista över de dokument som skulle lyfta analysen om jag lägger dem i bolagets mapp i Drive (transkripten, en äldre årsredovisning, ett expertsamtal).
 
-**Schemalagd körning** (varje dag 10.49, när inga andra körningar går). Ingen kan svara: inga frågor, inga mail och inga utkast. Kopplingarna är GitHub-åtkomsten (också för arbetsflödet Presentationsbilder), webbsökningen och webbhämtningen, Google Drive (bara läsa), Third Bridge (bara läsa, om den finns i körningen) och till och med 16 december 2026 Quartr (bara läsa, om den finns i körningen; avsnittet Underlag). Kräver en hämtning ett godkännande som inte kommer: vänta inte – ta en annan källa och skriv luckan.
+**Schemalagd körning** (varje dag 10.49, när inga andra körningar går). Ingen kan svara: inga frågor, inga mail och inga utkast. Kopplingarna är GitHub-åtkomsten (också för arbetsflödet Presentationsbilder), webbsökningen och webbhämtningen, Google Drive (bara läsa), Third Bridge (bara läsa, om den finns i körningen) och Quartr (bara läsa, om den finns i körningen; avsnittet Underlag). Kräver en hämtning ett godkännande som inte kommer: vänta inte – ta en annan källa och skriv luckan.
 
 ## Underlag (läs i denna ordning)
 
@@ -101,14 +101,14 @@ Har jag ägt bolaget: vad var tesen, och hur gick det? Står bolaget i `bevaknin
 6. **Third Bridge (om kopplingen finns, bara läsa):** expertsamtal om bolaget, branschen och ledningen – tidigare anställda, kunder, konkurrenter. Refereras med källa (samtalet och dagen); ett kort citat går bra när expertens formulering bär poängen. Mönster över flera samtal väger tyngre än enskilda åsikter. Går den inte att nå: hoppa över och skriv luckan.
 7. **Webben:** etablerade nyhetskällor och pressarkiv (ledningens bakgrund, tidigare arbetsgivare, kontroverser), konkurrenternas rapporter och branschdata. Kursen, börsvärdet och multiplarna anges med datum och källa (bolagets IR-sida, börsen, Marketscreener, Placera eller motsvarande). Analytikernas estimat och riktkurser bara där de finns fritt, med källa.
 
-### Tillfälligt till och med 16 december 2026 – rapporterna och rapportcallen ur Quartr
+### Rapporterna och rapportcallen ur Quartr
 
-*Ett prov under min testperiod hos Quartr (sedan v2.12). Gäller körningar till och med 16 december 2026. Från 17 december hoppas avsnittet över och punkt 3 och 4 gäller som de står, tills jag säger annat.*
+*Sedan v2.12 som prov, tills vidare sedan v2.13 (6 december 2026): gäller alla körningar tills jag säger annat.*
 
 Finns Quartr-kopplingen i körningen (verktygen som börjar med `mcp__Quartr__`) hämtas bolagets egna dokument (punkt 3) och konkurrenternas (punkt 4) **därifrån i första hand och av sig självt** – jag behöver inte be om det.
 
 - **Bolaget och inventeringen (du som samordnar, steg a).** `search_companies` på ISIN eller ticker, annars namnet, och kontrollera namn, land och ticker mot raden i `ko.json` – gissa aldrig ett id, och hellre inget bolag än fel bolag. Lista dokumenten (`list_documents`, bläddra tills de tre åren är täckta) och rapporttillfällena (`list_events`) och för in dem i `inventering.md` som andra dokument: titeln, dagen, `documentId` eller `eventId`, sidantalet när det framgår och vilken roll som läser. Gör detsamma för de två till fyra konkurrenterna. Underagenterna läser ur Quartr med de numren; har en underagent inte verktygen hämtar du texten åt den till filer i arbetsmappen.
-- **Det som hämtas:** de tre senaste årsredovisningarna, de tolv senaste kvartalsrapporterna med presentationer och kapitalmarknadsdagens presentation (`read_document`, i sin helhet – fortsätt med `nextPage`); **transkripten från de fyra till sex senaste rapportcallen** och från kapitalmarknadsdagen (`read_transcript`, hela, med frågestunden); och konkurrenternas senaste årsredovisning, kvartalsrapport och rapportcall. Transkripten läses under provet alltid när Quartr har dem – inte bara när de finns fritt.
+- **Det som hämtas:** de tre senaste årsredovisningarna, de tolv senaste kvartalsrapporterna med presentationer och kapitalmarknadsdagens presentation (`read_document`, i sin helhet – fortsätt med `nextPage`); **transkripten från de fyra till sex senaste rapportcallen** och från kapitalmarknadsdagen (`read_transcript`, hela, med frågestunden); och konkurrenternas senaste årsredovisning, kvartalsrapport och rapportcall. Transkripten läses alltid när Quartr har dem – inte bara när de finns fritt.
 - **Hela dokument, som förut.** `search_documents` (med bolagets id i `filter`) och `read_transcript` med `query` är till för att hitta var något står och för att följa en fråga bakåt i äldre rapportcall än de fyra till sex – aldrig i stället för att läsa dokumenten i sin helhet. Quartrs sammanfattningar (`get_event_summary`, `get_document_summary`) används inte som källa.
 - **Siffrorna:** bolagets rapporter går före. `get_financials` är en avstämning för sifferläsaren och får fylla år som rapporterna inte räcker till, märkt *Quartr* – kvartalens kassaflöden är ofta ackumulerade, kontrollera perioden.
 - **Källan är dokumentet, inte Quartr.** Noten anger dokumentet, dagen och sidan – för ett call rapporttillfället, dagen och vem som sade det – och länkar till adressen Quartr lämnar (`url`). Bevisreglerna gäller oförändrade, och texten nämner aldrig hur underlaget hämtades.

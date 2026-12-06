@@ -22,9 +22,9 @@ Ni talar inte med varandra; ni lämnar filer, och nästa led läser dem. Det du 
 - **Svara samordnaren kort:** sökvägen till det du lämnat och högst fem rader om det viktigaste och det som saknas. Innehållet står i filen.
 - **Klar är klar:** det du lämnar ska gå att använda utan dig. Pröva det mot *Klar när* i rollfilen innan du svarar.
 
-## Tillfälligt till och med 16 december 2026: Quartr
+## Quartr
 
-Gäller till och med 16 december 2026 – därefter hoppas stycket över. Ligger `quartr.md` i arbetsmappen har samordnaren slagit upp bolaget hos Quartr och listat dokumenten med `documentId` och rapportcallet med `eventId`. Läs då bolagets rapporter och presentation med `mcp__Quartr__read_document` (hela dokumentet – fortsätt med `nextPage`) och transkriptet med `mcp__Quartr__read_transcript` (hela, med frågestunden) i stället för att leta upp dem på webben; sifferläsaren får använda `mcp__Quartr__get_financials` som sammanställning, märkt *Quartr* och avstämd mot årsredovisningen. Källan är dokumentet med dag och sida – för callet rapporttillfället, dagen och vem som sade det – med adressen Quartr lämnar (`url`) i noten. Bara läsa: ändra ingenting hos Quartr (bevakningslistor, sparat, mappar). Saknas filen, verktygen eller ett dokument: hämta som förut, och säg i svaret till samordnaren vad som kom ur Quartr och vad som inte fanns där.
+Gäller tills vidare. Ligger `quartr.md` i arbetsmappen har samordnaren slagit upp bolaget hos Quartr och listat dokumenten med `documentId` och rapportcallet med `eventId`. Läs då bolagets rapporter och presentation med `mcp__Quartr__read_document` (hela dokumentet – fortsätt med `nextPage`) och transkriptet med `mcp__Quartr__read_transcript` (hela, med frågestunden) i stället för att leta upp dem på webben; sifferläsaren får använda `mcp__Quartr__get_financials` som sammanställning, märkt *Quartr* och avstämd mot årsredovisningen. Källan är dokumentet med dag och sida – för callet rapporttillfället, dagen och vem som sade det – med adressen Quartr lämnar (`url`) i noten. Bara läsa: ändra ingenting hos Quartr (bevakningslistor, sparat, mappar). Saknas filen, verktygen eller ett dokument: hämta som förut, och säg i svaret till samordnaren vad som kom ur Quartr och vad som inte fanns där.
 
 ## Formen
 

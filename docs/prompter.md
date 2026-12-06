@@ -8,7 +8,7 @@ Vad som finns i `prompter/` och hur en prompt ändras.
 
 ### "uppdatera prompten: …", "uppdatera månadsprompten: …"
 
-Ändra rätt prompt i `prompter/`, höj versionen i YAML-huvudet och rubriken (morgonbrief 2.27 → 2.28, veckobrev 1.31 → 1.32, månadsbrev 1.8 → 1.9, förstudie 2.14 → 2.15, djupdykning 2.12 → 2.13), skriv det nya i prompten och överst i promptens historik när den har en (`prompter/historik/<prompt>.md` – i dag morgonbriefen, månadsbrevet, förstudien, djupdykningen och analysutkastet; där står bara version och dag i den kursiva raden överst), annars i den kursiva inledningen och commit "<Prompt>-prompt v<version>: <vad>". Visa ändringen i chatten.
+Ändra rätt prompt i `prompter/`, höj versionen i YAML-huvudet och rubriken (morgonbrief 2.27 → 2.28, veckobrev 1.31 → 1.32, månadsbrev 1.8 → 1.9, förstudie 2.15 → 2.16, djupdykning 2.13 → 2.14), skriv det nya i prompten och överst i promptens historik när den har en (`prompter/historik/<prompt>.md` – i dag morgonbriefen, månadsbrevet, förstudien, djupdykningen och analysutkastet; där står bara version och dag i den kursiva raden överst), annars i den kursiva inledningen och commit "<Prompt>-prompt v<version>: <vad>". Visa ändringen i chatten.
 
 ### "uppdatera DCF-granskningsprompten: …"
 
