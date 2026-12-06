@@ -47,11 +47,12 @@
   --mark: #f1e2a8; /* gul markering för innehav */
   --mark-ink: var(--grafit);
 
-  /* Status – medvetet skilda från vinrött: tegelrött med dragning åt orange, grönt och bärnsten */
+  /* Status – medvetet skilda från vinrött: tegelrött, grönt och en dämpad ockra för "se upp" (ingen orange – den
+     följer papperets och sandens toner) */
   --red: #b8351a;
   --green: #2a7448;
-  --amber: #8f5600;
-  --amber-fill: #bf7700;
+  --amber: #6f5c31;
+  --amber-fill: #a8915e;
 
   --display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
   --serif: 'Source Serif 4', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
@@ -1986,11 +1987,12 @@ a.bolag-lank:hover {
 .flaggkort--atgard .flaggkort-typ {
   color: var(--red);
 }
+/* Bevaka i tryckets svart – Åtgärd i statusrött och Ljuspunkt i grönt står ut mot det */
 .flaggkort--bevaka {
-  border-left-color: var(--amber-fill) !important;
+  border-left-color: var(--svart) !important;
 }
 .flaggkort--bevaka .flaggkort-typ {
-  color: var(--amber);
+  color: var(--svart);
 }
 .flaggkort--ljuspunkt {
   border-left-color: var(--green) !important;
@@ -2633,8 +2635,8 @@ a.punkt-ref:hover {
     --brun: #8c1c22;
     --massing: #8c1c22;
     --massing-text: #8c1c22;
-    --amber: #7f4c00;
-    --amber-fill: #bf7700;
+    --amber: #6f5c31;
+    --amber-fill: #a8915e;
     --red: #a8301a;
     --green: #1e6b35;
     --line: #d1d5db;
