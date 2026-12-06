@@ -4,7 +4,6 @@ titel: 'Ägare och flaggningar – storägare som kommer, går eller säljer'
 version: '1.1'
 datum: 2026-10-25
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Ägare och flaggningar

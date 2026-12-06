@@ -4,7 +4,6 @@ titel: 'Rapportsäsongen – kvartalets rapporter som mönster, mot innehaven i 
 version: '1.3'
 datum: 2026-11-19
 korning: 'Rapportsäsongen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Rapportsäsongen

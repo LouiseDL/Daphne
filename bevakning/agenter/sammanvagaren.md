@@ -4,7 +4,6 @@ titel: 'Sammanvägaren – alla agenters signaler per innehav, vägda ihop: när
 version: '1.0'
 datum: 2026-11-01
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Sammanvägaren

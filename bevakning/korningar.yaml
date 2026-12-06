@@ -62,7 +62,8 @@ korningar:
     marginal: 60
     text: 'Rapportdagar och kapitalmarknadsdagar för innehaven och bevakningslistan (agenten Rapportkalendern).'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Rapportdagen
     typ: bevakning
     schema: 'vardagar 15.13'
@@ -71,7 +72,8 @@ korningar:
     marginal: 60
     text: 'Innehavens rapporter samma dag mot tesen (Rapportkortet) och vad nyckelpeers rapporter säger om innehaven.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Kvällsbevakningen
     typ: bevakning
     schema: 'vardagar 18.12'
@@ -80,7 +82,8 @@ korningar:
     marginal: 60
     text: 'Insynshandel, storägare och blankning i innehaven, förväntan inför rapporterna, motargumentet till varje nytt beslut – och sist Sammanvägaren, som väger ihop alla agenters signaler per innehav.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Veckobevakningen
     typ: bevakning
     schema: 'fredagar 15.43'
@@ -89,7 +92,8 @@ korningar:
     marginal: 90
     text: 'Bud och strukturaffärer, ledning och styrelse, utdelningar och återköp, köplistan, avknoppningar, de avfärdade bolagen på analyslistan – och, när de är valda, hållbarhet och uteslutningar, TSMC:s processledning och datacenterledet.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Målkursrevisorn
     typ: bevakning
     schema: 'söndagar 10.17'
@@ -98,7 +102,8 @@ korningar:
     marginal: 90
     text: 'Vad varje målkurs förutsätter, och åt vilket håll konsensus väntas gå de kommande tolv månaderna.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Månadsbrevet
     typ: brev
     prompt: prompter/manadsbrev.md
@@ -140,7 +145,8 @@ korningar:
     marginal: 90
     text: 'Svarar på mina frågor, prövar mina teser och utmanar mina åsikter i markeringarna och tankarna – bara när något nytt finns.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Rapportsäsongen
     typ: bevakning
     schema: 'den 15:e i feb, maj, aug och nov 08.13'
@@ -150,7 +156,8 @@ korningar:
     text: 'En gång per kvartal, när de flesta rapporter kommit: kvartalets rapporter som mönster, mot innehaven.'
     modell: 'Opus 5.5'
     arbetsmodell: opus
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true
   - namn: Fondbevakningen
     typ: bevakning
     schema: 'den 5:e och 13:e varje månad 07.26'
@@ -159,4 +166,5 @@ korningar:
     marginal: 120
     text: 'Agenten Fondbreven: vad förvaltarna jag följer skriver i sina månadsbrev, vilka bolag de lyfter fram och vad de köpt in nytt, aktivt ökat och minskat – en signal per fond och brev, viktig när de rör ett bolag jag äger eller tittar på. Den 5:e tar breven som kommit direkt efter månadsskiftet, den 13:e resten. Innehavsbilden i bevakning/data/fonder.yaml och fondernas idéer i bevakning/data/fondideer.yaml – Idélistan läser dem som vägen in Fonderna.'
     modell: 'Opus 5.5'
-    aktiv: false
+    sedan: '2026-12-07'
+    aktiv: true

@@ -4,7 +4,6 @@ titel: 'Sparringpartnern – svarar på mina frågor, prövar mina teser och utm
 version: '1.11'
 datum: 2026-11-25
 korning: 'Sparringpartnern'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Sparringpartnern

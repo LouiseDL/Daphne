@@ -4,7 +4,6 @@ titel: 'Redaktören – lär sig av mina kommentarer hur jag vill att materialet
 version: '1.2'
 datum: 2026-11-25
 korning: 'Sparringpartnern'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Redaktören

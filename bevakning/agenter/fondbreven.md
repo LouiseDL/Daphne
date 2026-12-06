@@ -4,7 +4,6 @@ titel: 'Fondbreven – vad förvaltarna jag följer skriver om och köper'
 version: '2.0'
 datum: 2026-12-06
 korning: 'Fondbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Fondbreven

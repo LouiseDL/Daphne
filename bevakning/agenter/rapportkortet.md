@@ -4,7 +4,6 @@ titel: 'Rapportkortet – innehavens rapporter mot tesen samma dag'
 version: '1.4'
 datum: 2026-11-04
 korning: 'Rapportdagen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Rapportkortet

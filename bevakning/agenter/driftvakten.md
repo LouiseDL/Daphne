@@ -4,7 +4,6 @@ titel: 'Driftvakten – fel i körningarna som står kvar dag efter dag'
 version: '1.0'
 datum: 2026-11-25
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Driftvakten – fel i körningarna som står kvar dag efter dag

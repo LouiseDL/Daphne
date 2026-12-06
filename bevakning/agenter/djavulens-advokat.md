@@ -4,7 +4,6 @@ titel: 'Djävulens advokat – det starkaste motargumentet till varje nytt beslu
 version: '1.1'
 datum: 2026-11-09
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Djävulens advokat

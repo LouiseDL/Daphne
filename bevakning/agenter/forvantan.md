@@ -4,7 +4,6 @@ titel: 'Förväntan – konsensus inför innehavens rapporter'
 version: '1.0'
 datum: 2026-11-03
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Förväntan – konsensus inför innehavens rapporter

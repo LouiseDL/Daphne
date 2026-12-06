@@ -4,7 +4,6 @@ titel: 'Datacenterledet – order och leveranstider i datacenterbyggets tidiga l
 version: '2.0'
 datum: 2026-12-06
 korning: 'Veckobevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Datacenterledet

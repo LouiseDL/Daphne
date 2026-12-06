@@ -4,7 +4,6 @@ titel: 'Målkursrevisorn – vad varje målkurs förutsätter'
 version: '1.2'
 datum: 2026-11-03
 korning: 'Målkursrevisorn'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Målkursrevisorn

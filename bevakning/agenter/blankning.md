@@ -4,7 +4,6 @@ titel: 'Blankning – korta positioner som ökar eller minskar kraftigt'
 version: '1.2'
 datum: 2026-10-25
 korning: 'Kvällsbevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Blankning

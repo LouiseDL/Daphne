@@ -4,7 +4,6 @@ titel: 'Peer-rapporterna – vad nyckelpeers rapporter säger om innehaven'
 version: '1.0'
 datum: 2026-10-25
 korning: 'Rapportdagen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Peer-rapporterna

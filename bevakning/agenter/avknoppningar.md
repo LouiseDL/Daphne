@@ -4,7 +4,6 @@ titel: 'Avknoppningarna – nyavknoppade bolag och moderbolag före avknoppninge
 version: '1.0'
 datum: 2026-11-29
 korning: 'Veckobevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Avknoppningarna

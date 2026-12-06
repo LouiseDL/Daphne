@@ -4,7 +4,6 @@ titel: 'Köplistan – bolag jag vill äga men inte äger'
 version: '1.0'
 datum: 2026-10-25
 korning: 'Veckobevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Köplistan

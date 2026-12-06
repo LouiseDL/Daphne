@@ -4,7 +4,6 @@ titel: 'Estimatrevisioner – åt vilket håll konsensus väntas gå de kommande
 version: '1.0'
 datum: 2026-10-25
 korning: 'Målkursrevisorn'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Estimatrevisioner

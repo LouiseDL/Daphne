@@ -4,7 +4,6 @@ titel: 'Ledning och styrelse – vem som kommer och går'
 version: '1.1'
 datum: 2026-10-25
 korning: 'Veckobevakningen'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Ledning och styrelse

@@ -4,7 +4,6 @@ titel: 'Rapportkalendern – rapportdagar och kapitalmarknadsdagar för innehave
 version: '1.7'
 datum: 2026-11-15
 korning: 'Rapportkalendern'
-aktiv: false   # mallen: Louise väljer själv vilka agenter som ska gå (Kom igång, steg Välj agenter)
 ---
 
 # Agent: Rapportkalendern
