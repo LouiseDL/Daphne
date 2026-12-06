@@ -4,7 +4,7 @@
 // Färgerna är samma som Möjlighetstavlans, prövade mot benvitt med dataviz-skriptet (teal och mässing skils åt även för
 // färgblinda; det gråa utfallet skiljs från prognosen av bandet och förklaringen, inte av färgen ensam).
 
-export const FARG = { prognos: '#008571', andra: '#b5732a', utfall: '#83857d', ljus: '#7fc2b8', bläck: '#232620' } as const;
+export const FARG = { prognos: '#008571', andra: '#b5732a', utfall: '#83857d', ljus: '#7fc2b8', bläck: '#141414' } as const;
 
 const NF = new Map<number, Intl.NumberFormat>();
 export const finns = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);

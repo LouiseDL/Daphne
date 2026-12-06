@@ -35,6 +35,9 @@ const brief = z.looseObject({
   manad: z.string().optional(),
   upplaga: z.string().optional(),
   rubrik: z.string().optional(),
+  /** Omslagsrubriken (morgonbriefen v2.59): högst sju ord om det som avgör dagen – startsidans omslag och briefens
+   *  huvud. Briefens namn (rubrik, annars "Morgonbrief <dag>") står då som etikett ovanför. */
+  omslag: z.string().optional(),
   ingress: z.string().optional(),
   flaggor: z.array(flagga).optional(),
   bolag: z.array(z.string()).optional(),

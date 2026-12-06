@@ -9,8 +9,9 @@ import { text } from './inlaggsdelar.js';
 //
 // Sidan (src/lib/pdf.ts) skickar sig själv som självförsörjande HTML – stilen och bilderna inlagda, inga skript –
 // så att den huvudlösa webbläsaren inte behöver hämta något från sajten, som den inte når (Cloudflare Access).
-// Typsnitten läggs in här: sajtens Palatino och systemsans finns inte i Browser Run, så PDF:en sätts i Source Serif 4
-// och Source Sans 3 (public/fonter/, SIL Open Font License), lästa ur dist/ via ASSETS och inbäddade i stilen.
+// Typsnitten läggs in här: sidan når inte /fonter/ från Browser Run, så sajtens typsnitt – Bodoni Moda i rubrikerna,
+// Source Serif 4 i texten och Inter i siffror och tabeller (public/fonter/, SIL Open Font License) – läses ur dist/ via
+// ASSETS och bäddas in i stilen.
 // Browser Run ingår i Workers-planen (tio minuters webbläsartid om dagen på den fria planen); en PDF tar några sekunder.
 
 export const PDF_MAX = 40 * 1024 * 1024;
@@ -19,10 +20,14 @@ export const PDF_FONTER = [
   { fil: 'source-serif-4-latin-400-italic.woff2', familj: 'Source Serif 4', vikt: 400, stil: 'italic' },
   { fil: 'source-serif-4-latin-600-normal.woff2', familj: 'Source Serif 4', vikt: 600, stil: 'normal' },
   { fil: 'source-serif-4-latin-700-normal.woff2', familj: 'Source Serif 4', vikt: 700, stil: 'normal' },
-  { fil: 'source-sans-3-latin-400-normal.woff2', familj: 'Source Sans 3', vikt: 400, stil: 'normal' },
-  { fil: 'source-sans-3-latin-400-italic.woff2', familj: 'Source Sans 3', vikt: 400, stil: 'italic' },
-  { fil: 'source-sans-3-latin-600-normal.woff2', familj: 'Source Sans 3', vikt: 600, stil: 'normal' },
-  { fil: 'source-sans-3-latin-700-normal.woff2', familj: 'Source Sans 3', vikt: 700, stil: 'normal' },
+  { fil: 'inter-latin-400-normal.woff2', familj: 'Inter', vikt: 400, stil: 'normal' },
+  { fil: 'inter-latin-400-italic.woff2', familj: 'Inter', vikt: 400, stil: 'italic' },
+  { fil: 'inter-latin-500-normal.woff2', familj: 'Inter', vikt: 500, stil: 'normal' },
+  { fil: 'inter-latin-600-normal.woff2', familj: 'Inter', vikt: 600, stil: 'normal' },
+  { fil: 'inter-latin-600-normal.woff2', familj: 'Inter', vikt: 700, stil: 'normal' },
+  { fil: 'bodoni-moda-latin-400-normal.woff2', familj: 'Bodoni Moda', vikt: 400, stil: 'normal' },
+  { fil: 'bodoni-moda-latin-400-italic.woff2', familj: 'Bodoni Moda', vikt: 400, stil: 'italic' },
+  { fil: 'bodoni-moda-latin-600-normal.woff2', familj: 'Bodoni Moda', vikt: 600, stil: 'normal' },
 ];
 /** Stilen med typsnitten inbäddade – byggs en gång per Worker-instans. */
 export let pdfStilCache = null;
@@ -42,14 +47,14 @@ export async function pdfStil(env, origin) {
     }
   }
   if (regler.length)
-    regler.push(`:root{--serif:'Source Serif 4','Palatino Linotype',Palatino,Georgia,serif;--sans:'Source Sans 3',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}`);
+    regler.push(`:root{--display:'Bodoni Moda',Georgia,serif;--serif:'Source Serif 4','Palatino Linotype',Palatino,Georgia,serif;--sans:'Inter',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}`);
   pdfStilCache = regler.length ? `<style>${regler.join('\n')}</style>` : '';
   return pdfStilCache;
 }
 
 /** Sidfoten på varje sida i PDF:en: sidans namn och sidnumret (Chromiums mallar; typsnitten i sidan når inte hit). */
 export function pdfSidfot(titel) {
-  const stil = "font-family:'Source Sans 3',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:7.5pt;color:#5f655e;";
+  const stil = "font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:7.5pt;color:#5e5850;";
   return (
     `<div style="${stil}width:100%;padding:0 14mm;display:flex;justify-content:space-between;align-items:baseline;">` +
     `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">${htmlEsc(titel)}</span>` +

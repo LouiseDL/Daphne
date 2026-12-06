@@ -1,7 +1,9 @@
 ---
 // Visar en brief (dag, vecka eller månad).
 // - Nya briefer och brev i Markdown: sajten sätter huvudet ur YAML-huvudet (rubrik, fönster, ingress,
-//   flaggkort och fem saker) och visar texten under i sajtens typografi.
+//   flaggkort och fem saker) och visar texten under i sajtens typografi. Huvudet är ett magasinsuppslag (sedan
+//   6 december 2026): omslagsrubriken (`omslag`, morgonbriefen v2.59) stort i Bodoni med briefens namn som etikett
+//   ovanför; utan omslagsrubrik står namnet som rubrik, som förut.
 // - HTML-briefer (arkivet och oktobers första) visas i sin egen nyhetsbrevslayout på ett vitt blad.
 // - Arkivtext från Drive (utan original-HTML) visas som löptext under en rubrik från sajten.
 import { briefTitel, url, klockslag, kort } from '../lib/data';
@@ -66,7 +68,8 @@ const kalla =
   ny ? (
     <article class="brief-md" data-markera={''}>
       <header class="brief-huvud">
-        <h1>{titel}</h1>
+        {d.omslag && <p class="brief-etikett sans">{titel}</p>}
+        <h1>{d.omslag ?? titel}</h1>
         {d.fonster && <p class="meta">{d.fonster}</p>}
         {d.underlag && <p class="meta">Underlag: {d.underlag}</p>}
         {t(d.ingress) && <p class="ingress">{t(d.ingress)}</p>}

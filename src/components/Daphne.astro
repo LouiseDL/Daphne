@@ -1,0 +1,17 @@
+---
+// Märket: Daphne, en skotsk terrier i profil – helt svart, med halsbandet i vinrött som enda färg (sedan 6 december
+// 2026; förut terriern med läsglasögon på en trave årsredovisningar). Samma teckning i sidhuvudet, startsidans
+// magasinshuvud, flikikonen (public/favicon.svg) och hemskärmsikonerna (public/ikon.svg, ikon-192.png, ikon-512.png).
+// Kroppen tar färgen från currentColor och halsbandet från --vinrod, så att märket går att sätta på mörk botten.
+interface Props {
+  klass?: string;
+  /** Text för skärmläsare; utan den är märket dekor (aria-hidden). */
+  etikett?: string;
+}
+const { klass = '', etikett } = Astro.props;
+---
+<svg class:list={['daphne', klass]} viewBox="4 2 154 114" role={etikett ? 'img' : undefined} aria-label={etikett} aria-hidden={etikett ? undefined : 'true'} focusable="false">
+  <path class="daphne-kropp" d="M155 48 C156 46 155 44 153 44 C144 40 134 36 124 33 C120 31 116 30 112 30 L113 12 C113 9 110 9 109 12 L103 26 L98 6 C97 3 94 3 94 6 L91 24 C86 27 83 34 82 42 C81 48 80 53 77 56 C62 58 44 58 32 57 C33 42 36 28 42 16 C43 13 40 12 38 14 C28 26 22 44 20 58 C17 72 15 92 12 108 C10 110 7 111 8 113 C12 114 16 112 17 110 C19 114 26 114 28 110 C31 114 38 114 40 110 C43 114 50 114 52 110 C55 114 62 114 64 110 C67 114 74 114 76 110 C79 114 86 114 88 110 C91 114 98 114 100 110 C103 113 108 113 111 111 C114 112 117 111 115 109 C111 108 110 104 110 98 C110 88 109 78 107 70 C108 78 109 86 112 94 C112 88 113 84 115 81 C116 88 118 93 121 97 C120 90 121 85 123 82 C125 89 128 93 132 95 C130 88 131 84 133 81 C135 86 138 89 142 90 C140 84 141 80 143 77 C145 78 148 77 149 74 L148 62 C150 60 153 58 153 56 C155 54 156 51 155 48 Z" />
+  <path class="daphne-bryn" d="M122 32 C128 30 134 30 140 33 M120 30 C125 26 132 25 138 27 M118 31 C122 28 126 28 132 29" />
+  <path class="daphne-halsband" d="M104 60 C98 64 90 64 82 58" />
+</svg>

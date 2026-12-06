@@ -4,8 +4,8 @@
   "description": "Mitt privata arkiv för noterade aktier",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f2f1ec",
-  "theme_color": "#1f3d31",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
   "lang": "sv",
   "icons": [
     {

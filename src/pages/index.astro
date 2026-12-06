@@ -71,7 +71,7 @@ const flaggOrdning = ['atgard', 'bevaka', 'ljuspunkt'];
 const ki = komIgang();
 const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) => flaggOrdning.indexOf(a.typ) - flaggOrdning.indexOf(b.typ)) : [];
 ---
-<Base titel={SAJTEN.namn} aktiv="idag" sokbar={false} bred innehall={false}>
+<Base titel={SAJTEN.namn} aktiv="idag" sokbar={false} bred innehall={false} magasin>
   {
     !ki.klart && (
       <details class="sektion komigang sans" aria-label="Kom igång" open={ki.klara < ki.alla - 1}>
@@ -97,98 +97,96 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
       </details>
     )
   }
-  <ul class="rutor laget" aria-label="Läget">
+  <div class="startsidan" id="startsidan">
+  <div class="omslag" aria-label="Läget">
     {
-      visadUtv.map((x) => (
-        <li>
-          <a
-            class="ruta"
-            href="/bolag/"
-            title={`${x.portfolj?.data.namn}: stängning ${kort(x.period.fran.data.datum)} till ${kort(x.period.till.data.datum)}, i kronor.${
-              period && x.period.till.data.datum < period.till.data.datum
-                ? ` ${x.indexNamn ?? 'Indexet'} saknas i kursfilerna efter ${kort(x.period.till.data.datum)}, så jämförelsen slutar där – sidan Bolag visar portföljen till ${kort(period.till.data.datum)}.`
-                : ''
-            } Uppskattning: dagens vikter räknade bakåt med kurserna, så affärer under perioden och sålda innehav kommer inte med${x.tackning < 0.995 ? `; kurserna täcker ${procent(x.tackning, 0, false)} av portföljen` : ''}.`}
-          >
-            <span class="ruta-namn">
-              {x.portfolj?.data.namn} {x.period.namn}
-            </span>
-            <span class:list={['ruta-tal', teckenKlass(x.avk)]}>{procent(x.avk)}</span>
-            <span class="ruta-not">
-              {x.indexNamn ?? 'index'} {x.indexAvk !== null ? procent(x.indexAvk) : 'saknas'}
-              {x.mot !== null && ` · ${pe(x.mot)}`}
-            </span>
-          </a>
-        </li>
-      ))
-    }
-    <li>
-      <a class="ruta" href="#vantar">
-        <span class="ruta-namn">Väntar på mig</span>
-        <span class="ruta-tal">{antalVantar}</span>
-        <span class="ruta-not">{vantarDelar.length ? vantarDelar.slice(0, 2).join(' · ') : 'inget just nu'}</span>
-      </a>
-    </li>
-    <li>
-      <a class="ruta" href="/folj-upp/#forsta">
-        <span class="ruta-namn">Första översynen</span>
-        <span class="ruta-tal">
-          {oversyn.oversedda} <span class="ruta-av">av {oversyn.totalt}</span>
-        </span>
-        <span class="framsteg" role="img" aria-label={`${oversyn.oversedda} av ${oversyn.totalt} innehav översedda`}>
-          <span style={`width: ${Math.round((oversyn.oversedda / Math.max(1, oversyn.totalt)) * 100)}%`} />
-        </span>
-      </a>
-    </li>
-    {
-      nastaDag && (
-        <li>
-          <a class="ruta" href="/rapporter/" data-datum={iso(nastaDag)}>
-            <span class="ruta-namn">Nästa rapport</span>
-            <span class="ruta-tal ruta-tal--namn" title={nastaRapporter.map((x) => `${bolagsnamn(x.data.bolag)} (${rapportNamn(x.data.rapport)})`).join(', ')}>
-              {bolagsnamn(nastaRapporter[0].data.bolag)}
-              {nastaRapporter.length > 1 && <span class="ruta-av"> +{nastaRapporter.length - 1}</span>}
-            </span>
-            <span class="ruta-not">
-              {VECKODAG[nastaDag.getUTCDay()]} {kort(nastaDag)} · <span class="relativ">{relativ(nastaDag, u.nu)}</span>
-            </span>
-          </a>
-        </li>
+      senaste ? (
+        <section class="ark ark--svart ark--brief" id="dagens">
+          <p class="ark-etikett">Morgonbriefen · {medVeckodag(senaste.data.datum!)}</p>
+          <h1>
+            <a href={url.dag(senaste.id)}>{senaste.data.omslag ?? briefTitel(senaste)}</a>
+          </h1>
+          {senaste.data.ingress ? <p class="ark-ingress ingress--kort">{senaste.data.ingress}</p> : utdrag && <p class="ark-ingress">{utdrag}…</p>}
+          <p class="ark-fot">
+            <a class="ark-las" href={url.dag(senaste.id)}>Läs briefen →</a>
+            {d.dagar[1] && (
+              <span class="ark-foreg">
+                föregående: <a href={url.dag(d.dagar[1].id)}>{kort(d.dagar[1].data.datum!)}{d.dagar[1].data.upplaga === 'kväll' ? ' kväll' : ''}</a>
+              </span>
+            )}
+          </p>
+        </section>
+      ) : (
+        <section class="ark ark--svart ark--brief" id="dagens">
+          <p class="ark-etikett">Morgonbriefen</p>
+          <h1>Ingen brief ännu</h1>
+          <p class="ark-ingress">Den första skrivs när körningen Morgonbriefen har startats – den hamnar här varje vardagsmorgon.</p>
+        </section>
       )
     }
-  </ul>
-  <Drift />
-
-  <div class="start">
-    <div class="start-huvud">
+    {
+      nastaDag ? (
+        <a
+          class="ark ark--vin"
+          href="/rapporter/"
+          data-datum={iso(nastaDag)}
+          title={nastaRapporter.map((x) => `${bolagsnamn(x.data.bolag)} (${rapportNamn(x.data.rapport)})`).join(', ')}
+        >
+          <span class="ark-etikett">Nästa rapport</span>
+          <span class="ark-namn">
+            {bolagsnamn(nastaRapporter[0].data.bolag)}
+            {nastaRapporter.length > 1 && <span class="ark-av"> +{nastaRapporter.length - 1}</span>}
+          </span>
+          <span class="ark-not">
+            {VECKODAG[nastaDag.getUTCDay()]} {kort(nastaDag)} · <span class="relativ">{relativ(nastaDag, u.nu)}</span>
+          </span>
+        </a>
+      ) : (
+        <a class="ark ark--vin" href="/rapporter/">
+          <span class="ark-etikett">Nästa rapport</span>
+          <span class="ark-namn">–</span>
+          <span class="ark-not">Ingen rapport i kalendern bland innehaven.</span>
+        </a>
+      )
+    }
+    <a class="ark ark--vitt" href="#vantar">
+      <span class="ark-etikett">Väntar på mig</span>
+      <span class="ark-tal">{antalVantar}</span>
+      <span class="ark-not">{vantarDelar.length ? vantarDelar.slice(0, 2).join(' · ') : 'inget just nu'}</span>
+    </a>
+    <div class="omslag-rad">
       {
-        senaste && (
-          <section class="dagens" id="dagens">
-            <p class="datumrad sans">{medVeckodag(senaste.data.datum!)}</p>
-            <h1>
-              <a href={url.dag(senaste.id)}>{briefTitel(senaste)}</a>
-            </h1>
-            {senaste.data.ingress ? <p class="ingress ingress--kort">{senaste.data.ingress}</p> : utdrag && <p class="utdrag">{utdrag}…</p>}
-            {flaggor.length > 0 && <FlaggKort flaggor={flaggor} kompakt />}
-            {ny && senaste.data.fem_saker && senaste.data.fem_saker.length > 0 && (
-              <details class="fem-oppna" open>
-                <summary class="sans">Fem saker att veta</summary>
-                <FemSaker saker={senaste.data.fem_saker} />
-              </details>
-            )}
-            <p class="sans">
-              <a href={url.dag(senaste.id)}>Läs briefen</a>
-              {d.dagar[1] && (
-                <span class="meta">
-                  {' '}
-                  · föregående: <a href={url.dag(d.dagar[1].id)}>{kort(d.dagar[1].data.datum!)}{d.dagar[1].data.upplaga === 'kväll' ? ' kväll' : ''}</a>
-                </span>
-              )}
-            </p>
+        ny && senaste.data.fem_saker && senaste.data.fem_saker.length > 0 && (
+          <section class="ark ark--vitt ark--fem">
+            <h2 class="ark-etikett">Fem saker att veta</h2>
+            <FemSaker saker={senaste.data.fem_saker} />
           </section>
         )
       }
+      {
+        flaggor.length > 0 && (
+          <section class="ark ark--sand ark--flaggor">
+            <h2 class="ark-etikett">Flaggat i briefen</h2>
+            <FlaggKort flaggor={flaggor} kompakt />
+          </section>
+        )
+      }
+      <a class="ark ark--vitt ark--oversyn" href="/folj-upp/#forsta">
+        <span class="ark-etikett">Första översynen</span>
+        <span class="ark-tal">
+          {oversyn.oversedda} <span class="ark-av">av {oversyn.totalt}</span>
+        </span>
+        <span class="ark-framsteg" role="img" aria-label={`${oversyn.oversedda} av ${oversyn.totalt} innehav översedda`}>
+          <span style={`width: ${Math.round((oversyn.oversedda / Math.max(1, oversyn.totalt)) * 100)}%`} />
+        </span>
+      </a>
+    </div>
+  </div>
+  <Drift />
 
+
+  <div class="start">
+    <div class="start-huvud">
       <section class="sektion" id="vantar">
         <div class="sektion-huvud">
           <h2>Väntar på mig</h2>
@@ -284,18 +282,14 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
       </section>
     </aside>
   </div>
+  </div>
 </Base>
 
 <script>
-  // Efter 15.00 (Stockholm) är startsidan kvällens: det som väntar på mig överst, briefen därunder.
-  // Morgonen vill ha briefen först. Samma innehåll, omkastad ordning.
+  // Efter 15.00 (Stockholm) är startsidan kvällens: det som väntar på mig överst, omslaget med briefen därunder.
+  // Morgonen vill ha briefen först. Samma innehåll, omkastad ordning (.startsidan--kvall).
   const timme = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-  const dagens = document.getElementById('dagens');
-  const vantar = document.getElementById('vantar');
-  if (timme >= 15 && dagens && vantar) {
-    dagens.parentElement!.insertBefore(vantar, dagens);
-    dagens.classList.add('dagens--kvall');
-  }
+  if (timme >= 15) document.getElementById('startsidan')?.classList.add('startsidan--kvall');
   // Ingressen kortas till tre rader; "Läs mer" visar resten på plats.
   const ingress = document.querySelector<HTMLElement>('.ingress--kort');
   if (ingress && ingress.scrollHeight > ingress.clientHeight + 2) {
@@ -309,44 +303,227 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
 </script>
 
 <style>
-  /* Läget: rutorna i en rad på datorn; på mobilen en rad att svepa i. */
-  .laget {
-    margin: 0 0 1.6rem;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  /* Omslaget: magasinets rutnät – briefen stor i svart, nästa rapport i vinrött, det som väntar, och under dem fem
+     saker, flaggorna och första översynen. Vinrött bär ett namn och ett datum, aldrig ett tal med plus eller minus. */
+  .startsidan {
+    display: flex;
+    flex-direction: column;
   }
-  .laget .ruta-tal--namn {
-    font-size: 1.1rem;
+  .startsidan--kvall .start {
+    order: -1;
+    margin-bottom: 2.4rem;
+  }
+  .omslag {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0.4rem 0 1.4rem;
+  }
+  .ark {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 26px 28px;
+    font-family: var(--sans);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  a.ark:hover {
+    color: inherit;
+  }
+  .ark--svart {
+    background: var(--svart);
+    color: var(--paper);
+  }
+  .ark--vin {
+    background: var(--vinrod);
+    color: var(--paper);
+  }
+  .ark--vitt {
+    background: #ffffff;
+    border: 1px solid var(--line);
+  }
+  a.ark--vitt:hover {
+    border-color: var(--svart);
+  }
+  .ark--sand {
+    background: var(--ground);
+  }
+  .ark-etikett {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .ark--svart .ark-etikett,
+  .ark--vin .ark-etikett {
+    color: rgba(246, 243, 236, 0.78);
+  }
+  .ark--brief {
+    grid-column: span 8;
+    grid-row: span 2;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 40px 44px;
+    min-height: 22rem;
+  }
+  .ark--brief h1 {
+    margin: 0;
+    color: var(--paper);
+    font-size: clamp(2.2rem, 1.2rem + 3.2vw, 4.4rem);
+    line-height: 1.02;
+  }
+  .ark--brief h1 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ark--brief h1 a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
+  .ark-ingress {
+    margin: 0;
+    max-width: 40rem;
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 1.3rem;
     line-height: 1.45;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: rgba(246, 243, 236, 0.9);
   }
-  .laget .ruta-not {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ruta-av {
+  .ark-fot {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 18px;
     font-size: 0.85rem;
-    font-weight: 400;
+  }
+  .ark-fot a {
+    color: var(--paper);
+  }
+  .ark-las {
+    font-weight: 500;
+    text-decoration: none;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 2px;
+  }
+  .ark--svart :global(.las-mer) {
+    color: var(--paper);
+  }
+  .ark-foreg {
+    color: rgba(246, 243, 236, 0.7);
+  }
+  .ark--vin,
+  .ark--brief ~ .ark--vitt {
+    grid-column: span 4;
+    justify-content: space-between;
+  }
+  .ark-namn {
+    font-family: var(--display);
+    font-size: clamp(2rem, 1.4rem + 1.6vw, 3rem);
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+  .ark-tal {
+    font-family: var(--display);
+    font-size: clamp(2.6rem, 1.8rem + 2vw, 4rem);
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+  }
+  .ark-av {
+    font-family: var(--sans);
+    font-size: 0.95rem;
     color: var(--ink-3);
   }
-  @media (max-width: 640px) {
-    .laget {
-      display: flex;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scroll-padding-inline: var(--gutter);
-      scrollbar-width: none;
-      margin: -12px calc(-1 * var(--gutter)) 1.2rem;
-      padding: 0 var(--gutter);
+  .ark--vin .ark-av {
+    color: rgba(246, 243, 236, 0.8);
+  }
+  .ark-not {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+  .ark--vin .ark-not {
+    color: rgba(246, 243, 236, 0.88);
+  }
+  .omslag-rad {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .omslag-rad > .ark {
+    flex: 3 1 14rem;
+  }
+  .omslag-rad > .ark--fem {
+    flex: 5 1 22rem;
+  }
+  .omslag-rad > .ark--flaggor {
+    flex: 4 1 18rem;
+  }
+  .ark--fem :global(ol.fem) {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .ark--flaggor :global(.flaggkort) {
+    margin: 0;
+  }
+  .ark--flaggor :global(.flaggkort > li) {
+    background: var(--paper);
+  }
+  .ark--oversyn {
+    justify-content: space-between;
+  }
+  .ark-framsteg {
+    display: block;
+    height: 4px;
+    background: var(--ground);
+    overflow: hidden;
+  }
+  .ark-framsteg > span {
+    display: block;
+    height: 100%;
+    background: var(--svart);
+  }
+  @media (max-width: 900px) {
+    .ark--brief,
+    .ark--vin,
+    .ark--brief ~ .ark--vitt {
+      grid-column: 1 / -1;
     }
-    .laget::-webkit-scrollbar {
-      display: none;
+    .ark--brief {
+      grid-row: auto;
+      min-height: 0;
+      padding: 28px 24px;
     }
-    .laget > li {
-      flex: 0 0 9.6rem;
-      scroll-snap-align: start;
+  }
+  @media (min-width: 560px) and (max-width: 900px) {
+    .ark--vin,
+    .ark--brief ~ .ark--vitt {
+      grid-column: span 6;
+    }
+  }
+  @media print {
+    .ark--svart,
+    .ark--vin {
+      background: none;
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+    }
+    .ark--brief h1,
+    .ark-ingress,
+    .ark-fot a,
+    .ark--svart .ark-etikett,
+    .ark--vin .ark-etikett,
+    .ark--vin .ark-not {
+      color: var(--ink);
     }
   }
   /* Två spalter på bred skärm: briefen och kön i lässpalten, tidslinjen och breven bredvid. */
@@ -474,7 +651,7 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
   .ki-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.55rem; }
   .ki-lista li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.4rem; align-items: start; }
   .ki-bock { width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--linje, #d6d1c9); border-radius: 4px; display: grid; place-items: center; font-size: 0.85rem; line-height: 1; margin-top: 0.15rem; }
-  .ki-klar .ki-bock { background: var(--gron, #1f3d31); border-color: var(--gron, #1f3d31); color: #fff; }
+  .ki-klar .ki-bock { background: var(--gron, #141414); border-color: var(--gron, #141414); color: #fff; }
   .ki-klar strong { color: var(--dampat, #83857d); }
   .ki-lage { color: var(--dampat, #83857d); }
   .ki-sag { font-size: 0.9rem; margin-top: 0.15rem; }
@@ -482,7 +659,7 @@ const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) =>
     margin: 0 0 1.5rem;
     padding: 1rem 1.25rem;
     border: 1px solid var(--line);
-    border-left: 4px solid var(--gron, #1f3d31);
+    border-left: 4px solid var(--gron, #141414);
     background: var(--ground);
   }
   .komigang h2 {

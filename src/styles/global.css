@@ -1,42 +1,61 @@
-/* Noterat – grundstil.
-   Formspråket: benvit botten, mörkgrönt, mässing och brunt,
-   Palatino i rubriker och löptext, systemsans i siffror, tabeller och menyer. Alltid ljust.
-   Statusfärgerna (rött, bärnsten, grönt) är egna och skilda från märkesfärgerna, och status
-   visas alltid med form, färg och ord – aldrig bara färg. */
+/* Daphne – grundstil (magasinsformen sedan 6 december 2026).
+   Formspråket: ljust papper, svart tryck och vinrött som enda accent – som ett modemagasin. Bodoni Moda i rubriker och
+   stora tal, Source Serif 4 i löptexten och Inter i siffror, tabeller och menyer. Alltid ljust. Typsnitten ligger på
+   sajten själv (public/fonter/, SIL Open Font License) – ingenting hämtas utifrån.
+   Vinrött är dekor och märke (halsbandet, linjer, etiketter, numreringen) och står aldrig på ett tal som visar plus
+   eller minus. Statusfärgerna (rött, bärnsten, grönt) är egna och skilda från märkesfärgerna, och status visas alltid
+   med form, färg och ord – aldrig bara färg. */
+
+@font-face { font-family: 'Bodoni Moda'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonter/bodoni-moda-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonter/bodoni-moda-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonter/source-serif-4-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonter/source-serif-4-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonter/source-serif-4-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonter/source-serif-4-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonter/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonter/inter-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonter/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonter/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonter/inter-latin-600-normal.woff2') format('woff2'); }
 
 :root {
   color-scheme: light;
 
-  /* Paletten – ändra här för att ge sajten andra färger */
-  --benvit: #f2f1ec;
-  --gron: #1f3d31;
-  --gron-mork: #163026;
-  --grafit: #232620;
-  --brun: #55412a;
-  --massing: #b08d57; /* linjer och dekor – aldrig text */
-  --massing-text: #7a5c2e; /* mörkare mässing som klarar text (5,5:1 mot benvitt) */
-  --dampat: #4e5551;
+  /* Paletten – ändra här för att ge sajten andra färger. Namnen är kvar från den gröna mallen (gron, massing …), så att
+     stilarna inte behöver skrivas om; värdena är magasinets. */
+  --benvit: #f6f3ec; /* papperet */
+  --gron: #141414; /* trycket: rubriker, länkar, knappar */
+  --gron-mork: #000000;
+  --grafit: #141414;
+  --brun: #8c1c22; /* hovring */
+  --massing: #8c1c22; /* vinrött: linjer och dekor */
+  --massing-text: #8c1c22; /* vinrött i text: etiketter och numrering (8,2:1 mot papperet) – aldrig på tal */
+  --dampat: #4a4640;
+  --vinrod: #8c1c22;
+  --svart: #141414;
 
   /* Användning */
   --ink: var(--grafit);
   --ink-2: var(--dampat);
-  --ink-3: #5f655e;
+  --ink-3: #5e5850;
   --paper: var(--benvit);
-  --ground: #e9eae4; /* paneler: benvitt med en aning grönt */
-  --line: #d6d1c9; /* brunton, som huvudsajtens linjer */
-  --line-strong: #bbb3a8;
-  --grey: #83857d;
-  --mark: #f3e1a0; /* gul markering för innehav, i guld */
+  --ground: #ebe5d8; /* paneler: sand */
+  --line: #ded7c8;
+  --line-strong: #c4b9a6;
+  --grey: #8a857c;
+  --mark: #f1e2a8; /* gul markering för innehav */
   --mark-ink: var(--grafit);
 
-  /* Status */
-  --red: #a8321f;
+  /* Status – medvetet skilda från vinrött: tegelrött med dragning åt orange, grönt och bärnsten */
+  --red: #b8351a;
   --green: #2a7448;
   --amber: #8f5600;
   --amber-fill: #bf7700;
 
-  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+  --serif: 'Source Serif 4', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --read: 42rem;
   --wide: 68rem;
   --gutter: 16px;
@@ -99,7 +118,7 @@ svg {
 h1,
 h2,
 h3 {
-  font-family: var(--serif);
+  font-family: var(--display);
   color: var(--gron);
   font-weight: 400;
   line-height: 1.2;
@@ -115,7 +134,9 @@ h2 {
   margin: 2.2rem 0 0.6rem;
 }
 h3 {
-  font-size: 1.2rem;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.12rem;
   margin: 1.6rem 0 0.4rem;
 }
 p {
@@ -136,9 +157,11 @@ p {
   z-index: 10;
 }
 
-/* Sidhuvud: sköldpaddan på traven av årsredovisningar och mottot på benvitt, versal meny under */
+/* Sidhuvud: Daphne (src/components/Daphne.astro), namnet i Bodoni och mottot på papper, versal meny under. Två former:
+   det kompakta huvudet på alla sidor och magasinshuvudet på startsidan (Base med magasin) – märket och namnet stort och
+   centrerat, som ett magasinsomslag. */
 .topp {
-  border-bottom: 1px solid rgba(85, 65, 42, 0.25);
+  border-bottom: 1px solid var(--svart);
   background: var(--paper);
 }
 .topp-inner {
@@ -147,7 +170,7 @@ p {
   padding: 0 var(--gutter);
 }
 .topp-band .topp-inner {
-  padding-top: 14px;
+  padding-top: 12px;
   padding-bottom: 4px;
 }
 .ordmarke {
@@ -159,110 +182,121 @@ p {
 .ordmarke .logga {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
 }
 .ordmarke a.hem {
   display: inline-flex;
   align-items: center;
+  gap: 12px;
   min-height: 44px;
   flex: none;
+  color: var(--svart);
   text-decoration: none;
 }
-.ordmarke .padda-trave {
+.ordmarke a.hem:hover {
+  color: var(--svart);
+}
+.ordmarke .ordmarke-hund {
   display: block;
-  width: 100px;
-  height: 88px;
+  width: 58px;
+  height: 43px;
+}
+.ordmarke .ordmarke-namn {
+  font-family: var(--display);
+  font-size: 1.9rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .ordmarke .motto {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-style: italic;
-  font-size: 1.3rem;
+  font-size: 1.02rem;
   line-height: 1.3;
-  color: var(--brun);
+  color: var(--dampat);
+  padding-left: 18px;
+  border-left: 1px solid var(--line-strong);
+}
+/* Märket: kroppen i svart, halsbandet i vinrött */
+.daphne .daphne-kropp {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.daphne .daphne-bryn {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.daphne .daphne-halsband {
+  fill: none;
+  stroke: var(--vinrod);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+/* Magasinshuvudet (startsidan): genvägarna i en rad överst, märket, namnet och mottot centrerat under */
+.topp--magasin .topp-band .topp-inner {
+  padding-top: 10px;
+  padding-bottom: 18px;
+}
+.topp--magasin .ordmarke {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0;
+}
+.topp--magasin .ordmarke .genvagar {
+  order: -1;
+  justify-self: end;
+}
+.topp--magasin .ordmarke .logga {
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+.topp--magasin .ordmarke a.hem {
+  flex-direction: column;
+  gap: 4px;
+}
+.topp--magasin .ordmarke .ordmarke-hund {
+  width: 116px;
+  height: 86px;
+}
+.topp--magasin .ordmarke .ordmarke-namn {
+  font-size: clamp(3.6rem, 2rem + 8vw, 8.5rem);
+  letter-spacing: 0.05em;
+  line-height: 0.92;
+}
+.topp--magasin .ordmarke .motto {
+  font-size: clamp(1.02rem, 0.9rem + 0.5vw, 1.3rem);
+  padding-left: 0;
+  border-left: 0;
 }
 @media (max-width: 640px) {
   .ordmarke .logga {
-    gap: 12px;
+    gap: 10px;
   }
-  .ordmarke .padda-trave {
-    width: 72px;
-    height: 63px;
+  .ordmarke a.hem {
+    gap: 8px;
   }
-  .ordmarke .motto {
-    font-size: 0.95rem;
+  .ordmarke .ordmarke-hund {
+    width: 44px;
+    height: 33px;
   }
-  .ordmarke .motto span {
-    display: block;
+  .ordmarke .ordmarke-namn {
+    font-size: 1.45rem;
   }
-}
-/* Terriern och traven: grafit, mässing och pergament på benvitt */
-.terrier .terrier-kropp {
-  fill: var(--grafit);
-}
-.terrier .terrier-oga {
-  fill: var(--benvit);
-}
-.terrier .terrier-nos {
-  fill: #000;
-}
-.terrier .terrier-linje {
-  fill: none;
-  stroke: #7d8077;
-  stroke-width: 1;
-  stroke-linecap: round;
-}
-.terrier .terrier-mun {
-  stroke-width: 0.9;
-}
-.terrier .terrier-halsband {
-  fill: none;
-  stroke: var(--massing);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-.terrier .terrier-bricka {
-  fill: var(--massing);
-}
-.terrier .terrier-glas {
-  fill: var(--benvit);
-  fill-opacity: 0.18;
-  stroke: var(--massing);
-  stroke-width: 1.1;
-}
-.terrier .terrier-skalm {
-  fill: none;
-  stroke: var(--massing);
-  stroke-width: 1.1;
-  stroke-linecap: round;
-}
-.terrier .bok rect {
-  fill: var(--massing);
-}
-.terrier .bok text {
-  font-family: var(--serif);
-  font-size: 4.6px;
-  letter-spacing: 0.6px;
-  text-anchor: middle;
-  fill: var(--gron);
-}
-.terrier .bok-rygg {
-  fill: none;
-  stroke: var(--gron);
-  stroke-opacity: 0.55;
-  stroke-width: 0.6;
-}
-.terrier .bok-noter rect {
-  fill: #d6c7a6;
-}
-.terrier .bok-2024 rect {
-  fill: #8a6c40;
-}
-.terrier .bok-2024 text {
-  fill: var(--benvit);
-}
-.terrier .bok-2024 .bok-rygg {
-  stroke: var(--benvit);
+  /* Mottot får inte plats bredvid namnet på mobilen – det står bara i magasinshuvudet */
+  .topp:not(.topp--magasin) .ordmarke .motto {
+    display: none;
+  }
+  .topp--magasin .ordmarke .ordmarke-hund {
+    width: 80px;
+    height: 59px;
+  }
 }
 .ordmarke .sok-lank {
   font-family: var(--sans);
@@ -270,7 +304,7 @@ p {
   letter-spacing: 0.02em;
   color: var(--dampat);
   text-decoration: none;
-  border: 1px solid rgba(85, 65, 42, 0.35);
+  border: 1px solid rgba(74, 70, 64, 0.35);
   border-radius: 999px;
   padding: 4px 14px;
 }
@@ -295,7 +329,7 @@ p {
   font-size: 0.85rem;
   width: 15rem;
   padding: 5px 12px;
-  border: 1px solid rgba(85, 65, 42, 0.35);
+  border: 1px solid rgba(74, 70, 64, 0.35);
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
@@ -687,7 +721,7 @@ p {
 }
 .portfoljval a {
   padding: 1px 10px;
-  border: 1px solid rgba(85, 65, 42, 0.32);
+  border: 1px solid rgba(74, 70, 64, 0.32);
   border-radius: 999px;
   font-size: 0.78rem;
   color: var(--ink-2);
@@ -714,7 +748,7 @@ p {
 }
 .delrad a {
   padding: 1px 11px;
-  border: 1px solid rgba(85, 65, 42, 0.32);
+  border: 1px solid rgba(74, 70, 64, 0.32);
   border-radius: 999px;
   font-size: 0.78rem;
   color: var(--ink-2);
@@ -1102,6 +1136,7 @@ main h2[id] {
 }
 .tal {
   font-family: var(--sans);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .dold {
   position: absolute !important;
@@ -1127,7 +1162,7 @@ main h2[id] {
   font-size: 0.84rem;
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(85, 65, 42, 0.35);
+  border: 1px solid rgba(74, 70, 64, 0.35);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
@@ -1152,6 +1187,7 @@ main h2[id] {
 .prosa table {
   border-collapse: collapse;
   font-family: var(--sans);
+  font-variant-numeric: tabular-nums lining-nums;
   font-size: 0.88rem;
   line-height: 1.45;
   margin: 1em 0;
@@ -1181,6 +1217,10 @@ main h2[id] {
   padding-left: 1em;
   border-left: 2px solid var(--massing);
   color: var(--ink-2);
+}
+/* Tabellerna överallt: Inter med jämnbreda siffror, så att talen står under varandra. */
+table {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .prosa hr {
   border: 0;
@@ -1647,7 +1687,7 @@ table.tabell :is(th, td):last-child {
 }
 @media (hover: hover) {
   table.tabell > tbody > tr:hover > td {
-    background: rgba(31, 61, 49, 0.045);
+    background: rgba(20, 20, 20, 0.045);
   }
 }
 table.tabell td.num,
@@ -1823,18 +1863,41 @@ a.bolag-lank {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  text-decoration-color: rgba(85, 65, 42, 0.45);
+  text-decoration-color: rgba(74, 70, 64, 0.45);
 }
 a.bolag-lank:hover {
   text-decoration-color: currentColor;
 }
 
+/* Briefens huvud som ett magasinsuppslag: etiketten i versaler, omslagsrubriken stort i Bodoni, ingressen i kursiv */
+.brief-huvud {
+  padding-bottom: 1.2rem;
+  margin-bottom: 1.4rem;
+  border-bottom: 1px solid var(--svart);
+}
+.brief-etikett {
+  margin: 0 0 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--massing-text);
+}
+.brief-huvud h1 {
+  font-size: clamp(2.3rem, 1.4rem + 3vw, 3.9rem);
+  line-height: 1.02;
+  margin-bottom: 0.5em;
+}
 .brief-huvud .meta {
   margin: 0 0 0.4rem;
   line-height: 1.45;
 }
 .brief-huvud .ingress {
   margin-top: 0.8rem;
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem);
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 .flaggkort {
@@ -1915,7 +1978,7 @@ ol.fem > li {
   padding-left: 0.2em;
 }
 ol.fem > li::marker {
-  font-family: var(--sans);
+  font-family: var(--display);
   font-weight: 600;
   color: var(--massing-text);
 }
@@ -1941,12 +2004,22 @@ li::marker {
 .brief-kropp {
   overflow-wrap: break-word;
 }
+/* Anfang: första stycket efter första avsnittsrubriken börjar med en stor vinröd bokstav, som i ett magasin */
+.brief-kropp > h2:first-of-type + p::first-letter {
+  float: left;
+  font-family: var(--display);
+  font-size: 3.6em;
+  line-height: 0.82;
+  padding: 0.08em 0.1em 0 0;
+  color: var(--vinrod);
+}
 /* Avsnittsrubrik: tunn brun linje med en mässingsbit, som korten på huvudsajten */
 .brief-kropp h2 {
   position: relative;
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--svart);
   padding-top: 0.75rem;
-  margin-top: 2.6rem;
+  margin-top: 2.8rem;
+  font-size: 1.85rem;
 }
 .brief-kropp h2::before {
   content: '';
@@ -1981,11 +2054,20 @@ li::marker {
   height: auto;
   border-radius: 2px;
 }
+/* Citat som utdrag: Bodoni i kursiv mellan två linjer */
 .brief-kropp blockquote {
-  margin: 1em 0;
-  padding-left: 1em;
-  border-left: 2px solid var(--massing);
-  color: var(--ink-2);
+  margin: 1.4em 0;
+  padding: 0.9em 0;
+  border-top: 1px solid var(--svart);
+  border-bottom: 1px solid var(--svart);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.22rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.brief-kropp blockquote p:last-child {
+  margin-bottom: 0;
 }
 .brief-kropp hr {
   border: 0;
@@ -2172,7 +2254,13 @@ li::marker {
 /* Citat i ett kort (::: innehav) – mina ord under siffrorna */
 .brief-kropp .block--innehav blockquote {
   margin: 0.5rem 0;
+  padding: 0 0 0 1em;
+  border: 0;
+  border-left: 2px solid var(--massing);
+  font-family: var(--serif);
+  font-style: normal;
   font-size: 0.97rem;
+  color: var(--ink-2);
 }
 .brief-kropp .block--innehav blockquote p {
   margin: 0.25em 0;
@@ -2283,7 +2371,7 @@ li::marker {
 /* Dagens idé i morgonbriefen (::: ide): pitchen, graferna och knapparna Till analyslistan och Avfärda (IdeDom.astro). */
 .block--ide {
   border: 1px solid var(--line-strong);
-  border-left: 3px solid var(--gron, #1f3d31);
+  border-left: 3px solid var(--gron, #141414);
   padding: 12px 14px;
   border-radius: 0 4px 4px 0;
 }
@@ -2495,18 +2583,18 @@ a.punkt-ref:hover {
     --ink: #111827;
     --ink-2: #374151;
     --ink-3: #4b5563;
-    --gron: #1f3d31;
-    --brun: #55412a;
-    --massing: #b08d57;
-    --massing-text: #6e5229;
+    --gron: #111111;
+    --brun: #8c1c22;
+    --massing: #8c1c22;
+    --massing-text: #8c1c22;
     --amber: #7f4c00;
     --amber-fill: #bf7700;
-    --red: #9a2a19;
+    --red: #a8301a;
     --green: #1e6b35;
     --line: #d1d5db;
     --line-strong: #9ca3af;
     --paper: #ffffff;
-    --ground: #f3f4f1;
+    --ground: #f4f1ea;
     --mark: #f6e7ab;
     --mark-ink: #111827;
   }
