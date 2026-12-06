@@ -339,6 +339,36 @@ const byggdIso = INNEHALL;
       }
     </script>
     <script>
+      // Pilar på röda och gröna tal: ett element med klassen pos eller neg som bara är ett tal med tecken (+3,2 %,
+      // −0,4 pe) får data-pil, och CSS ritar ▲ eller ▼ före. Pilen följer talets tecken, färgen följer bedömningen
+      // (ett stigande tal kan vara dåligt och då rött). Text i anteckningar och meningar får ingen pil, och texten
+      // ändras inte – pilen är bara CSS (sorteringen och redigerbara fält läser samma text som förut).
+      {
+        const TAL = /^\s*([+−-])\s?\d[\d\s .,]*(?:\s?(?:%|pe|kr|mkr|x|ggr|p))?\s*$/;
+        const marker = (rot: ParentNode) => {
+          for (const el of rot.querySelectorAll<HTMLElement>('.pos, .neg')) {
+            if (el.closest('[contenteditable]')) continue;
+            const m = (el.textContent ?? '').match(TAL);
+            const pil = m ? (m[1] === '+' ? 'upp' : 'ned') : '';
+            if ((el.dataset.pil ?? '') !== pil) {
+              if (pil) el.dataset.pil = pil;
+              else delete el.dataset.pil;
+            }
+          }
+        };
+        marker(document);
+        let vantar = false;
+        new MutationObserver(() => {
+          if (vantar) return;
+          vantar = true;
+          requestAnimationFrame(() => {
+            vantar = false;
+            marker(document);
+          });
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
+    </script>
+    <script>
       // Portföljväljaren (menyn Portfölj): valet gäller på alla portföljsidor. Det sparas i webbläsaren bara när jag
       // trycker på väljaren (eller byter portfölj i simuleringen); en adress med ?portfolj= visar den portföljen den gången
       // utan att ändra valet. Sidor med båda portföljerna döljer det som hör till den andra (data-portfolj), och

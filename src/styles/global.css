@@ -1891,6 +1891,21 @@ table.tabell th[aria-sort='descending'] .sortknapp::after {
   color: var(--red);
   font-weight: 600;
 }
+/* Pilen före ett rött eller grönt tal (data-pil sätts i Base.astro: bara på rena tal med tecken). Pilen visar
+   riktningen, färgen bedömningen – så att rött på tal aldrig kan läsas som vinrött. */
+[data-pil]::before {
+  content: '▲';
+  content: '▲' / '';
+  display: inline-block;
+  font-size: 0.62em;
+  margin-right: 0.28em;
+  vertical-align: 0.14em;
+  font-weight: 400;
+}
+[data-pil='ned']::before {
+  content: '▼';
+  content: '▼' / '';
+}
 /* Mötena: text som är direkt positiv eller negativ för ett av mina innehav (<g>/<r> i moten/, src/lib/loader.ts). */
 .ton-pos {
   color: var(--green);
