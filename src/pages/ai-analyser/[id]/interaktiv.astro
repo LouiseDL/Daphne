@@ -1,0 +1,54 @@
+---
+// Den interaktiva versionen av en AI-analys (ai-analyser/_om-ai-analyser.md): Claudes artefakt från chatten, sparad som
+// public/ai-analyser/<id>/interaktiv.html och visad här i en spärrad ruta – sandbox utan allow-same-origin, så att
+// skriptet får en egen, tom origin och aldrig når inloggningen, dagboken eller /api/. public/_headers sätter samma spärr
+// (CSP sandbox, connect-src 'none') också när filen öppnas direkt. Här räknas och sparas ingenting; texten att läsa,
+// markera och kommentera står på analysens sida.
+import Base from '../../../layouts/Base.astro';
+import { url, kortAr } from '../../../lib/data';
+import { aiAnalyser, interaktivFil } from '../../../lib/aianalyser';
+
+export async function getStaticPaths() {
+  return (await aiAnalyser())
+    .filter((a) => interaktivFil(a.id))
+    .map((a) => ({ params: { id: a.id }, props: { a, fil: interaktivFil(a.id) as string } }));
+}
+const { a, fil } = Astro.props;
+---
+<Base titel={`Interaktiv: ${a.data.namn}`} aktiv="aianalyser" bred sokbar={false} innehall={false}>
+  <p class="sans tillbaka"><a href="/ai-analyser/">AI-analyser</a> · <a href={url.aiAnalys(a.id)}>{a.data.titel}</a></p>
+  <h1>{a.data.namn} – interaktiv version</h1>
+  <p class="meta">
+    Claudes interaktiva sida från chatten {kortAr(a.data.datum)}, sparad som den var. Ändra kursen, scenariot eller antagandena så räknas sidan om i
+    webbläsaren – inget sparas, och nästa gång börjar den från basfallet igen. Den körs i en spärrad ruta utan åtkomst till sajten. Texten att läsa,
+    markera och kommentera står på <a href={url.aiAnalys(a.id)}>analysens sida</a>.
+  </p>
+  <div class="ram">
+    <iframe
+      src={fil}
+      title={`${a.data.titel} – interaktiv version`}
+      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      referrerpolicy="no-referrer"></iframe>
+  </div>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ram {
+    margin: 14px 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--paper);
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 140px);
+    min-height: 560px;
+    border: 0;
+  }
+</style>

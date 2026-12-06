@@ -1,0 +1,57 @@
+---
+// DCF för ett bolag som inte finns i Börsdatas siffror här än: utgångsläget skrivs in för hand. Sparad blir den bolagets
+// sida /dcf/<id>/, och med en ticker hämtar kursjobbet Börsdatas årsrapporter vid nästa körning.
+import Base from '../../layouts/Base.astro';
+import DcfModell from '../../components/DcfModell.astro';
+import { dcfData } from '../../lib/dcfdata';
+import { forslag } from '../../lib/dcf';
+import { kursfiler } from '../../lib/kurser';
+import type { SidData } from '../../lib/dcfvy';
+
+const { bolag, regler } = await dcfData();
+const filer = await kursfiler();
+const valutor: Record<string, number> = { SEK: 1, ...(filer.at(-1)?.data.valutor ?? {}) };
+const sid: SidData = {
+  id: '',
+  namn: '',
+  ny: true,
+  varning: null,
+  ticker: null,
+  kurs: null,
+  bas: null,
+  senaste: null,
+  helar: null,
+  rader: [],
+  historik: [],
+  forslag: forslag([], regler.standard),
+  forslagAr: new Date().getFullYear() - 1,
+  sparade: [],
+  malkurs: null,
+  regler,
+  valutor,
+  befintliga: bolag.map((b) => b.id),
+  sektor: null,
+  granskning: null,
+  granskningInfo: null,
+  leasingRapport: null,
+};
+---
+<Base titel="DCF – nytt bolag" aktiv="dcf" bred>
+  <p class="sans tillbaka"><a href="/dcf/">DCF</a></p>
+  <h1>Nytt bolag</h1>
+  <p class="meta inledning">
+    För ett bolag som inte har Börsdatas siffror här än: skriv in senaste helåret under Utgångsläget – omsättning, rörelsekapital, nettoskuld, antal aktier och kurs – och antagandena. Sparad
+    blir DCF:n bolagets sida. Skriv tickern som på Yahoo Finance (KAR.ST, KSP.IR, MSFT), så hämtar kursjobbet Börsdatas årsrapporter vid nästa körning och sidan får historiken.
+  </p>
+  <DcfModell sid={sid} />
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .inledning {
+    max-width: var(--read);
+  }
+</style>

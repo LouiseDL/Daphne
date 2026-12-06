@@ -1,0 +1,157 @@
+---
+// Målkurserna på Att göra (#malkurser): varje innehav som följs upp med sin målkurs – först de som saknar en, störst
+// vikt först, sedan de som har en, äldst satt först – och rutan Sätt målkurs på varje rad (MalkursKnapp.astro), så att
+// målkurserna går att sätta en efter en utan översyn och utan DCF. En rad jag satt målkurs på bleks direkt, och vid nästa
+// sidladdning döljs den bland dem som saknar målkurs (kvittensen malkurs:<id>) tills sajten byggts om.
+import PortfoljMarke from './PortfoljMarke.astro';
+import MalkursKnapp from './MalkursKnapp.astro';
+import { url, kortAr } from '../lib/data';
+import { kursText, procent, teckenKlass } from '../lib/kurser';
+import { skrivOversyn, malkursKalla, spannText, type Lage } from '../lib/oversyn';
+
+interface Props {
+  lagen: Lage[];
+}
+const { lagen } = Astro.props;
+const viktText = (x: Lage) => x.innehav.map((i) => i.data.vikt_text).filter(Boolean).join(' / ');
+const utan = lagen.filter((x) => !x.malkurs).sort((a, b) => b.vikt - a.vikt || a.namn.localeCompare(b.namn, 'sv'));
+const med = lagen
+  .filter((x) => x.malkurs)
+  .sort((a, b) => a.malkurs!.datum.getTime() - b.malkurs!.datum.getTime() || b.vikt - a.vikt);
+const mk = (x: Lage) => (x.malkurs ? { kurs: x.malkurs.kurs, valuta: x.malkurs.valuta, lag: x.malkurs.lag, hog: x.malkurs.hog, metod: x.malkurs.metod } : null);
+---
+{
+  utan.length > 0 ? (
+    <div class="tabell-ram">
+      <table class="tabell mk-lista">
+        <thead>
+          <tr>
+            <th>Bolag</th>
+            <th class="num">Vikt</th>
+            <th class="num">Kurs</th>
+            <th class="num">Målkurs</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {utan.map((x) => (
+            <tr data-mk-rad={x.id} data-klar={`malkurs:${x.id}`}>
+              <td class="bolag">
+                <a href={url.bolag(x.id)}>{x.namn}</a>
+                {x.innehav.map((i) => (
+                  <PortfoljMarke portfolj={i.data.portfolj} />
+                ))}
+              </td>
+              <td class="num">{viktText(x) || <span class="meta">–</span>}</td>
+              <td class="num siffra">{x.kurs ? kursText(x.kurs.kurs) : <span class="meta">–</span>}</td>
+              <td class="num">
+                <span class="meta" data-mk-visa="mal" data-mk-bolag={x.id}>
+                  –
+                </span>{' '}
+                <span data-mk-visa="upp" data-mk-bolag={x.id} data-mk-kurs={x.kurs?.kurs.kurs} data-mk-kursvaluta={x.kurs?.kurs.valuta} />
+              </td>
+              <td class="knapp">
+                <MalkursKnapp bolag={x.id} namn={x.namn} kurs={x.kurs?.kurs ?? null} malkurs={null} stil="knapp" text="Sätt målkurs" oversyn={skrivOversyn(x.id)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : (
+    <p class="meta">Alla innehav som följs upp har en målkurs.</p>
+  )
+}
+{
+  med.length > 0 && (
+    <details class="mk-med">
+      <summary class="sans">
+        {med.length} med målkurs – äldst satt först
+      </summary>
+      <div class="tabell-ram">
+        <table class="tabell mk-lista">
+          <thead>
+            <tr>
+              <th>Bolag</th>
+              <th class="num">Vikt</th>
+              <th class="num">Kurs</th>
+              <th class="num">Målkurs</th>
+              <th class="num">Uppsida</th>
+              <th>Satt</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {med.map((x) => (
+              <tr data-mk-rad={x.id}>
+                <td class="bolag">
+                  <a href={url.bolag(x.id)}>{x.namn}</a>
+                  {x.innehav.map((i) => (
+                    <PortfoljMarke portfolj={i.data.portfolj} />
+                  ))}
+                </td>
+                <td class="num">{viktText(x) || <span class="meta">–</span>}</td>
+                <td class="num siffra">{x.kurs ? kursText(x.kurs.kurs) : <span class="meta">–</span>}</td>
+                <td class="num">
+                  <span class="siffra" data-mk-visa="mal" data-mk-bolag={x.id}>
+                    {kursText(x.malkurs!)}
+                  </span>
+                  <span class="meta spann" data-mk-visa="spann" data-mk-bolag={x.id} hidden={!spannText(x.malkurs)}>
+                    {spannText(x.malkurs)}
+                  </span>
+                </td>
+                <td class="num">
+                  <span data-mk-visa="upp" data-mk-bolag={x.id} data-mk-kurs={x.kurs?.kurs.kurs} data-mk-kursvaluta={x.kurs?.kurs.valuta}>
+                    {x.kvar !== null ? <span class:list={['siffra', teckenKlass(x.kvar)]}>{procent(x.kvar)}</span> : <span class="meta">–</span>}
+                  </span>
+                </td>
+                <td class="satt">
+                  <span data-mk-visa="kalla" data-mk-bolag={x.id}>
+                    <a href={x.malkurs!.href}>{kortAr(x.malkurs!.datum)}</a> <span class="meta">({malkursKalla(x.malkurs!)})</span>
+                  </span>
+                </td>
+                <td class="knapp">
+                  <MalkursKnapp bolag={x.id} namn={x.namn} kurs={x.kurs?.kurs ?? null} malkurs={mk(x)} stil="knapp" text="Ändra" oversyn={skrivOversyn(x.id)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )
+}
+
+<style>
+  .mk-lista td {
+    font-size: 0.88rem;
+    vertical-align: baseline;
+  }
+  .bolag a {
+    font-weight: 600;
+    color: var(--gron);
+    margin-right: 4px;
+  }
+  .knapp {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .satt {
+    white-space: nowrap;
+  }
+  .spann {
+    display: block;
+    font-size: 0.76rem;
+  }
+  .mk-med {
+    margin-top: 0.8rem;
+  }
+  .mk-med summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--gron);
+  }
+  .mk-med .tabell-ram {
+    margin-top: 0.5rem;
+  }
+</style>

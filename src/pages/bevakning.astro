@@ -1,0 +1,285 @@
+---
+// Bevakning: reglerna för påminnelserna om att se över tes och målkurs, rapportkalendern och agenterna
+// som följer en sak åt mig och lämnar signaler (bevakning/ i repot).
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import Md from '../components/Md.astro';
+import { getCollection } from 'astro:content';
+import { data, url, kort, kortAr, iso, relativ, idag, dagStart, plusDagar } from '../lib/data';
+import { regler, oversynerFor, skrivOversyn } from '../lib/oversyn';
+import { signalvarde, VERKAN_NAMN, type Verkan } from '../lib/signalvarde';
+
+const d = await data();
+const nu = idag();
+const r = await regler();
+const agenter = (await getCollection('agenter')).filter((a) => a.data.aktiv && !a.data.borttagen);
+const signaler = (await getCollection('signaler')).sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime() || a.id.localeCompare(b.id));
+const rapporter = (await getCollection('rapporter'))
+  .filter((x) => dagStart(x.data.datum) >= plusDagar(nu, -14) && dagStart(x.data.datum) <= plusDagar(nu, 60))
+  .sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime() || a.data.bolag.localeCompare(b.data.bolag));
+const namn = (id: string) =>
+  d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ??
+  d.teser.find((t) => t.data.innehav_id === id || t.id === id)?.data.bolag ??
+  d.portfoljer.find((p) => p.id === id)?.data.namn ??
+  id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const portfoljer = (id: string) => [...new Set(d.innehav.filter((i) => i.data.bolag_id === id && !i.data.salt).map((i) => i.data.portfolj))];
+const harSida = (id: string) => d.innehav.some((i) => i.data.bolag_id === id);
+/** Översynen av bolaget som skrivits samma dag eller efter, om någon. */
+const oversynEfter = async (bolag: string, dag: Date) => (await oversynerFor(bolag)).filter((p) => dagStart(p.data.datum) >= dagStart(dag)).at(-1);
+const signalStatus = new Map(await Promise.all(signaler.map(async (s) => [s.id, await oversynEfter(s.data.bolag, s.data.datum)] as const)));
+const rapportStatus = new Map(await Promise.all(rapporter.map(async (x) => [x.id, await oversynEfter(x.data.bolag, x.data.datum)] as const)));
+// Vad varje signal ledde till (src/lib/signalvarde.ts): översynen som svarar på den, och annars det första av varje
+// slag i bolaget inom fönstret – sannolikt, inte säkert.
+const { verkan } = await signalvarde();
+const forstaPerTyp = (lista: Verkan[]) => lista.filter((v, i) => lista.findIndex((x) => x.typ === v.typ) === i);
+const flaggor: Record<string, string> = { atgard: '🔴 överväg åtgärd', bevaka: '🟡 bevaka', ljuspunkt: 'ljuspunkt' };
+---
+<Base titel="Bevakning" aktiv="bevakning">
+  <p class="sans tillbaka"><a href="/folj-upp/">Att göra</a></p>
+  <h1>Bevakning</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Det som får sajten att påminna mig om att se över tesen och målkursen för ett innehav: reglerna, agenternas signaler och rapportkalendern. Allt ligger i
+    <code>bevakning/</code> i repot; agenterna själva står på sidan <a href="/agenter/">Agenter</a>.
+  </p>
+  </SaRaknas>
+
+  <section class="sektion">
+    <h2>Påminnelserna</h2>
+    <p>
+      Ett innehav hamnar under <a href="/folj-upp/#oversyn">Att se över nu</a> när något av det här har hänt efter senaste översynen. Ett innehav
+      som aldrig setts över står i stället under <a href="/folj-upp/#forsta">Första översynen</a> – utom när det är brådskande: en viktig signal, en
+      nådd målkurs eller en flagga i morgonbriefen. Utan någon översyn räknas det som hänt de senaste {r.rapport.dagar_bakat} dagarna (rapporter)
+      eller {r.handelse.dagar_bakat} dagarna (allt annat).
+    </p>
+    <dl class="regler sans">
+      <dt>Rapport</dt>
+      <dd>En rapportdag i rapportkalendern nedan, eller en rapport som morgonbriefen fört in, har passerat.</dd>
+      <dt>Händelse</dt>
+      <dd>Morgonbriefen har flaggat bolaget med {r.handelse.flaggor.map((f) => flaggor[f] ?? f).join(' eller ')}.</dd>
+      <dt>Kursrörelse</dt>
+      <dd>
+        Kursen har rört sig minst {r.kurs.sedan_oversyn} % sedan översynen (utan översyn: de senaste {r.kurs.jamfor_dagar} dagarna), eller minst{' '}
+        {r.kurs.en_dag} % på en dag.
+      </dd>
+      <dt>Målkursen nådd</dt>
+      <dd>Kursen har nått målkursen – den senaste från en översyn eller en affär – uppåt när målkursen låg över kursen när den sattes, nedåt när den låg under. Inom {r.malkurs.nara} % från den markeras den som nära i tabellen under Bolag.</dd>
+      <dt>Dags för översyn</dt>
+      <dd>Det har gått {r.oversyn.senast_dagar} dagar sedan senaste översynen.</dd>
+      <dt>Signal</dt>
+      <dd>En agent har lagt en signal om bolaget.</dd>
+    </dl>
+    <p class="liten meta">
+      Påminnelsen försvinner när en översyn av bolaget skrivits samma dag eller senare. Gränserna ändras i <code>bevakning/regler.yaml</code>; de gäller
+      innehaven i {r.portfoljer.map((p) => d.portfoljer.find((x) => x.id === p)?.data.namn ?? p).join(' och ')}.
+    </p>
+  </section>
+
+  <section class="sektion" id="agenter">
+    <h2>Agenter</h2>
+    <p>
+      {agenter.length} agenter bevakar innehaven och lägger signalerna nedan. Vilka som är aktiva, när de körs och hur du ändrar, pausar eller tar bort
+      dem står på sidan <a href="/agenter/">Agenter</a>.
+    </p>
+  </section>
+
+  <section class="sektion" id="signaler">
+    <div class="sektion-huvud">
+      <h2>Signaler</h2>
+      <span class="antal">{signaler.length}</span>
+    </div>
+    {signaler.length === 0 && <p class="meta">Inga signaler ännu.</p>}
+    <ul class="rader">
+      {
+        signaler.slice(0, 60).map((s) => {
+          const svar = signalStatus.get(s.id);
+          return (
+            <li id={s.id}>
+              <div class="rad-huvud">
+                <span class="meta">{kortAr(s.data.datum)}</span>
+                {harSida(s.data.bolag) ? (
+                  <a class="titel" href={url.bolag(s.data.bolag)}>
+                    {namn(s.data.bolag)}
+                  </a>
+                ) : (
+                  <span class="titel">{namn(s.data.bolag)}</span>
+                )}
+                {portfoljer(s.data.bolag).map((p) => (
+                  <PortfoljMarke portfolj={p} />
+                ))}
+                {s.data.viktig && <span class="tagg tagg--varning">Viktig</span>}
+                <a class="meta" href={`/agenter/#agent-${s.data.agent}`}>
+                  {s.data.agent}
+                </a>
+                {svar ? (
+                  <a class="meta svar" href={url.dagbok(svar.id)}>
+                    översyn {kort(svar.data.datum)}
+                  </a>
+                ) : (
+                  harSida(s.data.bolag) && (
+                    <a
+                      class="radknapp radknapp--kontur svar"
+                      href={skrivOversyn(s.data.bolag, { typ: 'signal', datum: s.data.datum, rubrik: s.data.rubrik, signal: s.id })}
+                    >
+                      Följ upp
+                    </a>
+                  )
+                )}
+              </div>
+              <p class="rad-text">
+                <strong>{s.data.rubrik}</strong>
+                {s.data.text && (
+                  <>
+                    {' '}
+                    <Md text={s.data.text} />
+                  </>
+                )}
+              </p>
+              {s.data.kalla && <Md as="p" class="rad-text meta kalla" text={`Källa: ${s.data.kalla}`} />}
+              {(() => {
+                const v = verkan.get(s.id);
+                if (!v || (!v.direkt.length && !v.sannolik.length)) return null;
+                const sannolik = forstaPerTyp(v.sannolik);
+                return (
+                  <p class="rad-text meta verkan">
+                    {v.direkt.length > 0 && (
+                      <>
+                        Ledde till:{' '}
+                        {v.direkt.map((x, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <a href={x.href}>översyn {kort(x.dag)}</a>
+                          </>
+                        ))}
+                      </>
+                    )}
+                    {v.direkt.length > 0 && sannolik.length > 0 && ' · '}
+                    {sannolik.length > 0 && (
+                      <>
+                        <span title="Sannolik verkan: något i bolaget inom fönstret efter signalen – kan ha haft andra skäl">{v.direkt.length > 0 ? 'därefter i bolaget:' : 'Därefter i bolaget:'}</span>{' '}
+                        {sannolik.map((x, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <a href={x.href}>
+                              {VERKAN_NAMN[x.typ]} {kort(x.dag)}
+                            </a>
+                          </>
+                        ))}
+                      </>
+                    )}
+                  </p>
+                );
+              })()}
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+
+  <section class="sektion" id="rapporter">
+    <div class="sektion-huvud">
+      <h2>Rapportkalendern</h2>
+      <span class="antal">två veckor bakåt, två månader framåt</span>
+    </div>
+    <p class="liten">
+      Ur <code>bevakning/rapporter.yaml</code>, som morgonbriefen och veckobrevet fyller på. När rapportdagen passerat påminner sajten om en översyn
+      tills den är skriven.
+    </p>
+    {
+      rapporter.length === 0 ? (
+        <p class="meta">Inga rapporter i kalendern de här veckorna.</p>
+      ) : (
+        <div class="tabell-ram">
+          <table class="tabell">
+            <thead>
+              <tr>
+                <th>Dag</th>
+                <th>Bolag</th>
+                <th>Rapport</th>
+                <th>Översyn</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rapporter.map((x) => {
+                const dag = dagStart(x.data.datum);
+                const svar = rapportStatus.get(x.id);
+                return (
+                  <tr class={dag < nu ? 'passerad' : undefined} data-datum={iso(dag)}>
+                    <td class="dag">
+                      {kort(dag)} <span class="meta relativ">{relativ(dag, nu)}</span>
+                    </td>
+                    <td>
+                      {harSida(x.data.bolag) ? <a href={url.bolag(x.data.bolag)}>{namn(x.data.bolag)}</a> : namn(x.data.bolag)}{' '}
+                      {portfoljer(x.data.bolag).map((p) => (
+                        <PortfoljMarke portfolj={p} />
+                      ))}
+                    </td>
+                    <td>
+                      {x.data.rapport}
+                      {!x.data.bekraftad && <span class="meta"> (obekräftat)</span>}
+                    </td>
+                    <td>
+                      {svar ? (
+                        <a href={url.dagbok(svar.id)}>{kort(svar.data.datum)}</a>
+                      ) : dag <= nu && portfoljer(x.data.bolag).length > 0 ? (
+                        <a class="radknapp radknapp--kontur" href={skrivOversyn(x.data.bolag, { typ: 'rapport', datum: dag, rubrik: x.data.rapport })}>
+                          Följ upp
+                        </a>
+                      ) : (
+                        <span class="meta">–</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .regler {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 6px 14px;
+    font-size: 0.92rem;
+    margin: 0.6rem 0 0.8rem;
+  }
+  .regler dt {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .regler dd {
+    margin: 0;
+  }
+  .svar {
+    margin-left: auto;
+  }
+  .kalla,
+  .verkan {
+    font-size: 0.82rem;
+  }
+  tr.passerad td {
+    color: var(--ink-2);
+  }
+  .dag {
+    white-space: nowrap;
+  }
+  @media (max-width: 520px) {
+    .regler {
+      grid-template-columns: 1fr;
+    }
+    .regler dd {
+      margin-bottom: 6px;
+    }
+  }
+</style>

@@ -1,0 +1,34 @@
+---
+import Base from '../../layouts/Base.astro';
+import BriefVy from '../../components/BriefVy.astro';
+import { data, url, kort, briefTitel } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const { dagar, tidigare } = await data();
+  const alla = [...dagar, ...tidigare];
+  const serie = (e: (typeof alla)[number]) => e.data.portfolj ?? '';
+  return alla.map((entry) => {
+    const egna = dagar.filter((x) => serie(x) === serie(entry));
+    const i = egna.indexOf(entry);
+    const nyare = i > 0 ? egna[i - 1] : null;
+    const aldre = i >= 0 && i < egna.length - 1 ? egna[i + 1] : null;
+    const sammaDag = (t: typeof entry) => t.data.datum?.getTime() === entry.data.datum?.getTime() && t.data.upplaga === entry.data.upplaga && t.id !== entry.id;
+    const samma = tidigare.filter(sammaDag);
+    const slutlig = entry.data.tidigare_version ? (dagar.find(sammaDag) ?? null) : null;
+    return {
+      params: { id: entry.id },
+      props: {
+        entry,
+        foregaende: aldre ? { href: url.dag(aldre.id), namn: kort(aldre.data.datum!) + (aldre.data.upplaga === 'kväll' ? ' kväll' : '') } : null,
+        nasta: nyare ? { href: url.dag(nyare.id), namn: kort(nyare.data.datum!) + (nyare.data.upplaga === 'kväll' ? ' kväll' : '') } : null,
+        tidigare: entry.data.tidigare_version ? [] : samma,
+        slutlig,
+      },
+    };
+  });
+}
+const { entry, foregaende, nasta, tidigare, slutlig } = Astro.props;
+---
+<Base titel={briefTitel(entry)} aktiv="briefer">
+  <BriefVy entry={entry} foregaende={foregaende} nasta={nasta} tidigare={tidigare} slutlig={slutlig} />
+</Base>

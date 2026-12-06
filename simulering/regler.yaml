@@ -1,0 +1,81 @@
+# Portföljsimulering – reglerna som sidan /portfoljsimulering/ räknar med. Ändra här; sajten byggs om vid push.
+#
+# Sidan visar dagens portfölj och låter mig sätta målvikter (också för nya bolag): vad som ska köpas och säljas, hur
+# många handelsdagar det tar vid en viss andel av dagsvolymen och hur risken ändras – före mot efter. Övertygelse,
+# risk/reward, regelvikt, korg, värdedrivare och faktorer kommer ur Portföljkonstruktion (konstruktion/regler.yaml och
+# mina bedömningar), målkursen och uppsidan ur Möjligheter, dagsvolymen, börsvärdet och kurshistoriken ur
+# bevakning/data/likviditet.yaml (kursjobbet, Börsdata) och nyckeltalen ur bevakning/data/nyckeltal.yaml.
+
+# Portföljens storlek i miljoner kronor – det som gör vikterna till belopp och handelsdagar. En portfölj med antalet
+# aktier i portföljfilen (antal och antal_per – alla tre sedan 16 november 2026) får det faktiska värdet, antal ×
+# senaste kursen (och kassan), och storleken här gäller inte – det
+# faktiska är alltid förvalt. På sidan kan jag räkna med ett annat värde (Annat värde) – det sparas i utkastet (på
+# sajten) och med en simulering om jag kryssar i det; Faktiskt värde går tillbaka.
+storlek_msek:
+  fond1: null   # det faktiska: aktierna (antal × kurs) och kassan i portföljfilen, när antal finns
+  fond2: null
+  fond3: null
+
+# Fonderna som visas på sidan.
+simuleras: [fond1, fond2, fond3]
+
+# Handeln
+deltagande: 10      # procent av den genomsnittliga dagsvolymen jag står för
+adv_bas: lagsta     # dagsvolymen som gäller: '20' (20 dagar), '60' (60 dagar) eller lagsta (den lägsta av dem – försiktigast)
+ordning: salj-forst # salj-forst: köpen betalas med försäljningarna dag för dag; parallellt: köp och sälj samtidigt
+langsam: 30         # jag vill inte äga något som tar fler handelsdagar än så att sälja (vid deltagandet) – rött på sidan
+
+# Kostnaden – ett grovt estimat per affär: courtage + halva spreaden (efter storleksklass) + marknadspåverkan enligt
+# kvadratrotsregeln, k × daglig volatilitet × √(ordern ÷ dagsvolymen) + valutaväxlingen för en affär i annan valuta än
+# kronor (valutavaxling_vid: kop, salj eller båda). Det gäller fonden; en portfölj under portfoljer räknas med sina egna
+# siffror, och det som inte står där tas härifrån. spread_bp: 0 och paverkan_k: 0 stänger av spreaden och påverkan.
+kostnad:
+  courtage_bp: 5
+  spread_bp: { mega: 2, large: 4, mid: 10, small: 25, micro: 50 }
+  paverkan_k: 0.7
+  valutavaxling_bp: 0
+  valutavaxling_vid: [kop, salj]
+  portfoljer: {}   # en fond med egna kostnader: fond1: { courtage_bp: 3, … }
+
+# Storleksklasserna efter börsvärdet i miljarder USD – den lägsta gränsen för varje klass; under small är micro.
+storlek_usd_mdr: { mega: 200, large: 10, mid: 2, small: 0.3 }
+
+# Jag vill inte äga mer än så här många procent av ett bolag – röster eller kapital, det högsta (rött och en varning).
+# Kapitalandelen är positionen delat med börsvärdet; röstandelen är kapitalandelen gånger röstfaktorn nedan.
+agarandel_flagga: 2
+
+# Röstfaktorn per bolag: rösterna per aktie i aktieslaget jag äger delat med bolagets röster per aktie i genomsnitt
+# (alla aktieslag). Utan faktor räknas rösterna som kapitalet – rätt för bolag med ett aktieslag och försiktigt för
+# aktier med färre röster än genomsnittet (de flesta B-aktier). En aktie med fler röster än genomsnittet – oftast en
+# A-aktie – behöver sin faktor här, annars underskattas röstandelen. Bara en faktor över 1 ändrar något.
+roster: {}   # bolag: { faktor: 1.02, kalla: '…' } – bara aktier med fler röster än genomsnittet behöver en rad
+
+# Beloppen på sidan står i tusental kronor (KSEK) när portföljens värde är under så här många miljoner kronor, annars i
+# miljoner (MSEK). Dagsvolymen och börsvärdet står alltid i miljoner.
+ksek_under_msek: 500
+
+# Riskmodellen: två års veckoavkastning i kronor (bevakning/data/likviditet.yaml, annars kurser/), korrelationerna
+# krympta mot genomsnittet.
+risk:
+  min_veckor: 26    # färre veckor räknas inte – då får bolaget medianvolatiliteten och genomsnittskorrelationen
+  krympning: 0.4    # hur mycket korrelationerna dras mot genomsnittet (0 = råa, 1 = alla lika)
+
+# Resten av portföljen – det som inte är inlagt som innehav. kassa: true = ingen risk och likvid direkt; false = övriga
+# innehav (genomsnittlig risk, okänd likviditet) – rätt så länge bara de största innehaven är inlagda.
+rest:
+  fond1: { namn: 'Övriga innehav', kassa: false }
+  fond2: { namn: 'Övriga innehav', kassa: false }
+  fond3: { namn: 'Övriga innehav', kassa: false }
+
+# UCITS 5/10/40 – bara för fonden: högst 10 % i ett bolag, och innehaven över 5 % får tillsammans väga högst 40 %.
+# På sidan: en vikt över 10 % är röd, en över 5 % bärnstensfärgad, och summan över 5 % står under tabellen.
+# Nära gränsen: en regel som hålls men ligger närmare gränsen än så – i procent av gränsen – visas som nära (gult) i
+# tabellen Reglerna, med marginalen och det som ligger närmast (t.ex. innehaven strax under 5 % i UCITS 5/10/40).
+# 10 = inom 1 pe av 10 %-taket, inom 4 pe av 40 %-summan, inom 3 handelsdagar av 30 dagar.
+nara: 10
+
+ucits:
+  portfoljer: [fond1, fond2, fond3]
+  max_bolag: 10
+  grans: 5
+  summa_over_grans: 40

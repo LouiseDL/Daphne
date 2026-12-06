@@ -1,0 +1,206 @@
+---
+// Överblicken över en körning i idégenereringen (ideer/_om-ideer.md), överst på /ideer/ och /ideer/<id>/: talen i en
+// rad (från bolagen i filen till idéerna), översiktsbilderna i ett rutnät utan rullning i sidled (de som finns i
+// public/bilder/ideer/<id>/ – ritade med scripts/ideer.py oversikt; ett klick visar bilden stor) med nyckeln till
+// numren, och idéerna som kort i rangordning med knapparna för min dom (IdeDom.astro).
+import fs from 'node:fs';
+import IdeKort from './IdeKort.astro';
+import { type Ide } from '../lib/ideer';
+import { domFor } from '../lib/idefacit';
+
+interface Props {
+  k: Ide;
+  /** Startsidan: kortare kort (utan vägen in) och färre bilder. */
+  kompakt?: boolean;
+}
+const { k, kompakt = false } = Astro.props;
+const d = k.data;
+// Bara bilder som säger något nytt: de tre frågorna jag ställer till listan (vad kostar tillväxten, vad kostar
+// avkastningen, var har kursen fallit utan att kassaflödet gjort det) och var urvalet är tungt. Kvalitet mot värdering
+// (kartan) och värderingen mot sektorn står i texten där de hör hemma – här vore de upprepningar.
+const BILDER: [string, string, string][] = [
+  ['tillvaxt', 'Tillväxt mot värdering', 'Nere till höger växer bolagen snabbt och kostar lite. Numren är rangordningen.'],
+  ['fall', 'Kursfall mot kassaflöde', 'Uppe till vänster har kursen fallit mest och kassaflödet är högst mot priset.'],
+  ['roic', 'Avkastning mot värdering', 'Hög avkastning på kapitalet till låg multipel ligger nere till höger.'],
+  ['sektorer', 'Idéerna per sektor', 'Var urvalet är tungt och var det är tomt.'],
+];
+const bilder = BILDER.filter(([f]) => fs.existsSync(`public/bilder/ideer/${k.id}/${f}.png`)).slice(0, kompakt ? 2 : 4);
+const domar = await Promise.all(d.ideer.map((i) => domFor(i.ticker, i.namn)));
+const utanDom = domar.filter((x) => !x).length;
+const forst = d.tratt[0]?.antal;
+const lang = d.tratt.find((t) => /långlist/i.test(t.steg))?.antal;
+const lasta = d.tratt.find((t) => /^läst/i.test(t.steg))?.antal;
+const tal = [
+  forst != null ? { tal: forst, text: 'bolag i filen' } : null,
+  lang != null ? { tal: lang, text: 'på långlistan' } : null,
+  lasta != null ? { tal: lasta, text: 'lästa' } : null,
+  { tal: d.ideer.length, text: 'idéer' },
+  { tal: d.ideer.filter((i) => i.prio === 1).length, text: 'med prio 1' },
+].filter((x): x is { tal: number; text: string } => x !== null);
+---
+<div class="io">
+  <ul class="io-tal sans" aria-label="Körningen i tal">
+    {
+      tal.map((t, n) => (
+        <li class:list={{ 'io-tal--mal': n === tal.length - 2 }}>
+          <strong>{t.tal}</strong>
+          <span>{t.text}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  {
+    bilder.length > 0 && (
+      <section class="io-bilder" aria-label="Översikt i bilder">
+        <h2 class="io-rubrik">Översikt i bilder</h2>
+        <div class="io-rad">
+          {bilder.map(([f, rubrik, text]) => (
+            <figure class="io-bild" data-bild={`/bilder/ideer/${k.id}/${f}.png`} data-bild-text={`${rubrik}. ${text}`} data-ej-markera>
+              <img src={`/bilder/ideer/${k.id}/${f}.png`} alt={rubrik} loading="lazy" />
+              <figcaption class="sans">
+                <strong>{rubrik}.</strong> {text}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="io-nyckel sans">
+          {d.ideer.map((i, n) => (
+            <span class={`io-nr io-nr-${i.prio}`}>
+              <b>{n + 1}</b> {i.namn}
+            </span>
+          ))}
+        </p>
+      </section>
+    )
+  }
+
+  <section class="io-ideer" aria-label="Idéerna">
+    <h2 class="io-rubrik">
+      Idéerna i prioritetsordning <span class="io-kvar sans" data-ide-kvar>{utanDom ? `${utanDom} utan dom` : 'Alla har fått en dom'}</span>
+    </h2>
+    <ol class="ik-rutnat">
+      {d.ideer.map((i, n) => (
+        <IdeKort i={i} korning={k.id} nr={n + 1} dom={domar[n]} vag={!kompakt} />
+      ))}
+    </ol>
+  </section>
+</div>
+
+<style>
+  .io {
+    margin: 0 0 1.6rem;
+  }
+  .io-tal {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 1rem 0 1.4rem;
+    padding: 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .io-tal li {
+    flex: 1 1 5.5rem;
+    padding: 10px 12px 9px 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .io-tal li + li {
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+  .io-tal strong {
+    font-family: var(--serif);
+    font-size: 1.7rem;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--gron);
+    font-variant-numeric: tabular-nums;
+  }
+  .io-tal span {
+    font-size: 0.78rem;
+    color: var(--ink-2);
+  }
+  .io-tal--mal strong {
+    font-weight: 700;
+  }
+  .io-rubrik {
+    font-size: 1.15rem;
+    margin: 0 0 0.6rem;
+  }
+  .io-kvar {
+    font-size: 0.78rem;
+    color: var(--ink-2);
+    margin-left: 0.5rem;
+    font-weight: 400;
+  }
+  .io-rad {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .io-bild {
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: zoom-in;
+    overflow: hidden;
+  }
+  @media (max-width: 760px) {
+    .io-rad {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .io-bild img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .io-bild figcaption {
+    padding: 8px 12px 10px;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .io-bild figcaption strong {
+    color: var(--ink);
+  }
+  .io-nyckel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0.5rem 0 1.6rem;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .io-nr b {
+    display: inline-block;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    line-height: 1.35rem;
+    text-align: center;
+    border-radius: 99px;
+    color: #fff;
+    font-size: 0.72rem;
+    background: var(--massing);
+  }
+  .io-nr-1 b {
+    background: var(--gron);
+  }
+  .io-nr-2 b {
+    background: var(--green);
+  }
+  @media (max-width: 520px) {
+    .io-tal li {
+      flex-basis: 30%;
+    }
+    .io-tal strong {
+      font-size: 1.45rem;
+    }
+  }
+</style>

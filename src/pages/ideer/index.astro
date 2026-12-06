@@ -1,0 +1,298 @@
+---
+// Idégenereringen (ideer/_om-ideer.md): listan – de öppna idéerna i prioritetsordning, alltid tjugo efter morgonens
+// påfyllning. Ett bolag jag avfärdar eller lägger på analyslistan försvinner från listan; det står kvar under rubrikerna
+// längst ned, där jag kan ångra. Idéerna är Claudes förslag.
+import fs from 'node:fs';
+import Base from '../../layouts/Base.astro';
+import IdeKort from '../../components/IdeKort.astro';
+import BevakaRuta from '../../components/BevakaRuta.astro';
+import { ideer, ideUrl, KORT } from '../../lib/ideer';
+import { bolagUrl, lista, LISTAN, SKAL, stegNamn } from '../../lib/idefacit';
+import { kort, kortAr } from '../../lib/data';
+
+const korningar = await ideer();
+const l = await lista();
+const saknas = Math.max(0, LISTAN - l.oppna.length);
+const BILDER: [string, string, string][] = [
+  ['tillvaxt', 'Tillväxt mot värdering', 'Nere till höger växer bolagen snabbt och kostar lite.'],
+  ['fall', 'Kursfall mot kassaflöde', 'Uppe till vänster har kursen fallit mest och kassaflödet är högst mot priset.'],
+];
+const bilder = BILDER.filter(([f]) => fs.existsSync(`public/bilder/ideer/lista/${f}.png`));
+const bildDag = bilder.length ? fs.statSync(`public/bilder/ideer/lista/${bilder[0][0]}.png`).mtime : null;
+const tal = [
+  { tal: l.oppna.length, text: 'på listan' },
+  { tal: l.oppna.filter((x) => x.i.prio === 1).length, text: 'med prio 1' },
+  { tal: l.vidare.length, text: 'till analyslistan eller bevakade' },
+  { tal: l.avfardade.length, text: 'avfärdade' },
+];
+---
+<Base titel="Idégenerering" aktiv="ideer" bred>
+  <h1>Idégenerering</h1>
+  <p class="meta il-ingress">
+    Tjugo bolag i prioritetsordning ur mina screens i Bloomberg och HOLT. Tryck på ett bolag för en sida om vad det gör, hur det värderas och varför det kan vara fel prissatt. Det jag avfärdar eller
+    lägger på analyslistan försvinner härifrån. När jag laddar upp screenfilen i chatten fylls listan på, och ett nytt bolag med högre poäng tar plats; varje morgon omprövas det som står.
+  </p>
+
+  <ul class="il-tal sans" aria-label="Listan i tal">
+    {
+      tal.map((t) => (
+        <li>
+          <strong>{t.tal}</strong>
+          <span>{t.text}</span>
+        </li>
+      ))
+    }
+  </ul>
+  {
+    saknas > 0 && (
+      <p class="il-fyll sans">
+        {saknas === 1 ? 'En plats är ledig' : `${saknas} platser är lediga`} – listan fylls på till {LISTAN} när jag laddar upp screenfilen i chatten (”kör idégenereringen”).
+      </p>
+    )
+  }
+
+  <details class="il-forklaring sans">
+    <summary>Så läser du korten</summary>
+    <p>
+      Varje bolag får betyg 1–5 på fem saker, och rutorna visar betyget – fem fyllda är bäst. Poängen är betygen sammanvägda till 0–100, och listan är sorterad efter den.
+    </p>
+    <ul>
+      {KORT.map((k) => (
+        <li>
+          <strong>{k.namn}</strong> ({Math.round(k.vikt * 100)} %): {k.fraga.split(': ')[1]}.
+        </li>
+      ))}
+    </ul>
+    <p>Betygen är Claudes bedömning efter läsningen av bolaget, inte ett mekaniskt tal. Facit mäter senare om höga betyg faktiskt gått bättre än låga.</p>
+  </details>
+
+  {
+    l.oppna.length === 0 ? (
+      <p>Listan är tom. Den fylls på när jag laddar upp screenfilen i chatten (”kör idégenereringen”).</p>
+    ) : (
+      <ol class="ik-rutnat">
+        {l.oppna.map((x, n) => (
+          <IdeKort i={x.i} korning={x.korning.id} nr={n + 1} dom={x.dom} />
+        ))}
+      </ol>
+    )
+  }
+
+  {
+    bilder.length > 0 && (
+      <section class="il-bilder">
+        <h2>Listan i bilder</h2>
+        <div class="il-rad">
+          {bilder.map(([f, rubrik, text]) => (
+            <figure data-bild={`/bilder/ideer/lista/${f}.png`} data-bild-text={`${rubrik}. ${text}`}>
+              <img src={`/bilder/ideer/lista/${f}.png`} alt={rubrik} loading="lazy" />
+              <figcaption class="sans">
+                <strong>{rubrik}.</strong> {text}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p class="meta">
+          Bolagen på listan mot alla bolag i screenfilen{bildDag && `, ritade ${kort(bildDag)}`}. Fler bilder står i <a href={korningar[0] ? ideUrl(korningar[0].id) : '/ideer/'}>den senaste körningen</a>.
+        </p>
+      </section>
+    )
+  }
+
+  <section class="il-fot sans">
+    {
+      l.vidare.length > 0 && (
+        <details>
+          <summary>Till analyslistan eller bevakade ({l.vidare.length})</summary>
+          <ul>
+            {l.vidare.map((x) => (
+              <li>
+                <a href={bolagUrl(x.id)}>{x.i.namn}</a> – {x.dom?.slag === 'lista' ? stegNamn(x.dom.steg).toLowerCase() : 'på bevakningslistan'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    {
+      l.avfardade.length > 0 && (
+        <details>
+          <summary>Avfärdade ({l.avfardade.length})</summary>
+          <ul>
+            {l.avfardade.map((x) => (
+              <li>
+                <a href={bolagUrl(x.id)}>{x.i.namn}</a>
+                {x.dom?.slag === 'nej' && ` – ${x.dom.ord ?? (x.dom.skal ? SKAL[x.dom.skal].toLowerCase() : 'utan skäl')}`}. Föreslås inte igen på tre månader om inte kursen fallit minst 15 %. Ångra på bolagets sida.
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    {
+      l.reserv.length > 0 && (
+        <details>
+          <summary>I reserv – kommer in när en plats blir ledig ({l.reserv.length})</summary>
+          <ul>
+            {l.reserv.map((x) => (
+              <li>
+                <a href={bolagUrl(x.id)}>{x.i.namn}</a> – {x.i.mening}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    {
+      l.utgangna.length > 0 && (
+        <details>
+          <summary>Föll vid omprövningen ({l.utgangna.length})</summary>
+          <ul>
+            {l.utgangna.map((x) => (
+              <li>
+                {x.namn} – {x.skal} ({kortAr(x.korning.data.datum)})
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    {
+      l.tveksamma.length > 0 && (
+        <details>
+          <summary>Inte på listan: tveksamt om bolaget finns om tio år ({l.tveksamma.length})</summary>
+          <ul>
+            {l.tveksamma.map((x) => (
+              <li>
+                <a href={bolagUrl(x.id)}>{x.i.namn}</a> – {x.i.bestandig_not}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    <p>
+      <a class="radknapp radknapp--kontur" href="/ideer/facit/">Facit mot index</a>
+    </p>
+    {
+      korningar.length > 0 && (
+        <p class="meta">
+          Körningarna:{' '}
+          {korningar.map((k, n) => (
+            <>
+              {n > 0 && ', '}
+              <a href={ideUrl(k.id)}>{kortAr(k.data.datum)}</a>
+              {k.data.slag === 'pafyllning' && ' (påfyllning)'}
+            </>
+          ))}
+        </p>
+      )
+    }
+  </section>
+  <BevakaRuta />
+</Base>
+
+<style>
+  .il-ingress {
+    max-width: 44rem;
+  }
+  .il-tal {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    margin: 1rem 0 1rem;
+    padding: 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .il-tal li {
+    flex: 1 1 6rem;
+    padding: 10px 12px 9px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .il-tal li + li {
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+  .il-tal strong {
+    font-family: var(--serif);
+    font-size: 1.7rem;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--gron);
+  }
+  .il-tal li:first-child strong {
+    font-weight: 700;
+  }
+  .il-tal span {
+    font-size: 0.78rem;
+    color: var(--ink-2);
+  }
+  .il-fyll {
+    font-size: 0.88rem;
+    color: var(--massing-text);
+    margin: 0 0 1rem;
+  }
+  .il-forklaring {
+    font-size: 0.86rem;
+    margin: 0 0 1rem;
+    color: var(--ink-2);
+  }
+  .il-forklaring summary {
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .il-forklaring ul {
+    margin: 0.3rem 0;
+    padding-left: 1.1rem;
+  }
+  .il-forklaring p {
+    margin: 0.4rem 0;
+  }
+  .il-bilder {
+    margin-top: 2rem;
+  }
+  .il-rad {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .il-rad figure {
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: zoom-in;
+  }
+  .il-rad img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .il-rad figcaption {
+    padding: 8px 12px 10px;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .il-fot {
+    margin-top: 2rem;
+    font-size: 0.9rem;
+  }
+  .il-fot details {
+    border-top: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .il-fot summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  @media (max-width: 760px) {
+    .il-rad {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

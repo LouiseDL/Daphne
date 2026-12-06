@@ -1,0 +1,14 @@
+---
+// Renderar en kort Markdown-sträng från YAML (citat, läge, förslag) som inline-HTML,
+// med punkt-ID:n länkade till Tes-banken.
+import { inlineMd } from '../lib/md';
+import { punktKarta } from '../lib/punkter';
+interface Props {
+  text?: string | null;
+  as?: string;
+  class?: string;
+}
+const { text, as: Tag = 'span', class: klass } = Astro.props;
+const html = text ? inlineMd(text, await punktKarta()) : '';
+---
+{html && <Tag class={klass} set:html={html} />}

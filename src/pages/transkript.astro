@@ -1,0 +1,62 @@
+---
+// De sparade transkripten (transkript/, scripts/transkript.py): Quartrs färdiga transkript av innehavens rapportcall,
+// kapitalmarknadsdagar, konferenser och andra call – en lista, nyaste först, med länk till stället på rapportens sida
+// där texten går att markera och kommentera. Reglerna i transkript/_om-transkript.md. (Livetexten under callen, som
+// stod här 3–4 december 2026, togs bort samma natt: Louise ville bara ha transkripten sparade efteråt.)
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { rapportUrl, HANDELSE } from '../lib/rapportlasning';
+import { bolagskandidater } from '../lib/markeringar';
+import { url, kortAr } from '../lib/data';
+
+const alla = (await getCollection('transkript')).sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime() || a.id.localeCompare(b.id));
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+---
+
+<Base titel="Transkript" aktiv="transkript">
+  <h1>Transkript</h1>
+  <p class="meta sans">
+    Quartrs färdiga transkript av innehavens rapportcall, kapitalmarknadsdagar, konferenser och andra call, sparade morgonen efter callet. Texten står på rapportens eller
+    händelsens sida, där den går att markera och kommentera.
+  </p>
+  {
+    alla.length === 0 ? (
+      <p class="meta sans">Inget transkript är sparat än – det första kommer morgonen efter nästa call.</p>
+    ) : (
+      <ul class="tr-lista sans">
+        {alla.map((t) => (
+          <li>
+            <a class="tr-titel" href={`${rapportUrl(t.data.rapport)}#callet`}>
+              {t.data.titel}
+            </a>
+            <span class="tr-om">
+              {HANDELSE[t.data.slag]} · {kortAr(t.data.datum)}
+              {t.data.minuter ? ` · ${t.data.minuter} min` : ''} · <a href={url.bolag(t.data.bolag)}>{namn.get(t.data.bolag) ?? t.data.bolag}</a>
+            </span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>
+
+<style>
+  .tr-lista {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+  .tr-lista li {
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tr-titel {
+    font-weight: 600;
+  }
+  .tr-om {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+</style>

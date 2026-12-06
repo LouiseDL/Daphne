@@ -1,0 +1,7 @@
+# Bolagens sidor hos Quartr (quartr.com/companies/<bolag>_<nummer>) – där rapportcallen går att lyssna på, live och
+# i efterhand, också i mobilappen. Bolagets id som i portföljfilerna och bevakningslistan. Sajten visar länken som
+# "Quartr" vid varje rapport (tabellen Rapporter, Rapportkalendern) och lägger den i kalenderhändelserna.
+# Adresserna är hämtade ur Quartrs sitemap 2026-11-15; agenten Rapportkalendern fyller på för nya bolag.
+# En rad tas bara bort när bolagets sida hos Quartr inte finns längre.
+
+bolag: {}

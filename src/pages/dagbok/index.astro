@@ -1,0 +1,232 @@
+---
+// Dagboken: mina beslut, tankar, svar på Tes-bankens punkter och uppföljningar, nyast först.
+// Inläggen skrivs på /dagbok/skriv/ och sparas som filer i dagbok/; det som sparats ändras aldrig.
+// På bred skärm står filtret och månaderna i en skena till höger som följer med när man rullar (global.css,
+// .spalter-sida--marginal); på mobilen står filtret överst och månaderna bakom knappen Innehåll.
+import Base from '../../layouts/Base.astro';
+import DagbokPost from '../../components/DagbokPost.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import { data, url, kort, manadsnamn, forfallnaUppfoljningar, DAGBOK_TYP } from '../../lib/data';
+import { dennaVecka } from '../../lib/analyslista';
+
+const d = await data();
+const forfallna = await forfallnaUppfoljningar();
+const manader = [...new Set(d.dagbok.map((p) => p.data.datum.toISOString().slice(0, 7)))].sort().reverse();
+const antal = (typ: string) => d.dagbok.filter((p) => p.data.typ === typ).length;
+const filter = (['beslut', 'oversyn', 'malkurs', 'tanke', 'anteckning', 'atgard', 'uppfoljning', 'pipeline', 'veckoplan', 'forslag', 'dcf', 'markering', 'sparat'] as const).filter((t) => antal(t) > 0);
+const PLURAL: Record<string, string> = { beslut: 'Beslut', oversyn: 'Översyner', malkurs: 'Målkurser', tanke: 'Tankar', anteckning: 'Anteckningar', atgard: 'Åtgärder', uppfoljning: 'Uppföljningar', pipeline: 'Analyslistan', veckoplan: 'Veckoplaner', forslag: 'Förslag', dcf: 'DCF', markering: 'Markeringar', sparat: 'Sparat' };
+// "Mina ord": det jag själv skrivit – beslut, översyner, tankar, anteckningar (varje version), svar på punkter,
+// uppföljningar, kompletteringar, sålda och veckoplaner. Det som är knapptryck och listor – besked om förslag, steg på analyslistan, avbockningar,
+// DCF:er, bedömningar, målkurser satta direkt och markeringar – visas under Allt och under sina egna knappar.
+const MINA_ORD = ['beslut', 'oversyn', 'tanke', 'anteckning', 'atgard', 'uppfoljning', 'komplettering', 'salt', 'veckoplan'];
+const antalMina = d.dagbok.filter((p) => MINA_ORD.includes(p.data.typ)).length;
+const antalAlla = d.dagbok.filter((p) => p.data.typ !== 'tillagg').length;
+---
+<Base titel="Dagbok" aktiv="dagbok" bred>
+  <div class="dagbok-huvud">
+    <h1>Dagbok</h1>
+    <span class="huvud-lankar">
+      <a class="sans vecko-lank" href={`/dagbok/vecka/${dennaVecka()}/`}>Veckan</a>
+      <a class="skriv-knapp" href={url.skriv()}>Skriv i dagboken</a>
+    </span>
+  </div>
+  <SaRaknas rubrik="Om dagboken">
+    <p>
+      Mina beslut, översyner av tes och målkurs, tankar, svar på Tes-bankens punkter och uppföljningar. Det som sparats låses – en ändring blir ett
+      tillägg med datum. Veckobrevet för in besluten i Beslutsloggen och det jag skrivit under "Jag har fel om" som punkter i Tes-banken. Sidan visar
+      först mina egna ord; besked om förslag, steg på analyslistan, DCF:er, målkurser satta direkt och markeringar står under Allt.
+    </p>
+  </SaRaknas>
+
+  <div class="spalter">
+  <aside class="spalter-sida spalter-sida--marginal" aria-label="Filter och månader">
+  {
+    forfallna.length > 0 && (
+      <p class="vantar sans">
+        <strong>{forfallna.length === 1 ? 'En uppföljning väntar' : `${forfallna.length} uppföljningar väntar`}:</strong>{' '}
+        {forfallna.map((p, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.skriv({ typ: 'uppfoljning', avser: p.id })}>
+              {p.data.bolag.join(', ') || DAGBOK_TYP[p.data.typ]} {kort(p.data.datum)}
+            </a>
+          </>
+        ))}
+      </p>
+    )
+  }
+
+  {filter.length > 1 && d.dagbok.length > 0 && (
+    <>
+      <p class="spalt-etikett ej-utskrift">Visa</p>
+      <p class="filter sans ej-utskrift" role="group" aria-label="Visa">
+        <button type="button" data-filter="mina" aria-pressed="true" data-mina={MINA_ORD.join(' ')}>
+          Mina ord <span class="antal-liten">{antalMina}</span>
+        </button>
+        <button type="button" data-filter="alla" aria-pressed="false">
+          Allt <span class="antal-liten">{antalAlla}</span>
+        </button>
+        <span class="filter-streck" aria-hidden="true"></span>
+        {filter.map((t) => (
+          <button type="button" data-filter={t} aria-pressed="false">
+            {PLURAL[t]} <span class="antal-liten">{antal(t)}</span>
+          </button>
+        ))}
+      </p>
+    </>
+  )}
+  <nav class="pa-sidan ej-utskrift" aria-label="På sidan" hidden data-pagefind-ignore data-pa-sidan></nav>
+  </aside>
+
+  <div class="spalter-huvud">
+  {
+    d.dagbok.length === 0 ? (
+      <p class="tom">
+        Dagboken är tom. <a href={url.skriv()}>Skriv det första inlägget</a> – ett beslut, en översyn av tes och målkurs, en tanke, ett svar på en punkt i
+        Tes-banken eller en uppföljning.
+      </p>
+    ) : (
+      <>
+        {manader.map((m) => (
+          <section class="manad" data-manad={m}>
+            <h2>{manadsnamn(m)}</h2>
+            {d.dagbok
+              .filter((p) => p.data.datum.toISOString().startsWith(m) && p.data.typ !== 'tillagg')
+              .map((p) => (
+                <DagbokPost post={p} />
+              ))}
+          </section>
+        ))}
+      </>
+    )
+  }
+  </div>
+  </div>
+</Base>
+
+<script>
+  // Filtrera på typ utan att ladda om sidan; uppföljningar och tillägg står kvar under sina inlägg. Sidan börjar på
+  // "Mina ord"; en länk till ett inlägg som filtret döljer (/dagbok/#<id>) visar Allt.
+  const knappar = [...document.querySelectorAll<HTMLButtonElement>('.filter button')];
+  const mina = new Set((knappar.find((k) => k.dataset.filter === 'mina')?.dataset.mina ?? '').split(' '));
+  const valj = (f: string) => {
+    for (const x of knappar) x.setAttribute('aria-pressed', String(x.dataset.filter === f));
+    for (const a of document.querySelectorAll<HTMLElement>('.manad > .dpost')) {
+      const typ = a.dataset.typ ?? '';
+      a.hidden = f === 'alla' ? false : f === 'mina' ? !mina.has(typ) : typ !== f;
+    }
+    for (const s of document.querySelectorAll<HTMLElement>('.manad')) {
+      s.hidden = ![...s.querySelectorAll<HTMLElement>(':scope > .dpost')].some((a) => !a.hidden);
+    }
+  };
+  // Innehållsförteckningen (Base.astro) byggs om när filtret ändrat vilka månader som syns.
+  const uppdatera = () => dispatchEvent(new Event('innehall:uppdatera'));
+  for (const k of knappar)
+    k.addEventListener('click', () => {
+      valj(k.dataset.filter ?? 'alla');
+      uppdatera();
+    });
+  const visaMal = () => {
+    const mal = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (mal && mal.closest('[hidden]')) {
+      valj('alla');
+      uppdatera();
+      mal.scrollIntoView({ block: 'start' });
+    }
+  };
+  if (knappar.length) {
+    valj('mina');
+    visaMal();
+    addEventListener('hashchange', visaMal);
+  }
+</script>
+
+<style>
+  .dagbok-huvud {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .huvud-lankar {
+    display: inline-flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .vecko-lank {
+    font-size: 0.92rem;
+  }
+  .skriv-knapp {
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    text-decoration: none;
+    background: var(--gron);
+    color: var(--benvit);
+    border-radius: 3px;
+    padding: 9px 18px;
+  }
+  .skriv-knapp:hover {
+    background: var(--gron-mork);
+    color: var(--benvit);
+  }
+  .vantar {
+    background: var(--ground);
+    border-left: 3px solid var(--amber-fill);
+    padding: 10px 12px;
+    font-size: 0.92rem;
+  }
+  .tom {
+    margin-top: 2rem;
+  }
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+  .vantar {
+    margin: 0 0 1.2rem;
+  }
+  .filter button {
+    font: inherit;
+    font-size: 0.84rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(85, 65, 42, 0.35);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    opacity: 0.75;
+    margin-left: 2px;
+  }
+  .filter-streck {
+    width: 1px;
+    align-self: stretch;
+    background: var(--line-strong);
+    margin: 2px 4px;
+  }
+  @media screen and (min-width: 1000px) {
+    .filter-streck {
+      flex-basis: 100%;
+      width: auto;
+      height: 0;
+      margin: 0;
+      background: none;
+    }
+  }
+  .manad h2 {
+    margin: 0 0 0.2rem;
+  }
+  /* Luft ovanför en månad bara när en synlig månad står ovanför – filtret kan dölja de första. */
+  .manad:not([hidden]) ~ .manad > h2 {
+    margin-top: 2.2rem;
+  }
+</style>

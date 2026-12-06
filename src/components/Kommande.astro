@@ -1,0 +1,272 @@
+---
+// Kommande på startsidan: en enda tidslinje för de närmaste dagarna, en rad per dag. Här möts Tes-bankens kalender,
+// rapportdagarna och ex-dagarna för innehaven, facit som förfaller och punkterna som prövas mot mina trösklar – och
+// prövningar som passerat utan att föras in. En prövning samma dag som en händelse i kalendern om samma bolag (en
+// rapport, ett räntebesked som nämner punkten) blir en del av den händelsen i stället för en egen rad.
+import { getCollection } from 'astro:content';
+import Md from './Md.astro';
+import Skold from './Skold.astro';
+import { data, url, kort, iso, relativ, dagStart, plusDagar, type Uppfoljning } from '../lib/data';
+import { kursText } from '../lib/kurser';
+import { rapportNamn } from '../lib/oversyn';
+import { arKapitalmarknadsdag } from '../lib/kalenderrad';
+interface Props {
+  u: Uppfoljning;
+  /** Hur många dagar framåt. */
+  dagar?: number;
+}
+const { u, dagar = 7 } = Astro.props;
+const d = await data();
+const slut = plusDagar(u.nu, dagar);
+const inom = (x: Date) => x >= u.nu && x <= slut;
+const namnFor = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? id;
+const lista = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} och ${x.at(-1)}` : x[0]);
+
+type Taggen = { text: string; klass: string };
+type Punkt = { id: string; namn: string; status: any; tes: string };
+type Post = { datum: Date; rubrik: string; href?: string; text?: string; taggar: Taggen[]; punkter?: Punkt[]; provar?: number; ordning: number; sok?: string };
+const poster: Post[] = [];
+
+// Tes-bankens kalender.
+for (const k of d.oversikt.data.kalender ?? []) {
+  if (!k.datum) continue;
+  const dag = dagStart(k.datum);
+  if (!inom(dag)) continue;
+  poster.push({ datum: dag, rubrik: k.rubrik ?? '', text: k.text ?? undefined, taggar: [], ordning: 1, sok: `${k.rubrik ?? ''} ${k.text ?? ''}` });
+}
+const kalenderSammaDag = (dag: Date) => poster.filter((p) => p.ordning === 1 && iso(p.datum) === iso(dag));
+// Nämner texten bolaget? Det första ordet i namnet som ett helt ord – "B3" eller "Core" ska inte träffa mitt i ett annat
+// ord. Ett tema ("Tema: Byggcykeln") har inget bolagsnamn att leta efter – där räknas bara punktens ID.
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const namner = (text: string, namn: string) => {
+  const ord = namn.split(/\s+/)[0];
+  return ord.length >= 2 && !ord.endsWith(':') && new RegExp(`(^|[^\\p{L}\\p{N}])${esc(ord)}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+};
+// Nämner texten en punkt i tesen? ID:ts stam med en siffra efter: VSURE-1, T-BYGG-1 – inte "ft-uppgiften".
+const namnerPunkt = (text: string, stam: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(stam)}\\d`, 'iu').test(text);
+
+// Prövningarna av mina punkter: med i kalenderns händelse när den gäller bolaget eller nämner punkten, annars en egen rad.
+const grupper = new Map<string, typeof u.kommandePunkter>();
+for (const x of u.kommandePunkter) {
+  const dag = dagStart(x.datum);
+  if (!inom(dag)) continue;
+  const k = iso(dag) + '|' + x.punkt.tes.id;
+  grupper.set(k, [...(grupper.get(k) ?? []), x]);
+}
+for (const g of grupper.values()) {
+  const tes = g[0].punkt.tes;
+  const dag = dagStart(g[0].datum);
+  const stam = g[0].punkt.id.replace(/\d+$/, '');
+  const bolag = tes.data.bolag;
+  const punkter = g.map((x) => ({ id: x.punkt.id, namn: x.punkt.namn, status: x.punkt.status, tes: tes.id }));
+  const traff = kalenderSammaDag(dag).find((p) => namnerPunkt(p.sok ?? '', stam) || namner(p.sok ?? '', bolag));
+  if (traff) {
+    // Flera teser i samma händelse (bolaget och ett tema) blir ett tal: "Prövar 2 punkter".
+    traff.provar = (traff.provar ?? 0) + punkter.length;
+    // Punkterna står redan i kalenderns text när den nämner dem; annars som märken under.
+    if (!namnerPunkt(traff.sok ?? '', stam)) traff.punkter = [...(traff.punkter ?? []), ...punkter];
+  } else {
+    poster.push({ datum: dag, rubrik: bolag, href: url.tes(tes.id), taggar: [], punkter, provar: punkter.length, ordning: 2 });
+  }
+}
+
+// Prövningar som passerat men inte förts in i Tes-banken – överst, med det datum de prövades.
+const ejInforda = new Map<string, typeof u.ejInforda>();
+for (const x of u.ejInforda) {
+  const k = iso(x.datum) + '|' + x.punkt.tes.id;
+  ejInforda.set(k, [...(ejInforda.get(k) ?? []), x]);
+}
+for (const g of ejInforda.values()) {
+  const tes = g[0].punkt.tes;
+  poster.push({
+    datum: g[0].datum,
+    rubrik: tes.data.bolag,
+    href: url.tes(tes.id),
+    taggar: [{ text: 'Ej införd', klass: 'tagg--varning' }],
+    punkter: g.map((x) => ({ id: x.punkt.id, namn: x.punkt.namn, status: x.punkt.status, tes: tes.id })),
+    text: 'Prövningsdagen har passerat men utfallet är inte infört i Tes-banken – veckokörningen för in det.',
+    ordning: 0,
+  });
+}
+
+// Rapportdagarna, en rad per dag, och kapitalmarknadsdagarna (också investerar- och analytikerdagar) i en egen rad;
+// bolag som redan har en egen händelse i kalendern den dagen hoppas över.
+const rapportDagar = new Map<string, string[]>();
+const cmdDagar = new Map<string, string[]>();
+for (const x of await getCollection('rapporter')) {
+  const dag = dagStart(x.data.datum);
+  if (!inom(dag)) continue;
+  const namn = namnFor(x.data.bolag);
+  if (kalenderSammaDag(dag).some((k) => namner(k.rubrik, namn))) continue;
+  if (arKapitalmarknadsdag(x.data.rapport)) {
+    const egen = x.data.rapport.match(/\(([^)]*)\)/)?.[1];
+    cmdDagar.set(iso(dag), [...(cmdDagar.get(iso(dag)) ?? []), `${namn}${egen || x.data.tid || !x.data.bekraftad ? ` (${[egen, x.data.tid ? `kl. ${x.data.tid}` : '', x.data.bekraftad ? '' : 'obekräftat'].filter(Boolean).join(', ')})` : ''}`]);
+    continue;
+  }
+  rapportDagar.set(iso(dag), [...(rapportDagar.get(iso(dag)) ?? []), `${namn} (${rapportNamn(x.data.rapport)}${x.data.bekraftad ? '' : ', obekräftat'})`]);
+}
+for (const [dag, bolag] of rapportDagar)
+  poster.push({ datum: new Date(dag + 'T00:00:00Z'), rubrik: bolag.length === 1 ? 'Rapport' : 'Rapporter', href: '/rapporter/', text: `${lista(bolag)}.`, taggar: [], ordning: 3 });
+for (const [dag, bolag] of cmdDagar)
+  poster.push({ datum: new Date(dag + 'T00:00:00Z'), rubrik: bolag.length === 1 ? 'Kapitalmarknadsdag' : 'Kapitalmarknadsdagar', href: '/rapporter/', text: `${lista(bolag)}.`, taggar: [], ordning: 3 });
+
+// Ex-dagarna för innehaven, en rad per dag.
+const exDagar = new Map<string, string[]>();
+for (const x of await getCollection('utdelningar')) {
+  const dag = dagStart(x.data.exdag);
+  if (!inom(dag)) continue;
+  if (!d.innehav.some((i) => i.data.bolag_id === x.data.bolag && !i.data.salt)) continue;
+  const belopp = kursText({ kurs: x.data.belopp, valuta: (x.data.valuta ?? 'SEK').toUpperCase() });
+  exDagar.set(iso(dag), [...(exDagar.get(iso(dag)) ?? []), `${namnFor(x.data.bolag)} (${belopp}${x.data.typ === 'extra' ? ' extra' : ''})`]);
+}
+for (const [dag, bolag] of exDagar) poster.push({ datum: new Date(dag + 'T00:00:00Z'), rubrik: 'Ex-dag', text: `${lista(bolag)}.`, taggar: [], ordning: 4 });
+
+// Facit som förfaller – och de som förfallit utan att fyllas i, med sitt datum: per dag och horisont.
+const facit = new Map<string, typeof u.facit>();
+for (const f of u.facit) {
+  if (f.forfaller > slut) continue;
+  const k = iso(f.forfaller) + '|' + f.horisont;
+  facit.set(k, [...(facit.get(k) ?? []), f]);
+}
+for (const g of facit.values()) {
+  const h = g[0].horisont === '1m' ? '1 månad' : g[0].horisont === '3m' ? '3 månader' : '12 månader';
+  const bolag = [...new Set(g.map((x) => x.beslut.data.bolag))];
+  poster.push({
+    datum: g[0].forfaller,
+    rubrik: `Facit ${h}`,
+    href: '/beslut/',
+    taggar: [{ text: 'Facit väntar', klass: 'tagg--bevaka' }],
+    text: `${g.length} beslut: ${bolag.join(', ')}.`,
+    ordning: 5,
+  });
+}
+
+poster.sort((a, b) => a.datum.getTime() - b.datum.getTime() || a.ordning - b.ordning);
+const perDag = new Map<string, Post[]>();
+for (const p of poster) perDag.set(iso(p.datum), [...(perDag.get(iso(p.datum)) ?? []), p]);
+---
+{
+  perDag.size === 0 ? (
+    <p class="meta">Inget i kalendern, inga rapporter, prövningar eller facit de närmaste {dagar} dagarna.</p>
+  ) : (
+    <ol class="tidslinje kommande">
+      {[...perDag].map(([dag, lista]) => (
+        <li data-datum={dag}>
+          <span class="dag">
+            <b>{kort(lista[0].datum)}</b>
+            <span class="relativ">{relativ(lista[0].datum, u.nu)}</span>
+          </span>
+          <div class="innehall">
+            {lista.map((p) => (
+              <div class="k-post">
+                <div class="rad-huvud">
+                  {p.href ? (
+                    <a class="titel" href={p.href}>
+                      {p.rubrik}
+                    </a>
+                  ) : (
+                    <span class="titel">{p.rubrik}</span>
+                  )}
+                  {p.provar && <span class="tagg tagg--massing">{p.provar === 1 ? 'Prövar en punkt' : `Prövar ${p.provar} punkter`}</span>}
+                  {p.taggar.map((t) => (
+                    <span class:list={['tagg', t.klass]}>{t.text}</span>
+                  ))}
+                </div>
+                {p.punkter && p.punkter.length > 0 && (
+                  <p class="k-punkter">
+                    {p.punkter.map((x) => (
+                      <a class="punkt-lank" href={url.punkt(x.tes, x.id)}>
+                        <Skold status={x.status} utanText /> {x.namn}
+                      </a>
+                    ))}
+                  </p>
+                )}
+                {p.text && <Md as="p" class="rad-text k-text" text={p.text} />}
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+<script>
+  // Långa texter i kalendern kortas till tre rader; "mer" visar resten.
+  for (const t of document.querySelectorAll<HTMLElement>('.kommande .k-text')) {
+    if (t.scrollHeight <= t.clientHeight + 2) continue;
+    const knapp = document.createElement('button');
+    knapp.type = 'button';
+    knapp.className = 'k-mer';
+    knapp.textContent = 'mer';
+    knapp.addEventListener('click', () => {
+      t.classList.add('hel');
+      knapp.remove();
+    });
+    t.after(knapp);
+  }
+</script>
+
+<style>
+  .kommande .innehall {
+    display: grid;
+    gap: 10px;
+  }
+  .k-post .rad-huvud {
+    gap: 4px 8px;
+  }
+  .k-punkter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 4px 0 0;
+  }
+  .k-punkter .punkt-lank {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .k-punkter .punkt-lank:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .kommande :global(.k-text) {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.94rem;
+  }
+  .kommande :global(.k-text.hel) {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+  @media print {
+    .kommande :global(.k-text) {
+      display: block;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+    }
+    .kommande :global(.k-mer) {
+      display: none;
+    }
+  }
+  .kommande :global(.k-mer) {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--gron);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

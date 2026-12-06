@@ -1,0 +1,11 @@
+---
+// En djupdykning (prompter/djupdykning.md): Claudes fullständiga genomgång av ett bolag i Djupanalys. Sidan står i
+import DjupdykningVy from '../../components/vy/DjupdykningVy.astro';
+import { djupdykningar } from '../../lib/djupdykning';
+
+export async function getStaticPaths() {
+  return (await djupdykningar()).map((n) => ({ params: { id: n.id }, props: { n } }));
+}
+const { n } = Astro.props;
+---
+<DjupdykningVy n={n} />

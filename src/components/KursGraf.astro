@@ -1,0 +1,367 @@
+---
+// Kursgrafen på bolagssidan: stängningskursen ur kursfilerna med kursnivåerna i analysen, målkursen ur senaste
+// översynen och affärerna i Beslutsloggen inritade – och mina anteckningar om bolaget som ringar på kursen den dag de
+// gäller (sedan 17 november 2026), så att det syns vad jag tänkte vid vilken kurs. Ritas som SVG när sajten byggs;
+// senaste året och hela historiken går att växla mellan utan skript.
+import { kursserie, kronorPer, tal, type NivaLage } from '../lib/kurser';
+import { kortAr } from '../lib/data';
+
+interface Affar {
+  datum: Date;
+  typ: 'kop' | 'salj';
+  text: string;
+  href: string;
+}
+interface Anteckning {
+  datum: Date;
+  titel: string;
+  href: string;
+}
+interface Props {
+  id: string;
+  namn: string;
+  nivaer: NivaLage[];
+  malkurs?: { kurs: number; valuta: string } | null;
+  affarer: Affar[];
+  anteckningar?: Anteckning[];
+}
+const { id, namn, nivaer, malkurs, affarer, anteckningar = [] } = Astro.props;
+const { valuta, punkter } = await kursserie(id);
+const VALUTA: Record<string, string> = { SEK: 'kr', EUR: 'euro', USD: 'dollar', GBP: 'pund', GBX: 'pence', JPY: 'yen', BRL: 'real' };
+const enhet = VALUTA[valuta] ?? valuta;
+const MANAD = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+// Målkursen i seriens valuta.
+const sista = punkter.at(-1);
+let mal: number | null = null;
+if (malkurs && sista) {
+  if (malkurs.valuta === valuta) mal = malkurs.kurs;
+  else {
+    const a = kronorPer(sista.fil, malkurs.valuta);
+    const b = kronorPer(sista.fil, valuta);
+    if (a != null && b != null) mal = (malkurs.kurs * a) / b;
+  }
+}
+type Linje = { namn: string; varde: number; klass: string };
+const linjer: Linje[] = [
+  ...nivaer.map((n) => ({ namn: n.niva.data.namn, varde: n.nivaKurs, klass: n.niva.data.typ === 'handling' ? 'niva' : 'varde' })),
+  ...(mal != null ? [{ namn: 'Målkurs', varde: mal, klass: 'mal' }] : []),
+];
+
+// Två storlekar: bred skärm och mobil (smalare rityta, så att texten blir läsbar när grafen skalas ned).
+const STORLEKAR = {
+  stor: { W: 760, H: 250, HO: 150, namn: 22 },
+  liten: { W: 400, H: 240, HO: 104, namn: 12 },
+} as const;
+const VA = 6; // marginal vänster
+const TO = 12; // topp
+const UN = 22; // under, för månaderna
+
+function trevligt(r: number) {
+  const e = Math.pow(10, Math.floor(Math.log10(r)));
+  const f = r / e;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e;
+}
+function kortNamn(s: string, max: number) {
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+function rita(fran: Date | null, storlek: keyof typeof STORLEKAR) {
+  const { W, H, HO, namn: maxNamn } = STORLEKAR[storlek];
+  const p = fran ? punkter.filter((x) => x.datum >= fran) : punkter;
+  if (p.length < 10) return null;
+  const t0 = p[0].datum.getTime();
+  const t1 = p.at(-1)!.datum.getTime();
+  let lo = Math.min(...p.map((x) => x.kurs));
+  let hi = Math.max(...p.map((x) => x.kurs));
+  const synliga = linjer.filter((l) => l.varde >= lo / 1.6 && l.varde <= hi * 1.6);
+  const utanfor = linjer.filter((l) => !synliga.includes(l));
+  for (const l of synliga) {
+    lo = Math.min(lo, l.varde);
+    hi = Math.max(hi, l.varde);
+  }
+  const luft = (hi - lo) * 0.07 || hi * 0.05;
+  lo = Math.max(0, lo - luft);
+  hi += luft;
+  const x = (t: number) => VA + ((t - t0) / (t1 - t0 || 1)) * (W - VA - HO);
+  const y = (v: number) => TO + (1 - (v - lo) / (hi - lo)) * (H - TO - UN);
+  const kurva = p.map((q, i) => `${i ? 'L' : 'M'}${x(q.datum.getTime()).toFixed(1)} ${y(q.kurs).toFixed(1)}`).join('');
+
+  // y-axeln: fyra–sex jämna steg
+  const steg = trevligt((hi - lo) / 4);
+  const yTick: number[] = [];
+  for (let v = Math.ceil(lo / steg) * steg; v <= hi; v += steg) yTick.push(Number(v.toPrecision(10)));
+
+  // x-axeln: halvår över ett år och ett halvt, annars kvartal
+  const manader = (t1 - t0) / (30.44 * 864e5);
+  const varannan = manader > 18 ? 6 : 3;
+  const xTick: { x: number; text: string; ar: boolean }[] = [];
+  const s = new Date(t0);
+  let ar = s.getUTCFullYear();
+  let m = s.getUTCMonth() + 1;
+  for (;;) {
+    if (m > 11) {
+      m -= 12;
+      ar += 1;
+    }
+    const t = Date.UTC(ar, m, 1);
+    if (t > t1) break;
+    if (m % varannan === 0) xTick.push({ x: x(t), text: m === 0 ? String(ar) : MANAD[m], ar: m === 0 });
+    m += 1;
+  }
+
+  // Etiketterna till höger: senaste kursen och linjerna, utan att krocka.
+  const etiketter = [
+    { y: y(p.at(-1)!.kurs), text: `${tal(p.at(-1)!.kurs)} ${enhet}`, klass: 'senast' },
+    ...synliga.map((l) => ({ y: y(l.varde), text: `${kortNamn(l.namn, maxNamn)} ${tal(l.varde)}`, klass: l.klass })),
+  ].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < etiketter.length; i++) if (etiketter[i].y - etiketter[i - 1].y < 13) etiketter[i].y = etiketter[i - 1].y + 13;
+  const over = etiketter.length ? etiketter.at(-1)!.y - (H - UN - 2) : 0;
+  if (over > 0) for (const e of etiketter) e.y -= over;
+
+  // Affärerna i perioden, på kursen den dagen.
+  const markorer = affarer
+    .filter((a) => a.datum.getTime() >= t0 && a.datum.getTime() <= t1)
+    .map((a) => {
+      const q = [...p].reverse().find((z) => z.datum <= a.datum) ?? p[0];
+      const ax = x(a.datum.getTime());
+      const ay = y(q.kurs);
+      const d =
+        a.typ === 'kop'
+          ? `M${ax.toFixed(1)} ${(ay + 2).toFixed(1)}l-5 9h10z`
+          : `M${ax.toFixed(1)} ${(ay - 2).toFixed(1)}l-5 -9h10z`;
+      return { ...a, d };
+    });
+  // Mina anteckningar i perioden, som ringar på kursen den dag de gäller.
+  const ringar = anteckningar
+    .filter((a) => a.datum.getTime() >= t0 && a.datum.getTime() <= t1 + 864e5)
+    .map((a) => {
+      const q = [...p].reverse().find((z) => z.datum <= a.datum) ?? p[0];
+      return { ...a, cx: x(Math.min(a.datum.getTime(), t1)), cy: y(q.kurs) };
+    });
+  return { t0, t1, kurva, yTick, xTick, y, synliga, utanfor, etiketter, markorer, ringar, x, W, H, HO, storlek };
+}
+
+const sistaDag = sista?.datum ?? new Date();
+const arFran = new Date(sistaDag.getTime() - 365 * 864e5);
+const visaVal = punkter.length >= 10 && punkter[0].datum.getTime() < sistaDag.getTime() - 450 * 864e5;
+const forstaAr = punkter[0]?.datum.getUTCFullYear();
+type Graf = NonNullable<ReturnType<typeof rita>>;
+const perioder = (visaVal ? [['ar', arFran], ['allt', null]] : [['allt', null]]) as [string, Date | null][];
+const grafer = perioder
+  .map(([nyckel, fran]) => [nyckel, rita(fran, 'stor'), rita(fran, 'liten')] as [string, Graf | null, Graf | null])
+  .filter(([, a, b]) => a && b) as [string, Graf, Graf][];
+---
+{
+  grafer.length > 0 && (
+    <div class="kursgraf">
+      {visaVal && (
+        <div class="graf-val sans" role="group" aria-label="Period">
+          <input type="radio" name={`graf-${id}`} id={`graf-${id}-ar`} checked />
+          <label for={`graf-${id}-ar`}>Ett år</label>
+          <input type="radio" name={`graf-${id}`} id={`graf-${id}-allt`} />
+          <label for={`graf-${id}-allt`}>Sedan {forstaAr}</label>
+        </div>
+      )}
+      {grafer.map(([nyckel, ...varianter]) => (
+        <figure class={`graf graf-${nyckel}`}>
+          {varianter.map((g) => (
+          <svg class={`kg-${g.storlek}`} viewBox={`0 0 ${g.W} ${g.H}`} role="img" aria-label={`Kursen för ${namn} ${kortAr(new Date(g.t0))}–${kortAr(new Date(g.t1))}`}>
+            {g.yTick.map((v) => (
+              <g>
+                <line class="kg-rutnat" x1={VA} x2={g.W - g.HO} y1={g.y(v)} y2={g.y(v)} />
+                <text class="kg-ytick" x={VA + 2} y={g.y(v) - 3}>
+                  {tal(v)}
+                </text>
+              </g>
+            ))}
+            {g.xTick.map((t) => (
+              <g>
+                <line class:list={['kg-xlinje', { 'kg-ar': t.ar }]} x1={t.x} x2={t.x} y1={TO} y2={g.H - UN} />
+                <text class:list={['kg-xtick', { 'kg-ar': t.ar }]} x={t.x} y={g.H - 7} text-anchor="middle">
+                  {t.text}
+                </text>
+              </g>
+            ))}
+            {g.synliga.map((l) => (
+              <line class={`kg-linje kg-${l.klass}`} x1={VA} x2={g.W - g.HO + 4} y1={g.y(l.varde)} y2={g.y(l.varde)} />
+            ))}
+            <path class="kg-kurva" d={g.kurva} />
+            {g.ringar.map((r) => (
+              <a href={r.href}>
+                <circle class="kg-anteckning" cx={r.cx.toFixed(1)} cy={r.cy.toFixed(1)} r="3.6">
+                  <title>Anteckning {kortAr(r.datum)}: {r.titel}</title>
+                </circle>
+              </a>
+            ))}
+            {g.markorer.map((m) => (
+              <a href={m.href}>
+                <path class={`kg-affar kg-${m.typ}`} d={m.d}>
+                  <title>{m.text}</title>
+                </path>
+              </a>
+            ))}
+            {g.etiketter.map((e) => (
+              <text class={`kg-etikett kg-${e.klass}`} x={g.W - g.HO + 8} y={e.y + 4}>
+                {e.text}
+              </text>
+            ))}
+          </svg>
+          ))}
+          <figcaption class="sans">
+            Stängningskurs i {enhet}, {kortAr(new Date(varianter[0].t0))}–{kortAr(new Date(varianter[0].t1))}, ur kursfilerna (Börsdata).
+            {varianter[0].synliga.some((l) => l.klass !== 'mal') && ' Streckat: kursnivåerna i analysen (brunt med en plan, grått värdenivåer).'}
+            {varianter[0].synliga.some((l) => l.klass === 'mal') && ' Grönt: målkursen.'}
+            {varianter[0].markorer.length > 0 && ' ▲ köp och ▼ sälj ur Beslutsloggen.'}
+            {varianter[0].ringar.length > 0 && ' ○ mina anteckningar.'}
+            {varianter[0].utanfor.length > 0 && ` Utanför grafen: ${varianter[0].utanfor.map((l) => `${l.namn} ${tal(l.varde)} ${enhet}`).join(', ')}.`}
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+<style>
+  .kursgraf {
+    margin: 0.4rem 0 1.2rem;
+  }
+  .graf {
+    margin: 0;
+  }
+  .graf svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .graf-val {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 4px;
+    font-size: 0.82rem;
+  }
+  .graf-val input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .graf-val label {
+    padding: 2px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .graf-val input:checked + label {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .graf-val input:focus-visible + label {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .kursgraf:has(input[id$='-allt']:checked) .graf-ar,
+  .kursgraf:has(input[id$='-ar']:checked) .graf-allt {
+    display: none;
+  }
+  .kg-liten {
+    display: none !important;
+  }
+  @media (max-width: 600px) {
+    .kg-stor {
+      display: none !important;
+    }
+    .kg-liten {
+      display: block !important;
+    }
+  }
+  .kg-rutnat {
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .kg-xlinje {
+    stroke: var(--line);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+  .kg-xlinje.kg-ar {
+    stroke: var(--line-strong);
+    stroke-dasharray: none;
+  }
+  text {
+    font-family: var(--sans);
+    font-size: 11px;
+    fill: var(--ink-3);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .kg-ytick {
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .kg-xtick.kg-ar {
+    fill: var(--ink-2);
+    font-weight: 600;
+  }
+  .kg-kurva {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .kg-linje {
+    stroke-width: 1.2;
+  }
+  .kg-linje.kg-niva {
+    stroke: var(--amber-fill);
+    stroke-dasharray: 6 4;
+  }
+  .kg-linje.kg-varde {
+    stroke: var(--grey);
+    stroke-dasharray: 2 3;
+  }
+  .kg-linje.kg-mal {
+    stroke: var(--green);
+    stroke-dasharray: 8 3;
+    stroke-width: 1.6;
+  }
+  .kg-etikett {
+    font-size: 11.5px;
+  }
+  .kg-etikett.kg-senast {
+    fill: var(--ink);
+    font-weight: 700;
+  }
+  .kg-etikett.kg-niva {
+    fill: var(--amber);
+  }
+  .kg-etikett.kg-mal {
+    fill: var(--green);
+    font-weight: 600;
+  }
+  .kg-affar.kg-kop {
+    fill: var(--green);
+  }
+  .kg-affar.kg-salj {
+    fill: var(--red);
+  }
+  .kg-anteckning {
+    fill: var(--paper);
+    stroke: var(--massing-text);
+    stroke-width: 1.6;
+  }
+  a:hover .kg-anteckning,
+  a:focus-visible .kg-anteckning {
+    fill: var(--massing-text);
+  }
+  figcaption {
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+</style>

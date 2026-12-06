@@ -1,0 +1,178 @@
+---
+// Driften: har körningarna lämnat det de ska? Raden på startsidan (variant "rad") och lägesmärkena i tabellen på
+// Agenter (variant "marken": bara räkningen, märkena står i tabellen med data-drift-id). Läget räknas vid bygget och
+// räknas om i webbläsaren mot klockan, varje minut sidan står öppen (src/lib/driftlage.ts) – en körning som stoppats
+// skriver ingenting och ger ingen ny build, så det räcker inte att räkna vid bygget.
+import { driftVidBygget } from '../lib/drift';
+interface Props {
+  variant?: 'rad' | 'marken';
+}
+const { variant = 'rad' } = Astro.props;
+const { poster, sammanfattning: s } = await driftVidBygget();
+const problem = s.lagen.filter((l) => l.tillstand === 'uteblev' || l.tillstand === 'vantar');
+const titel = s.lagen
+  .filter((l) => l.tillstand !== 'ingen')
+  .map((l) => l.text)
+  .join('\n');
+const json = JSON.stringify(poster).replace(/</g, '\\u003c');
+---
+{
+  variant === 'rad' && (
+    <p class:list={['drift', `drift--${s.niva}`]} data-drift-rad title={titel} aria-live="polite">
+      <span class="drift-prick" aria-hidden="true" />
+      <span class="drift-text">
+        {problem.length === 0 ? (
+          `Driften: alla ${s.kontrollerade} körningar har lämnat det de ska.`
+        ) : (
+          <>
+            Driften:{' '}
+            {problem.map((l, i) => (
+              <>
+                {i > 0 && ' · '}
+                <a href={`/agenter/#${l.id}`}>{l.text}</a>
+              </>
+            ))}
+            .
+          </>
+        )}
+      </span>
+      <a class="drift-lank" href="/agenter/#korningar">
+        Körningarna
+      </a>
+    </p>
+  )
+}
+<script type="application/json" id="drift-data" set:html={json} />
+
+<script>
+  import { sammanfatta, marke, type DriftPost, type Sammanfattning } from '../lib/driftlage';
+
+  const el = document.getElementById('drift-data');
+  const poster: DriftPost[] = el ? JSON.parse(el.textContent || '[]') : [];
+
+  function ritaRad(rad: HTMLElement, s: Sammanfattning) {
+    rad.classList.remove('drift--ok', 'drift--vantar', 'drift--fel');
+    rad.classList.add(`drift--${s.niva}`);
+    rad.title = s.lagen
+      .filter((l) => l.tillstand !== 'ingen')
+      .map((l) => l.text)
+      .join('\n');
+    const text = rad.querySelector('.drift-text');
+    if (!text) return;
+    text.textContent = '';
+    const problem = s.lagen.filter((l) => l.tillstand === 'uteblev' || l.tillstand === 'vantar');
+    if (problem.length === 0) {
+      text.textContent = `Driften: alla ${s.kontrollerade} körningar har lämnat det de ska.`;
+      return;
+    }
+    text.append('Driften: ');
+    problem.forEach((l, i) => {
+      if (i > 0) text.append(' · ');
+      const a = document.createElement('a');
+      a.href = `/agenter/#${l.id}`;
+      a.textContent = l.text;
+      text.append(a);
+    });
+    text.append('.');
+  }
+
+  function ritaMarken(s: Sammanfattning) {
+    for (const m of document.querySelectorAll<HTMLElement>('[data-drift-id]')) {
+      const v = marke(s.lagen.find((l) => l.id === m.dataset.driftId));
+      m.hidden = !v;
+      if (!v) continue;
+      m.className = v.klass;
+      m.textContent = v.text;
+      m.title = v.titel;
+    }
+  }
+
+  function rita() {
+    if (poster.length === 0) return;
+    const s = sammanfatta(poster, Date.now());
+    const rad = document.querySelector<HTMLElement>('[data-drift-rad]');
+    if (rad) ritaRad(rad, s);
+    ritaMarken(s);
+  }
+
+  rita();
+  setInterval(rita, 60_000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) rita();
+  });
+</script>
+
+<style>
+  .drift {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.55rem;
+    margin: -0.7rem 0 1.5rem;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+  .drift-prick {
+    flex: none;
+    align-self: center;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .drift-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .drift-text :global(a) {
+    color: inherit;
+  }
+  .drift-lank {
+    flex: none;
+    color: var(--ink-3);
+  }
+  .drift--vantar {
+    color: var(--amber);
+  }
+  .drift--vantar .drift-prick {
+    background: var(--amber-fill);
+  }
+  /* Rött när något uteblivit: rutan lyser, så att den syns också i ögonvrån. */
+  .drift--fel {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+    border-radius: 4px;
+    padding: 0.45rem 0.7rem;
+    margin-top: -0.4rem;
+  }
+  .drift--fel .drift-prick {
+    background: var(--red);
+  }
+  .drift--fel .drift-text {
+    font-weight: 600;
+  }
+  .drift--fel .drift-lank {
+    color: var(--red);
+  }
+  @media (max-width: 640px) {
+    .drift {
+      margin-top: -0.4rem;
+    }
+  }
+  /* Lägesmärkena i tabellen på Agenter. */
+  :global(.drift-marke) {
+    margin-left: 0.35rem;
+    white-space: nowrap;
+  }
+  :global(.drift-marke--ok) {
+    color: var(--green);
+    font-weight: 700;
+  }
+  :global(.drift-marke--stilla) {
+    color: var(--ink-3);
+    font-size: 0.85em;
+  }
+</style>

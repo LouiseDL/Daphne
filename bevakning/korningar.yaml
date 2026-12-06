@@ -1,0 +1,162 @@
+# Agenternas körningar – en schemalagd uppgift i Claude per körning, med samma namn. Sidan Agenter visar dem.
+#
+# typ: brev       kör en av prompterna i prompter/ (prompt: filen); finns dagens, veckans eller månadens brev redan
+#                 (jag har kört det själv i chatten) hoppar körningen över det och säger varför
+# typ: bevakning  kör agenterna i bevakning/agenter/ som har korning: <namn> och inte aktiv: false
+# typ: mail       läser repot och skickar ett mail till mig via Gmail-kopplingen; skriver ingenting i repot
+# typ: analys     kör en prompt i prompter/ (prompt: filen) över bolag i en kö – förstudierna av bolagen på
+#                 analyslistan (skriver bara sina förstudier i forstudier/), djupdykningarna av bolagen i Djupanalys
+#                 (bara i djupdykningar/), och Bolagsläget (mötena ur Granola i moten/, Läget i mitt huvud i
+#                 bolagslage/ och Gillar · Gillar inte i gillar/)
+# aktiv: false    körningen är pausad – den schemalagda uppgiften avslutar direkt utan att göra något
+# borttagen       datum när körningen togs bort (den schemalagda uppgiften finns inte längre; raden står kvar)
+# modell          modellen i den schemalagda uppgiften (speglas här när den ändras)
+# arbetsmodell    fable eller opus – för de tunga körningarna: modellen som underagenterna skriver med; väljs på
+#                 sidan Agenter
+# besked          det senaste beskedet från knapparna på sidan Agenter som förts in (Pausa, Starta, modellvalet) – id:t på
+#                 filen i bevakning/besked/. Knappen sparar beskedet och arbetsflödet Körningsbesked
+#                 (scripts/korningsbesked.py) sätter aktiv, arbetsmodell och modell här inom någon minut; ändra inte
+#                 fältet för hand. Ändras aktiv eller modellen i chatten står besked kvar – bara nyare besked förs in.
+# cron            schemat som cron i fem fält i svensk tid – samma uttryck som den schemalagda uppgiften
+#                 (CRON_TZ=Europe/Stockholm …). Ändras schemat ändras både schema och cron.
+# lamnar          det körningen lämnar i repot, som driften letar efter (raden på startsidan, märkena på Agenter –
+#                 src/lib/drift.ts): dagsbrief, veckobrev, manadsbrev, forstudie, djupdykning, status (bevakning/status/<körning>.yaml
+#                 med senast efter starten) eller inget
+# marginal        minuter efter starten då det ska finnas; därefter är det rött (eller gult medan reserven inte gått klart)
+# sedan           första dagen driften räknar ett tillfälle – uppgiften skapades efter tidigare tillfällen
+# reserv_for      reserven till en annan körning: gör bara något när den körningen inte lämnat det den ska, och
+#                 kontrolleras genom den
+#
+# Tiden ändras i den schemalagda uppgiften: be Claude ("flytta Kvällsbevakningen till 19.00"), så ändras både
+# uppgiften och schema här. Tiderna ligger några minuter före hel- och halvtimme, eftersom schemalagda körningar
+# köar på jämna klockslag. Senaste körningen för bevakningen står i bevakning/status/.
+
+korningar:
+  # Alla körningar står som pausade (aktiv: false) tills du skapat den schemalagda uppgiften i Claude – se Kom igång,
+  # steg 7. Be Claude: "starta körningen Morgonbriefen" så skapas uppgiften och raden ändras till aktiv: true.
+  - namn: Morgonbriefen
+    typ: brev
+    prompt: prompter/morgonbrief.md
+    schema: 'vardagar 05.56'
+    cron: '56 5 * * 1-5'
+    lamnar: dagsbrief
+    marginal: 64
+    text: 'Dagens morgonbrief för portföljerna – nyheter, flaggor, kalender och agenternas signaler.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Rapportläsningen
+    typ: analys
+    prompt: prompter/rapportlasning.md
+    schema: 'varje dag 04.22'
+    cron: '22 4 * * *'
+    lamnar: status
+    marginal: 75
+    text: 'Innehavens nya rapporter och rapportcall läses före morgonbriefen – mot förväntningarna och mot min egen tes när jag har en. Läsningen står överst på rapportens sida och tas med i morgonbriefen.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Rapportkalendern
+    typ: bevakning
+    schema: 'söndagar 17.47'
+    cron: '47 17 * * 0'
+    lamnar: status
+    marginal: 60
+    text: 'Rapportdagar och kapitalmarknadsdagar för innehaven och bevakningslistan (agenten Rapportkalendern).'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Rapportdagen
+    typ: bevakning
+    schema: 'vardagar 15.13'
+    cron: '13 15 * * 1-5'
+    lamnar: status
+    marginal: 60
+    text: 'Innehavens rapporter samma dag mot tesen (Rapportkortet) och vad nyckelpeers rapporter säger om innehaven.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Kvällsbevakningen
+    typ: bevakning
+    schema: 'vardagar 18.12'
+    cron: '12 18 * * 1-5'
+    lamnar: status
+    marginal: 60
+    text: 'Insynshandel, storägare och blankning i innehaven, förväntan inför rapporterna, motargumentet till varje nytt beslut – och sist Sammanvägaren, som väger ihop alla agenters signaler per innehav.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Veckobevakningen
+    typ: bevakning
+    schema: 'fredagar 15.43'
+    cron: '43 15 * * 5'
+    lamnar: status
+    marginal: 90
+    text: 'Bud och strukturaffärer, ledning och styrelse, utdelningar och återköp, köplistan, avknoppningar, de avfärdade bolagen på analyslistan – och, när de är valda, hållbarhet och uteslutningar, TSMC:s processledning och datacenterledet.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Målkursrevisorn
+    typ: bevakning
+    schema: 'söndagar 10.17'
+    cron: '17 10 * * 0'
+    lamnar: status
+    marginal: 90
+    text: 'Vad varje målkurs förutsätter, och åt vilket håll konsensus väntas gå de kommande tolv månaderna.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Månadsbrevet
+    typ: brev
+    prompt: prompter/manadsbrev.md
+    schema: 'den 1:a varje månad 07.47'
+    cron: '47 7 1 * *'
+    lamnar: manadsbrev
+    marginal: 180
+    text: 'Månadsbrevet för föregående månad – beslut och facit, mönstren och det jag lärt mig.'
+    modell: 'Opus 5.5'
+    arbetsmodell: opus
+    aktiv: false
+  - namn: Förstudien
+    typ: analys
+    prompt: prompter/forstudie.md
+    schema: 'varje dag 13.49'
+    cron: '49 13 * * *'
+    lamnar: forstudie
+    marginal: 180
+    text: 'En kort förstudie av bolagen med prioritet 1 på analyslistan, i listans ordning – underlaget för att avfärda bolaget eller ta det till djupanalys.'
+    modell: 'Opus 5.5'
+    arbetsmodell: opus
+    aktiv: false
+  - namn: Djupdykningen
+    typ: analys
+    prompt: prompter/djupdykning.md
+    schema: 'varje dag 10.49'
+    cron: '49 10 * * *'
+    lamnar: djupdykning
+    marginal: 240
+    text: 'En fullständig djupdykning av ett bolag i Djupanalys om dagen, med ett förslag till dom: Investera, Fortsätt eller Avfärda.'
+    modell: 'Opus 5.5'
+    arbetsmodell: opus
+    aktiv: false
+  - namn: Sparringpartnern
+    typ: bevakning
+    schema: 'varje dag 21.43'
+    cron: '43 21 * * *'
+    lamnar: status
+    marginal: 90
+    text: 'Svarar på mina frågor, prövar mina teser och utmanar mina åsikter i markeringarna och tankarna – bara när något nytt finns.'
+    modell: 'Opus 5.5'
+    aktiv: false
+  - namn: Rapportsäsongen
+    typ: bevakning
+    schema: 'den 15:e i feb, maj, aug och nov 08.13'
+    cron: '13 8 15 2,5,8,11 *'
+    lamnar: status
+    marginal: 240
+    text: 'En gång per kvartal, när de flesta rapporter kommit: kvartalets rapporter som mönster, mot innehaven.'
+    modell: 'Opus 5.5'
+    arbetsmodell: opus
+    aktiv: false
+  - namn: Fondbevakningen
+    typ: bevakning
+    schema: 'den 5:e och 13:e varje månad 07.26'
+    cron: '26 7 5,13 * *'
+    lamnar: status
+    marginal: 120
+    text: 'Agenten Fondbreven: vad förvaltarna jag följer skriver i sina månadsbrev, vilka bolag de lyfter fram och vad de köpt in nytt, aktivt ökat och minskat – en signal per fond och brev, viktig när de rör ett bolag jag äger eller tittar på. Den 5:e tar breven som kommit direkt efter månadsskiftet, den 13:e resten. Innehavsbilden i bevakning/data/fonder.yaml och fondernas idéer i bevakning/data/fondideer.yaml – Idélistan läser dem som vägen in Fonderna.'
+    modell: 'Opus 5.5'
+    aktiv: false

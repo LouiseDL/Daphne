@@ -1,0 +1,1792 @@
+---
+// Skrivsidans formulär (/dagbok/skriv/): alla fält för alla inläggstyper och formulärets utseende. Sidan
+// (src/pages/dagbok/skriv.astro) lägger det i layouten och laddar skriptet (src/lib/skriv/formular.ts), som läser
+// underlaget ur #dagbok-data. Underlaget räknas i src/lib/skrivdata.ts. Uppdelat 13 november 2026 – förut stod
+// formuläret, skriptet och utseendet i en fil på 3 800 rader.
+import { data, kort, iso, idag, VARFOR, VARFOR_HJALP, OVERTYGELSE_ANKARE, RISK_REWARD_ANKARE, VAL, BEDOMNING, MARKNING, ANLEDNING, TESEN, STEG, DOM, PRIORITET } from '../../lib/data';
+import { analyslista, veckoplan } from '../../lib/analyslista';
+import { allaMalkurser, regler } from '../../lib/oversyn';
+import { procent, tal } from '../../lib/kurser';
+import { konstruktion, pe } from '../../lib/konstruktion';
+import { skicklighet } from '../../lib/skicklighet';
+import { bransch } from '../../lib/lardomsmatch';
+import { skrivdata } from '../../lib/skrivdata';
+import { IDEKALLA } from '../../lib/analysdatabank';
+
+const { payload, bolag, portfoljer, portfoljerAktiva, konstr, salda, valutor } = await skrivdata();
+const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+---
+  <p class="sans tillbaka"><a href="/dagbok/">Dagbok</a></p>
+  <h1 class="sida-rubrik">
+    Skriv i dagboken
+    <button type="button" class="info-knapp" aria-expanded="false" aria-controls="sida-info" aria-label="Om formuläret och typerna">i</button>
+  </h1>
+  <p id="behorighet" class="behorighet sans" hidden></p>
+
+  {/* Snabbläget: en översyn eller motivering från en påminnelse – sajten vet redan bolaget, dagen och varför. */}
+  <div id="snabb-huvud" class="snabb-huvud sans" hidden>
+    <p class="ko-rad" id="ko-rad" hidden></p>
+    <h2 class="snabb-bolag" id="snabb-bolag"></h2>
+    <p class="snabb-rad"><span id="snabb-text"></span> <a href="#" id="visa-allt">Visa alla fält</a></p>
+  </div>
+
+  <form id="dagbok" class="dform" novalidate>
+    <fieldset class="typer" id="typer">
+      <legend class="dold">Vad vill du skriva?</legend>
+      <label><input type="radio" name="typ" value="beslut" checked /> <span>Beslut</span></label>
+      <label><input type="radio" name="typ" value="oversyn" /> <span>Översyn</span></label>
+      <label><input type="radio" name="typ" value="tanke" /> <span>Tanke</span></label>
+      <label><input type="radio" name="typ" value="atgard" /> <span>Åtgärd</span></label>
+      <label><input type="radio" name="typ" value="uppfoljning" /> <span>Uppföljning</span></label>
+      <label><input type="radio" name="typ" value="pipeline" /> <span>Analyslistan</span></label>
+      <label><input type="radio" name="typ" value="salt" /> <span>Sålt</span></label>
+      <label><input type="radio" name="typ" value="bedomning" /> <span>Bedömning</span></label>
+      <label><input type="radio" name="typ" value="veckoplan" /> <span>Veckoplan</span></label>
+      <label class="bara-tillagg" hidden><input type="radio" name="typ" value="tillagg" /> <span>Tillägg</span></label>
+      <label class="bara-tillagg" hidden><input type="radio" name="typ" value="komplettering" /> <span>Komplettering</span></label>
+    </fieldset>
+
+    <!-- Om formuläret och varje typ: bakom knappen i vid sidans rubrik. Fältens hjälptexter (.hjalp utan id) ligger på samma
+         sätt bakom en knapp vid fältets rubrik – src/lib/infoknappar.ts flyttar dit dem när sidan laddas. Texter med id
+         skriver formuläret själv (ledtrådar, påminnelser, uppsidan mot målkursen); de står kvar synliga. -->
+    <div class="info-text" id="sida-info">
+      <p class="typ-hjalp sans" data-for="beslut" id="beslut-hjalp">En affär. Det som måste med är märkt <span class="krav">*</span> – åtgärd, bolag, portfölj, motivering, övertygelse och risk/reward. Resten är frivilligt; vid en nyinvestering är Fyll i allt öppet från början.</p>
+      <p class="typ-hjalp sans bara-full" data-for="oversyn">Se över tesen och målkursen för ett innehav – efter en rapport, en händelse eller en stor kursrörelse. Bolaget och en kommentar måste med <span class="krav">*</span>; lämnar du målkursen tom gäller den förra.</p>
+      <p class="typ-hjalp sans" data-for="tanke">Något du tänkt på. Bara texten måste med <span class="krav">*</span>; bolag, tema och märkning är frivilligt.</p>
+      <p class="typ-hjalp sans" data-for="atgard">Ditt svar på en punkt i Tes-banken – när den utlösts, eller vad du gör om den utlöses. Punkten, vad du gör och varför måste med <span class="krav">*</span>.</p>
+      <p class="typ-hjalp sans bara-full" data-for="uppfoljning">Hade du rätt, och av rätt skäl? Beslutet, en ruta och en mening måste med <span class="krav">*</span>. Två slags beslut kommer upp här: de vars förväntan har passerat sitt datum, och stora utfall – beslut som efter 3, 6 eller 12 månader gått mycket bättre eller sämre än index.</p>
+      <p class="typ-hjalp sans" data-for="tillagg">Ett tillägg till ett sparat inlägg. Det ursprungliga står kvar som det var.</p>
+      <p class="typ-hjalp sans" data-for="pipeline">Ett bolag på analyslistan: nytt, ny prioritet, till djupanalysen, lutning och dom – eller avfärdat med varför och vad som skulle väcka det. Bolaget, steget och en rad <span class="krav">*</span>.</p>
+      <p class="typ-hjalp sans" data-for="salt">Ett innehav du sålt helt: vad som skulle göra det aktuellt igen – en kursnivå, en händelse eller båda. Bolaget, portföljen och en kommentar måste med <span class="krav">*</span>. Ett nytt inlägg ersätter det förra; sidan <a href="/salda/">Sålda</a> visar läget.</p>
+      <p class="typ-hjalp sans" data-for="veckoplan">Veckoplanen skrivs i anteckningsboken sedan 18 november 2026: <a href="/anteckningar/?bolag=flik-veckoplanering&ny=1">Anteckningar → Veckoplanering</a>, en sida per vecka med mål och att göra som rutor. Formuläret här är den gamla formen – tre mål och att-göra – och en plan här ersätter veckosidan för samma vecka.</p>
+      <p class="typ-hjalp sans" data-for="bedomning">Din bedömning av ett innehav för <a href="/portfoljkonstruktion/">Portföljkonstruktion</a>: övertygelse och risk/reward <span class="krav">*</span>, och gärna korg, värdedrivare och faktorer. Den senaste bedömningen gäller – en ny affär med övertygelse och risk/reward räknas också som en.</p>
+      <p class="typ-hjalp sans">Det du sparar låses – en ändring blir ett tillägg. Utkastet sparas i webbläsaren medan du skriver. Knappen <span class="info-tecken" aria-hidden="true">i</span> vid ett fält förklarar fältet; på en dator räcker det att hålla pekaren över den.</p>
+    </div>
+
+    <!-- Beslut: vad, vilket bolag och var – sedan motiveringen, mätarna och vad som avgjorde tidpunkten; det frivilliga sist.
+         I kön står affären i referensrutan och fälten för den (affar-falt) döljs. En komplettering börjar med sin ruta. -->
+    <div class="ref" id="beslut-ref" data-for="beslut" hidden></div>
+    <div class="ref" id="komp-ref" data-for="komplettering" hidden></div>
+    <fieldset class="falt affar-falt" data-for="beslut" id="atgardval">
+      <legend>Åtgärd <span class="krav">*</span></legend>
+      <div class="val-rad">
+        <label class="chip"><input type="radio" name="atgard" value="Köp, ny post" /> Köp, ny post</label>
+        <label class="chip"><input type="radio" name="atgard" value="Köp, ökar befintligt" /> Öka</label>
+        <label class="chip"><input type="radio" name="atgard" value="Minska" /> Minska</label>
+        <label class="chip"><input type="radio" name="atgard" value="Sälj, hela posten" /> Sälj hela</label>
+      </div>
+    </fieldset>
+    <!-- Nyinvestering: kryssas i av Köp, ny post – och syns också i kön, där åtgärden redan står. -->
+    <div class="falt falt--tat" data-for="beslut" id="nyinvesteringval">
+      <div class="val-rad">
+        <label class="chip"><input type="checkbox" name="nyinvestering" value="true" id="nyinvestering" /> Nyinvestering</label>
+      </div>
+      <p class="hjalp">Ett bolag du inte äger i någon portfölj – Köp, ny post kryssar i rutan. Då är Fyll i allt öppet från början (det här ska hända och senast, jag har fel om, då gör jag, värdedrivare, storlek och kurs, pre-mortem) – men inget av det är ett måste. Obligatoriskt är alltid bara motiveringen, övertygelsen och risk/reward.</p>
+      <p class="hjalp" id="nyinv-annan" hidden></p>
+    </div>
+    <!-- Bolaget och datumet på en rad. Datumet gäller alla typer: för de andra står det ensamt här, överst. -->
+    <div class="falt-par falt-par--bred">
+      <div class="falt affar-falt" data-for="beslut">
+        <label for="beslut-bolag">Bolag <span class="krav">*</span></label>
+        <input id="beslut-bolag" name="bolag" list="bolaglista" autocomplete="off" required />
+      </div>
+      <div class="falt falt--datum bara-full">
+        <label for="datum"><span id="datum-etikett">Datum</span> <span class="krav">*</span></label>
+        <input id="datum" name="datum" type="date" required lang="sv-SE" />
+      </div>
+    </div>
+    <fieldset class="falt affar-falt" data-for="beslut" id="portfoljval">
+      <legend>Portfölj <span class="krav">*</span></legend>
+      <div class="val-rad">
+        {
+          portfoljer.map((p) => (
+            <label class="chip">
+              <input type="radio" name="portfolj" value={p.id} /> {p.namn}
+            </label>
+          ))
+        }
+      </div>
+      <p class="hjalp" id="fond-hjalp" hidden>Fonden: bara det som arbetsgivaren tillåter på privata system.</p>
+    </fieldset>
+    <!-- Bedömning: bolaget och portföljen; övertygelse och risk/reward delas med beslutet nedan. -->
+    <div class="falt" data-for="bedomning">
+      <label for="bed-bolag">Bolag <span class="krav">*</span></label>
+      <input id="bed-bolag" name="bolag" list="bolaglista" autocomplete="off" required placeholder="Ett innehav i portföljerna" />
+    </div>
+    <fieldset class="falt" data-for="bedomning" id="bed-portfoljval">
+      <legend>Portfölj <span class="krav">*</span></legend>
+      <div class="val-rad">
+        {
+          portfoljerAktiva.map((p) => (
+            <label class="chip">
+              <input type="radio" name="portfolj" value={p.id} /> {p.namn}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="ref" id="bed-ref" data-for="bedomning" hidden></div>
+    <!-- Facit: briefens flagga, tesen och min träffbild för den här sortens beslut – visas när bolag och åtgärd är valda. -->
+    <div class="ref facit-ruta" id="facit-ruta" hidden></div>
+    <!-- Lärdomar från liknande lägen: ur lärdomsbanken (sidan Lärdomar) – samma bolag, samma skäl till tidpunkten, samma
+         korg, värdedrivare eller bransch. Visas bara när någon lärdom liknar beslutet. -->
+    <div class="ref lardom-ruta" id="lardom-ruta" hidden></div>
+    <div class="falt" id="trots-falt" hidden>
+      <label for="trots" id="trots-etikett">Varför ändå? <span class="meta">frivillig</span></label>
+      <input id="trots" name="trots" autocomplete="off" />
+      <p class="hjalp" id="trots-hjalp">En mening.</p>
+    </div>
+    <!-- Samma skäl som tidigare: motiveringar i samma bolag och riktning inom en månad, att fylla i och komplettera. -->
+    <div class="ref tidigare" id="tidigare" data-for="beslut" hidden></div>
+    <div class="falt" data-for="beslut">
+      <label for="beslut-text">Motivering <span class="krav">*</span></label>
+      <textarea id="beslut-text" name="text" rows="5" required></textarea>
+      <p class="hjalp">Varför du gjorde affären, med dina egna ord – det står ordagrant i Beslutsloggen. Några meningar räcker. Finns resonemanget i en analys: bifoga den (Word, PowerPoint, Excel eller PDF) eller hänvisa till en du redan har, så länkas den i texten. Skärmdumpar och grafer går att klistra in eller dra in i rutan.</p>
+    </div>
+    <!-- Komplettering: kommentaren först, sedan mätarna och det som saknas. -->
+    <div class="falt" data-for="komplettering">
+      <label for="komp-text">Kommentar</label>
+      <textarea id="komp-text" name="text" rows="3"></textarea>
+      <p class="hjalp">Frivillig – här kan du också bifoga en analys och hänvisa till den. Övertygelse och risk/reward anger du alltid; fyll också i det som saknas nedan – det förs in i Beslutsloggen vid veckokörningen.</p>
+    </div>
+    <!-- Övertygelsen är obligatorisk för varje affär och varje komplettering – också när bara motiveringen skrivs i kön,
+         och också när Beslutsloggen redan har en från affärens dag. Den döljs aldrig (ALLTID i skriptet). Ankarna
+         (OVERTYGELSE_ANKARE) står i hjälptexten och i varje knapps titel; fördelningen fylls i av skriptet. -->
+    <fieldset class="falt" data-for="beslut komplettering bedomning" data-uppgift="overtygelse" id="overtygelseval">
+      <legend>Övertygelse <span class="krav">*</span> <span class="meta">om bolaget</span></legend>
+      <div class="val-rad">
+        {
+          [1, 2, 3, 4, 5].map((n) => (
+            <label class="chip chip--rund" title={`${n} – ${OVERTYGELSE_ANKARE[n]}`}>
+              <input type="radio" name="overtygelse" value={n} /> {n}
+            </label>
+          ))
+        }
+      </div>
+      <div class="hjalp">
+        <p>Gäller bolaget, inte affären: hur säker du är på din bild av verksamheten – jämfört med dina andra innehav. Bara ny information om bolaget flyttar den, aldrig kursen.</p>
+        <ul class="ankare">
+          {
+            [5, 4, 3, 2, 1].map((n) => (
+              <li>
+                <b>{n}</b> {OVERTYGELSE_ANKARE[n]}
+              </li>
+            ))
+          }
+        </ul>
+        <p>Tumregel: högst ungefär var femte innehav på 5 – annars blir alla lika stora i Portföljkonstruktion.</p>
+        <p class="fordelning" data-matare="overtygelse"></p>
+      </div>
+      <p class="hjalp" id="overtygelse-loggen" hidden></p>
+    </fieldset>
+    <!-- Risk/reward: skild från övertygelsen – kvoten mellan uppsidan och nedsidan. Obligatorisk för affärer från
+         2026-10-29, när en affär i kön motiveras och i varje komplettering. Ankarna: RISK_REWARD_ANKARE. -->
+    <fieldset class="falt" data-for="beslut komplettering bedomning" data-uppgift="risk_reward" id="riskrewardval">
+      <legend>Risk/reward <span class="krav">*</span> <span class="meta">om priset</span></legend>
+      <div class="val-rad">
+        {
+          [1, 2, 3, 4, 5].map((n) => (
+            <label class="chip chip--rund" title={`${n} – ${RISK_REWARD_ANKARE[n]}`}>
+              <input type="radio" name="risk_reward" value={n} /> {n}
+            </label>
+          ))
+        }
+      </div>
+      <div class="hjalp">
+        <p>Gäller priset, inte affären: uppsidan till bull mot nedsidan till bear från dagens kurs – den rör sig med kursen.</p>
+        <ul class="ankare">
+          {
+            [5, 4, 3, 2, 1].map((n) => (
+              <li>
+                <b>{n}</b> {RISK_REWARD_ANKARE[n]}
+              </li>
+            ))
+          }
+        </ul>
+        <p class="fordelning" data-matare="riskReward"></p>
+      </div>
+      <p class="hjalp" data-for="beslut komplettering">Är affären gjord av riskskäl – vikt, limit, balans? Sätt samma siffror som om du inte handlat och svara Portföljen under Vad avgjorde.</p>
+    </fieldset>
+    <!-- Vad avgjorde att det blev nu: ett val per affär (sedan 30 oktober 2026; ersätter Typ av skäl). Läget på affärens
+         dag står ovanför valen, räknat ur repot – inget val görs åt mig. Vad varje svar betyder, för ett innehav och för
+         ett nytt bolag, står i hjälptexten och i knappens titel (som byts med rutan Nyinvestering). -->
+    <fieldset class="falt" data-for="beslut komplettering" data-uppgift="varfor" id="varforval">
+      <legend>Vad avgjorde att det blev nu? <span class="meta">frivilligt – det som vägde tyngst</span></legend>
+      <p class="varfor-kontext" id="varfor-kontext" hidden></p>
+      <div class="val-rad">
+        {
+          Object.entries(VARFOR).map(([k, namn]) => (
+            <label class="chip" data-varfor={k} title={VARFOR_HJALP[k].innehav}>
+              <input type="radio" name="varfor" value={k} /> {namn}
+            </label>
+          ))
+        }
+      </div>
+      <div class="hjalp">
+        <dl class="varfor-lista">
+          {
+            Object.entries(VARFOR).map(([k, namn]) => (
+              <>
+                <dt>{namn}</dt>
+                <dd>
+                  <span class="for-innehav">{VARFOR_HJALP[k].innehav}</span>
+                  <span class="for-nytt">{VARFOR_HJALP[k].nytt}</span>
+                  {VARFOR_HJALP[k].matare && ` ${VARFOR_HJALP[k].matare}`}
+                </dd>
+              </>
+            ))
+          }
+        </dl>
+        <p>
+          Välj tidpunktens skäl, inte hela tesen – tesen står i motiveringen och i Tes-banken. Har inget hänt i bolaget eller kursen är svaret
+          Analysen eller planen, Portföljen eller Byte; Portföljen och Byte lämnar mätarna orörda. Gränsfallet: en rapport som flyttar kursen är
+          Bolaget om övertygelsen ändrades, annars Priset. Raden Läget räknas ur repot – inget är förvalt.
+        </p>
+      </div>
+      <p class="hjalp varfor-ledtrad" id="varfor-ledtrad" hidden></p>
+    </fieldset>
+    <!-- Målkursen: frivillig (sedan 30 oktober 2026). Förifylld med den som gällde dagen för affären; når kursen den
+         påminner sajten om att se över bolaget igen. Under fälten skriver skriptet varifrån den kommer och uppsidan. -->
+    <div class="malkurs-grupp" data-for="beslut komplettering" data-uppgift="malkurs" id="malkursval">
+      <div class="falt-par falt-par--malkurs">
+        <div class="falt">
+          <label for="beslut-malkurs">Målkurs <span class="meta">frivillig</span></label>
+          <input id="beslut-malkurs" name="malkurs" inputmode="decimal" autocomplete="off" placeholder="t.ex. 210" />
+          <p class="hjalp">Riktkursen, förifylld med den som gällde dagen för affären. Når kursen den påminner sajten dig om att se över bolaget igen. Säljer du hela posten behövs ingen.</p>
+        </div>
+        <div class="falt">
+          <label for="beslut-valuta">Valuta</label>
+          <input id="beslut-valuta" name="valuta" list="valutalista" maxlength="3" autocomplete="off" autocapitalize="characters" />
+        </div>
+      </div>
+      <p class="hjalp ovan" id="malkurs-hjalp"></p>
+    </div>
+    <!-- Bedömning: korg, värdedrivare och faktorer (listorna i konstruktion/regler.yaml) och en kommentar. -->
+    <fieldset class="falt" data-for="bedomning" id="korgval">
+      <legend>Korg</legend>
+      <div class="val-rad">
+        {
+          konstr.korgar.map((k) => (
+            <label class="chip">
+              <input type="radio" name="korg" value={k.id} /> {k.namn}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <fieldset class="falt" data-for="bedomning" id="vardedrivareval">
+      <legend>Värdedrivare <span class="meta">välj 1–3</span></legend>
+      <div class="val-rad">
+        {
+          konstr.vardedrivare.map((v) => (
+            <label class="chip">
+              <input type="checkbox" name="vardedrivare" value={v.id} /> {v.namn}
+            </label>
+          ))
+        }
+      </div>
+      <p class="hjalp">Det som ska få aktien att gå. Portföljen ska ha flera olika.</p>
+    </fieldset>
+    <fieldset class="falt" data-for="bedomning" id="faktorerval">
+      <legend>Faktorer <span class="meta">välj 1–3</span></legend>
+      <div class="val-rad">
+        {
+          konstr.faktorer.map((f) => (
+            <label class="chip">
+              <input type="checkbox" name="faktorer" value={f.id} /> {f.namn}
+            </label>
+          ))
+        }
+      </div>
+      <p class="hjalp">Det utanför bolaget som rör aktien – och andra innehav. Här mäts beroendet: sidan Portföljkonstruktion räknar hur stor del av portföljen som bärs av varje faktor.</p>
+    </fieldset>
+    <!-- Möjlighetstavlan: värdetillväxten per år och målkursen (värdet per aktie i dag) – båda frivilliga. Förifyllda med
+         det som gäller; målkursen räknas som bolagets senaste, som i en översyn. -->
+    <fieldset class="falt" data-for="bedomning" id="bed-mojlighet">
+      <legend>Värdet <span class="meta">frivilligt – för <a href="/mojligheter/">Möjligheter</a></span></legend>
+      <div class="falt-par falt-par--moj">
+        <div class="falt" hidden>
+          <label for="bed-vardetillvaxt">Värdetillväxt, % per år</label>
+          <input id="bed-vardetillvaxt" name="vardetillvaxt" inputmode="decimal" autocomplete="off" placeholder="t.ex. 8" />
+          <p class="hjalp">Hur snabbt värdet per aktie växer per år de kommande åren, utdelningar inräknade – ungefär. Ingen sannolikhet, ditt basfall.</p>
+        </div>
+        <div class="falt">
+          <label for="bed-malkurs">Målkurs</label>
+          <input id="bed-malkurs" name="malkurs" inputmode="decimal" autocomplete="off" placeholder="värdet per aktie i dag" />
+          <p class="hjalp">Värdet per aktie i dag. Den blir bolagets målkurs – som när den sätts i en översyn.</p>
+        </div>
+        <div class="falt">
+          <label for="bed-valuta">Valuta</label>
+          <input id="bed-valuta" name="valuta" list="valutalista" maxlength="3" autocomplete="off" autocapitalize="characters" />
+        </div>
+      </div>
+      <p class="hjalp ovan" id="bed-mojlighet-hjalp"></p>
+    </fieldset>
+    <div class="falt" data-for="bedomning">
+      <label for="bed-text">Kommentar</label>
+      <textarea id="bed-text" name="text" rows="3"></textarea>
+      <p class="hjalp">Frivillig – varför övertygelsen eller risk/reward är som den är just nu. Utan kommentar står värdena som text i inlägget.</p>
+    </div>
+
+    <!-- Beslut: Fyll i allt – frivilligt (sedan 9 november 2026; också kompletteringens fält). Öppet från början vid en
+         nyinvestering, stängt vid ökningar och minskningar – men aldrig ett måste. Obligatoriskt är bara motiveringen,
+         övertygelsen och risk/reward. -->
+    <details class="frivilligt" id="frivilligt" data-for="beslut komplettering">
+      <summary class="frivilligt-rubrik" id="frivilligt-rubrik">Fyll i allt <span>– frivilligt, gör beslutet lättare att följa upp</span></summary>
+      <div class="falt-par falt-par--bred" data-uppgift="forvantan">
+        <div class="falt">
+          <label for="forvantan">Det här ska hända</label>
+          <input id="forvantan" name="forvantan" placeholder="t.ex. organisk tillväxt över 5 % i Q4-rapporten" />
+          <p class="hjalp">Något som går att kontrollera i en rapport eller i data. Med ett datum påminner sajten dig att följa upp.</p>
+        </div>
+        <div class="falt">
+          <label for="forvantan_datum">Senast</label>
+          <input id="forvantan_datum" name="forvantan_datum" type="date" />
+        </div>
+      </div>
+      <div class="falt" data-uppgift="fel_om">
+        <label for="fel_om">Jag har fel om</label>
+        <input id="fel_om" name="fel_om" placeholder="t.ex. underliggande ROE går under 20 % när köptakten passerar 15 mdr per år" />
+        <p class="hjalp">Det som skulle visa att skälet inte håller – inte att kursen faller. Blir en punkt i Tes-banken.</p>
+      </div>
+      <div class="falt" data-uppgift="da">
+        <label for="da">Då gör jag</label>
+        <input id="da" name="da" placeholder="t.ex. då halverar jag" />
+      </div>
+      <!-- Tesen vid en nyinvestering: värdedrivarna (samma lista som bedömningen). De blir bolagets första bedömning
+           i Portföljkonstruktion. Ersätter Typ av skäl, som står kvar på de äldre besluten. -->
+      <fieldset class="falt" data-uppgift="vardedrivare" id="beslut-vardedrivareval">
+        <legend>Värdedrivare <span class="meta">välj 1–3</span></legend>
+        <div class="val-rad">
+          {
+            konstr.vardedrivare.map((v) => (
+              <label class="chip">
+                <input type="checkbox" name="beslut_vardedrivare" value={v.id} /> {v.namn}
+              </label>
+            ))
+          }
+        </div>
+        <p class="hjalp">Det som ska få aktien att gå. De blir bolagets värdedrivare i Portföljkonstruktion, så att balansen räknas från första dagen.</p>
+      </fieldset>
+      <details class="mer affar-falt" data-for="beslut">
+        <summary>Storlek och kurs</summary>
+        <div class="falt-par">
+          <div class="falt">
+            <label for="storlek">Storlek</label>
+            <input id="storlek" name="storlek" placeholder="t.ex. 2 % av portföljen" />
+          </div>
+          <div class="falt">
+            <label for="kurs">Kurs</label>
+            <input id="kurs" name="kurs" inputmode="decimal" placeholder="t.ex. 178,70 kr" />
+          </div>
+        </div>
+        <p class="hjalp synlig">Lämnar du dem tomma hämtar veckokörningen dem ur transaktionslistan eller dagens stängningskurs.</p>
+      </details>
+      <div class="falt" data-uppgift="premortem" id="premortem-falt">
+        <label for="premortem">Pre-mortem</label>
+        <textarea id="premortem" name="premortem" rows="3" placeholder="Tänk dig att det gått dåligt om ett år – varför gick det dåligt?"></textarea>
+        <p class="hjalp">Det troligaste sättet att förlora pengar på affären, innan det hänt. Värd att skriva vid en nyinvestering eller en stor position.</p>
+      </div>
+    </details>
+
+    <!-- Översyn av tes och målkurs -->
+    <div class="falt bara-full" data-for="oversyn">
+      <label for="oversyn-bolag">Bolag <span class="krav">*</span></label>
+      <input id="oversyn-bolag" name="bolag" list="bolaglista" autocomplete="off" required />
+    </div>
+    <div class="ref" id="oversyn-ref" data-for="oversyn" hidden></div>
+    <fieldset class="falt" data-for="oversyn" id="anledningval">
+      <legend>Varför nu</legend>
+      <div class="val-rad">
+        {
+          Object.entries(ANLEDNING).map(([k, v]) => (
+            <label class="chip">
+              <input type="radio" name="anledning" value={k} /> {v}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <fieldset class="falt" data-for="oversyn" id="tesenval">
+      <legend>Tesen</legend>
+      <div class="val-rad">
+        {
+          Object.entries(TESEN).map(([k, v]) => (
+            <label class="chip">
+              <input type="radio" name="tesen" value={k} /> {v}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="falt" data-for="oversyn">
+      <label for="oversyn-text">Kommentar <span class="krav">*</span></label>
+      <textarea id="oversyn-text" name="text" rows="5" required></textarea>
+      <p class="hjalp">Vad sa rapporten eller händelsen om tesen? Varför målkursen – och vad skulle få dig att ändra den?</p>
+    </div>
+    <details class="mer malkurs-detalj" data-for="oversyn" id="malkurs-detalj" open>
+      <summary><span id="malkurs-summering">Målkurs</span></summary>
+      <div class="falt-par falt-par--malkurs">
+        <div class="falt">
+          <label for="malkurs">Målkurs</label>
+          <input id="malkurs" name="malkurs" inputmode="decimal" autocomplete="off" placeholder="oförändrad" />
+        </div>
+        <div class="falt">
+          <label for="valuta">Valuta</label>
+          <input id="valuta" name="valuta" list="valutalista" maxlength="3" autocomplete="off" autocapitalize="characters" />
+        </div>
+      </div>
+      <p class="hjalp ovan">Lämna tom så gäller den förra. Sajten påminner dig när kursen når målkursen.</p>
+    </details>
+
+    <!-- Tanke -->
+    <div class="falt" data-for="tanke">
+      <label for="tanke-text">Tanke <span class="krav">*</span></label>
+      <textarea id="tanke-text" name="text" rows="8" required></textarea>
+    </div>
+    <div class="falt" data-for="tanke">
+      <label for="tanke-bolag">Bolag</label>
+      <div class="bolag-val">
+        <input id="tanke-bolag" list="bolaglista" autocomplete="off" placeholder="Skriv ett bolag och tryck Enter" />
+        <button type="button" id="lagg-bolag" class="liten-knapp">Lägg till</button>
+      </div>
+      <div id="valda-bolag" class="valda"></div>
+    </div>
+    <div class="falt" data-for="tanke">
+      <label for="tema">Tema</label>
+      <input id="tema" name="tema" placeholder="t.ex. räntor, AI-investeringar, kreditcykeln" />
+    </div>
+    <fieldset class="falt" data-for="tanke">
+      <legend>Märk</legend>
+      <div class="val-rad">
+        {
+          Object.entries(MARKNING).map(([k, v]) => (
+            <label class="chip">
+              <input type="checkbox" name="markning" value={k} /> {v}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+
+    <!-- Åtgärd -->
+    <div class="falt" data-for="atgard">
+      <label for="punkt">Punkt i Tes-banken <span class="krav">*</span></label>
+      <select id="punkt" name="punkt" required>
+        <option value="">Välj punkt</option>
+      </select>
+    </div>
+    <div class="ref" id="punkt-ref" data-for="atgard" hidden></div>
+    <fieldset class="falt" data-for="atgard" id="valval">
+      <legend>Vad gör du? <span class="krav">*</span></legend>
+      <div class="val-rad">
+        {
+          Object.entries(VAL).map(([k, v]) => (
+            <label class="chip">
+              <input type="radio" name="val" value={k} /> {k === 'i-forvag' ? 'Bestämmer i förväg' : v}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="falt" data-for="atgard">
+      <label for="atgard-text"><span id="atgard-etikett">Vad och varför</span> <span class="krav">*</span></label>
+      <textarea id="atgard-text" name="text" rows="5" required></textarea>
+    </div>
+    <div class="falt" data-for="atgard" id="ny-troskel-falt" hidden>
+      <label for="ny_troskel">Ny tröskel</label>
+      <input id="ny_troskel" name="ny_troskel" />
+      <p class="hjalp">Den gamla står kvar i historiken.</p>
+    </div>
+
+    <!-- Analyslistan -->
+    <div class="falt" data-for="pipeline">
+      <label for="pipe-bolag">Bolag <span class="krav">*</span></label>
+      <input id="pipe-bolag" name="bolag" list="bolaglista" autocomplete="off" required placeholder="Namn – också bolag utanför portföljerna" />
+    </div>
+    <div class="ref" id="pipe-ref" data-for="pipeline" hidden></div>
+    <div class="falt" data-for="pipeline">
+      <label for="pipe-ticker">Ticker</label>
+      <input id="pipe-ticker" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Som på Yahoo Finance, t.ex. VMI, HILS.L eller INSTAL.ST – frivillig" />
+      <p class="hjalp">Med tickern hämtar kursjobbet nyckeltalen – börsvärde, P/E, EV/EBIT, kursutveckling och nästa rapport – till tabellen på Analyslistan.</p>
+    </div>
+    <div class="falt pipe-lista" data-for="pipeline">
+      <label for="pipe-kalla">Idékälla</label>
+      <select id="pipe-kalla" name="kalla_ide">
+        <option value="">– frivillig –</option>
+        {Object.entries(IDEKALLA).map(([k, v]) => <option value={k}>{v}</option>)}
+      </select>
+      <p class="hjalp">Var idén kom ifrån. Tratten i Analysdatabanken räknar vilka källor som ger bolag jag går vidare med.</p>
+    </div>
+    <fieldset class="falt" data-for="pipeline" id="stegval">
+      <legend>Steg <span class="krav">*</span></legend>
+      <div class="val-rad">
+        {
+          // Raderat väljs inte här – det är knappen radera på kortet på sidan Analyslistan.
+          Object.entries(STEG)
+            .filter(([k]) => k !== 'raderad')
+            .map(([k, v]) => (
+              <label class="chip">
+                <input type="radio" name="steg" value={k} /> {v}
+              </label>
+            ))
+        }
+      </div>
+    </fieldset>
+    <fieldset class="falt" data-for="pipeline" id="prioval">
+      <legend>Prioritet</legend>
+      <div class="val-rad">
+        {
+          [1, 2, 3].map((n) => (
+            <label class="chip">
+              <input type="radio" name="prioritet" value={n} /> {n} – {PRIORITET[n]}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="falt pipe-djup" data-for="pipeline">
+      <label for="pipe-tes">Tes – varför intressant</label>
+      <input id="pipe-tes" name="tes" placeholder="t.ex. decentraliserad förvärvare som prissätts som ett industribolag" />
+    </div>
+    <div class="falt pipe-djup" data-for="pipeline">
+      <label for="pipe-fraga">Veckans fråga – vad avgör?</label>
+      <input id="pipe-fraga" name="fraga" placeholder="t.ex. håller den organiska tillväxten utan förvärv?" />
+    </div>
+    <div class="falt pipe-djup" data-for="pipeline">
+      <label for="pipe-lutning">Lutning</label>
+      <input id="pipe-lutning" name="lutning" placeholder="t.ex. lutar mot ja – marginalen höll i Q3" />
+    </div>
+    <fieldset class="falt pipe-djup" data-for="pipeline" id="domval">
+      <legend>Dom (söndag)</legend>
+      <div class="val-rad">
+        {
+          Object.entries(DOM).map(([k, v]) => (
+            <label class="chip">
+              <input type="radio" name="dom" value={k} /> {v}
+            </label>
+          ))
+        }
+      </div>
+      <p class="hjalp">Gå vidare flyttar bolaget till Min analys: Claude skriver ett utkast, jag skriver om, granskar och godkänner det i Analysdatabanken – och först sedan köper jag. Avfärda flyttar det till de avfärdade – skriv då vad som skulle väcka det.</p>
+    </fieldset>
+    <div class="falt pipe-avfardad" data-for="pipeline">
+      <label for="pipe-vaknar">Väcks om <span class="krav">*</span></label>
+      <input id="pipe-vaknar" name="vaknar" placeholder="t.ex. kursen under 150 kr, ny vd, eller ett förvärv utanför Norden" />
+      <p class="hjalp">Det som skulle göra bolaget intressant igen. Agenten Avfärdade bevakar det och signalerar när det inträffar.</p>
+    </div>
+    <div class="falt pipe-avfardad" data-for="pipeline">
+      <div class="val-rad">
+        <label class="chip"><input type="checkbox" id="pipe-saljanalys" name="saljanalys" value="true" /> Skriv också en säljanalys</label>
+      </div>
+      <p class="hjalp">Frivilligt. Claude skriver då ett analysutkast med inriktningen säljanalys – varför jag inte vill äga bolaget – samma eftermiddag (körningen Analysutkastet). Det hamnar under arbete i Analysdatabanken och vid nejet, inte bland köpcasen i banken.</p>
+    </div>
+    <div class="falt" data-for="pipeline">
+      <label for="pipe-text"><span id="pipe-etikett">Varför</span> <span class="krav">*</span></label>
+      <textarea id="pipe-text" name="text" rows="4" required></textarea>
+      <p class="hjalp" id="pipe-hjalp">En rad räcker: varför bolaget är värt att kolla vidare på – eller varför inte. Kommer idén från HOLT: klistra in skärmdumpen, så blir texten Holt-screen.</p>
+    </div>
+
+    <!-- Sålt innehav: vad som väcker det -->
+    <div class="falt" data-for="salt">
+      <label for="salt-bolag">Bolag <span class="krav">*</span></label>
+      <input id="salt-bolag" name="bolag" list="saldalista" autocomplete="off" required placeholder="Ett innehav du sålt helt" />
+    </div>
+    <fieldset class="falt" data-for="salt" id="salt-portfoljval">
+      <legend>Portfölj <span class="krav">*</span></legend>
+      <div class="val-rad">
+        {
+          portfoljer.map((p) => (
+            <label class="chip">
+              <input type="radio" name="portfolj" value={p.id} /> {p.namn}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="ref" id="salt-ref" data-for="salt" hidden></div>
+    <div class="falt" data-for="salt">
+      <label for="salt-vaknar">Väcks om – händelse</label>
+      <input id="salt-vaknar" name="vaknar" placeholder="t.ex. Consumer Tissue sålt, ny vd, eller organisk tillväxt över 3 % två kvartal i rad" />
+      <p class="hjalp">Med dina egna ord. Agenten Sålda letar efter det varje fredag och lägger en signal när det inträffat.</p>
+    </div>
+    <fieldset class="falt" data-for="salt" id="salt-nivaval">
+      <legend>Väcks om – kursnivå</legend>
+      <div class="val-rad">
+        <label class="chip"><input type="radio" name="riktning" value="under" /> Under</label>
+        <label class="chip"><input type="radio" name="riktning" value="over" /> Över</label>
+      </div>
+      <div class="falt-par falt-par--malkurs">
+        <div class="falt">
+          <label for="salt-kurs">Kurs</label>
+          <input id="salt-kurs" name="vaknar_kurs" inputmode="decimal" autocomplete="off" placeholder="t.ex. 240" />
+        </div>
+        <div class="falt">
+          <label for="salt-valuta">Valuta</label>
+          <input id="salt-valuta" name="valuta" list="valutalista" maxlength="3" autocomplete="off" autocapitalize="characters" />
+        </div>
+      </div>
+      <p class="hjalp">Sajten räknar avståndet ur stängningskurserna varje dag och markerar bolaget som väckt när kursen når nivån.</p>
+    </fieldset>
+    <div class="falt" data-for="salt">
+      <div class="val-rad">
+        <label class="chip"><input type="checkbox" id="salt-slapp" name="slapp" value="true" /> Sluta bevaka bolaget</label>
+      </div>
+    </div>
+    <div class="falt" data-for="salt">
+      <label for="salt-text">Kommentar <span class="krav">*</span></label>
+      <textarea id="salt-text" name="text" rows="4" required></textarea>
+      <p class="hjalp">Varför det skulle göra bolaget intressant igen – så att du förstår det om ett år. Varför du sålde står i Beslutsloggen.</p>
+    </div>
+
+    <!-- Veckoplan -->
+    <fieldset class="falt" data-for="veckoplan" id="veckaval">
+      <legend>Vecka <span class="krav">*</span></legend>
+      <div class="val-rad" id="vecka-val"></div>
+    </fieldset>
+    <div class="falt" data-for="veckoplan">
+      <label for="vp-mal">Veckans mål – tre saker som måste hända</label>
+      <textarea id="vp-mal" name="mal_text" rows="3" placeholder="En per rad"></textarea>
+    </div>
+    <div class="falt" data-for="veckoplan">
+      <label for="vp-gora">Att göra i veckan</label>
+      <textarea id="vp-gora" name="gora_text" rows="6" placeholder="En per rad – research, affärer att överväga, uppdrag från mötet, admin"></textarea>
+    </div>
+    <div class="falt" data-for="veckoplan">
+      <label for="vp-text">Kommentar</label>
+      <textarea id="vp-text" name="text" rows="2"></textarea>
+      <p class="hjalp">Frivilligt. Lämnas den tom står punkterna som text i inlägget.</p>
+    </div>
+
+    <!-- Uppföljning -->
+    <div class="falt" data-for="uppfoljning">
+      <label for="avser-beslut">Beslut att följa upp <span class="krav">*</span></label>
+      <select id="avser-beslut" name="avser"></select>
+    </div>
+    <div class="ref" id="uppf-ref" data-for="uppfoljning" hidden></div>
+    <fieldset class="falt" data-for="uppfoljning" id="bedomningval">
+      <legend>Hade du rätt, och av rätt skäl? <span class="krav">*</span></legend>
+      <div class="ruta-val">
+        {
+          Object.entries(BEDOMNING).map(([k, v]) => (
+            <label class={`ruta ruta--${k}`}>
+              <input type="radio" name="bedomning" value={k} /> <span>{v}</span>
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+    <div class="falt" data-for="uppfoljning">
+      <label for="uppf-text">Vad tar du med dig? <span class="krav">*</span></label>
+      <textarea id="uppf-text" name="text" rows="4" required></textarea>
+    </div>
+    <div class="falt" data-for="uppfoljning">
+      <label for="uppf-lardom">Lärdomen i en mening <span class="meta">frivillig</span></label>
+      <input id="uppf-lardom" name="lardom" maxlength="300" autocomplete="off" placeholder="t.ex. Köp inte på en vinstvarning förrän bolaget sagt varför" />
+      <p class="hjalp">Det du ska komma ihåg nästa gång – konkret, något du kan göra annorlunda. Den visas i <a href="/lardomar/">lärdomsbanken</a> och i beslutsformuläret när ett beslut liknar det här: samma bolag, samma skäl till tidpunkten, samma korg eller bransch.</p>
+    </div>
+
+    <!-- Tillägg -->
+    <div class="ref" id="tillagg-ref" data-for="tillagg" hidden></div>
+    <div class="falt" data-for="tillagg">
+      <label for="tillagg-text">Tillägg <span class="krav">*</span></label>
+      <textarea id="tillagg-text" name="text" rows="5" required></textarea>
+    </div>
+
+    <div class="spara">
+      <button type="submit" id="spara">Spara</button>
+      <button type="button" id="rensa" class="liten-knapp">Rensa utkast</button>
+    </div>
+    <p id="status" class="status sans" role="status" aria-live="polite"></p>
+  </form>
+
+  <datalist id="bolaglista">
+    {[...bolag.values()].map((b) => <option value={b.namn} />)}
+  </datalist>
+  <datalist id="saldalista">
+    {[...new Set(salda.map((x) => x.namn))].map((n) => <option value={n} />)}
+  </datalist>
+  <datalist id="valutalista">
+    {valutor.map((v) => <option value={v} />)}
+  </datalist>
+  <script type="application/json" id="dagbok-data" set:html={json} />
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .behorighet {
+    background: var(--ground);
+    border-left: 3px solid var(--amber-fill);
+    padding: 10px 12px;
+    font-size: 0.92rem;
+  }
+  .dform {
+    margin-top: 1.2rem;
+  }
+  /* Snabbläget: bara det jag måste skriva. */
+  .dform.snabb .typer,
+  .dform.snabb .bara-full,
+  .dform.snabb .snabb-dold,
+  .dform .dold-falt {
+    display: none;
+  }
+  .dform.snabb.komplettera .frivilligt-rubrik span,
+  .dform.snabb.komplettera .frivilligt details.mer {
+    display: none;
+  }
+  .snabb-huvud {
+    margin: 1.2rem 0 0;
+    font-size: 0.95rem;
+  }
+  .snabb-huvud p {
+    margin: 0 0 0.5rem;
+  }
+  .snabb-rad {
+    color: var(--ink-2);
+  }
+  /* Kön: bolaget är rubriken – sidans rubrik krymper till en etikett ovanför. */
+  .sida-rubrik:has(~ .snabb-huvud:not([hidden])) {
+    font-size: 1.1rem;
+    margin-bottom: 0;
+  }
+  .snabb-bolag {
+    font-family: var(--serif);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--gron);
+    margin: 0.5rem 0 0.2rem;
+  }
+  .snabb-bolag :global(.snabb-pf) {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px 9px;
+    margin-left: 6px;
+    vertical-align: 0.4em;
+    white-space: nowrap;
+  }
+  .ko-rad :global(.hoppa) {
+    margin-left: auto;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* Referensrutan i kön: bolaget står redan i rubriken ovanför. */
+  .dform.snabb :global(.ref-bolag) {
+    display: none;
+  }
+  .snabb-rad a {
+    font-size: 0.85rem;
+    margin-left: 6px;
+  }
+  .ko-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+    font-size: 0.86rem;
+    color: var(--ink-3);
+  }
+  .ko-rad :global(.ko-tal) {
+    font-weight: 700;
+    color: var(--gron);
+    background: rgba(31, 61, 49, 0.08);
+    border-radius: 999px;
+    padding: 1px 10px;
+  }
+  .malkurs-detalj > summary {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .malkurs-detalj[open] > summary {
+    margin-bottom: 10px;
+  }
+  /* Flikarna: en rad på bred skärm, tre i bredd på mobilen. Linjerna mellan flikarna är rutnätets mellanrum. */
+  .typer {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 1px;
+    background: rgba(31, 61, 49, 0.25);
+    border: 1px solid var(--gron);
+    border-radius: 4px;
+    padding: 0;
+    margin: 0 0 0.9rem;
+    overflow: hidden;
+  }
+  .typer label {
+    text-align: center;
+    cursor: pointer;
+    background: var(--paper);
+  }
+  .typer input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .typer span {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    padding: 10px 6px;
+    color: var(--gron);
+  }
+  .typer input:checked + span {
+    background: var(--gron);
+    color: var(--benvit);
+  }
+  .typer input:focus-visible + span {
+    outline: 2px solid var(--massing-text);
+    outline-offset: -4px;
+  }
+  .krav {
+    color: var(--red);
+    font-weight: 700;
+  }
+  .falt.falt--saknas > label,
+  .falt.falt--saknas > legend {
+    color: var(--red);
+  }
+  .falt--saknas input:not([type='radio']):not([type='checkbox']),
+  .falt--saknas textarea,
+  .falt--saknas select,
+  .falt--saknas .chip,
+  .falt--saknas .ruta {
+    border-color: var(--red);
+  }
+  .frivilligt {
+    position: relative;
+    margin: 2rem 0 0.4rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line-strong);
+  }
+  .frivilligt::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -2px;
+    width: 44px;
+    border-top: 3px solid var(--massing);
+  }
+  .frivilligt-rubrik {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin: 0 0 1rem;
+    line-height: 1.5;
+  }
+  /* Fyll i allt: en rubrik att fälla ut, med en pil som vrids när den är öppen. */
+  summary.frivilligt-rubrik {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  summary.frivilligt-rubrik::-webkit-details-marker {
+    display: none;
+  }
+  summary.frivilligt-rubrik::before {
+    content: '▸';
+    display: inline-block;
+    width: 1em;
+    transition: transform 0.15s;
+  }
+  .frivilligt[open] > summary.frivilligt-rubrik::before {
+    transform: rotate(90deg);
+  }
+  .frivilligt:not([open]) > summary.frivilligt-rubrik {
+    margin-bottom: 0;
+  }
+  .frivilligt-rubrik span {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-3);
+  }
+  .mer {
+    margin: 0 0 1rem;
+  }
+  .mer > summary {
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    color: var(--gron);
+    margin-bottom: 8px;
+  }
+  .mer .falt-par {
+    margin-top: 8px;
+  }
+  .mer textarea {
+    font: inherit;
+    font-family: var(--serif);
+    font-size: 1.05rem;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 9px 10px;
+  }
+  .typ-hjalp {
+    font-size: 0.9rem;
+    color: var(--ink-2);
+    margin: 0 0 1.2rem;
+  }
+  .falt {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 1.1rem;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .falt > label,
+  .falt > legend {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0;
+    margin-bottom: 5px;
+  }
+  .falt input:not([type='radio']):not([type='checkbox']),
+  .falt textarea,
+  .falt select,
+  .bolag-val input {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 16px;
+    color: var(--ink);
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 9px 10px;
+    width: 100%;
+  }
+  .falt textarea {
+    font-family: var(--serif);
+    font-size: 1.05rem;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  .falt input:focus,
+  .falt textarea:focus,
+  .falt select:focus {
+    outline: 2px solid var(--massing-text);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+  .falt-par {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+  }
+  .falt-par--bred {
+    grid-template-columns: 1fr 10rem;
+  }
+  .hjalp {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    margin: 0;
+  }
+  .hjalp.ovan {
+    margin: -0.7rem 0 1.1rem;
+  }
+  .val-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    border: 1px solid rgba(85, 65, 42, 0.35);
+    border-radius: 999px;
+    padding: 6px 12px;
+    cursor: pointer;
+    background: #ffffff;
+  }
+  .chip:has(input:checked) {
+    border-color: var(--gron);
+    background: rgba(31, 61, 49, 0.08);
+    color: var(--gron);
+    font-weight: 600;
+  }
+  .chip input,
+  .ruta input,
+  .falt input[type='radio'],
+  .falt input[type='checkbox'] {
+    accent-color: var(--gron);
+    margin: 0;
+    width: auto;
+    padding: 0;
+    flex: 0 0 auto;
+  }
+  .chip--rund {
+    min-width: 3rem;
+    justify-content: center;
+  }
+  .ruta-val {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .ruta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    border: 1px solid rgba(85, 65, 42, 0.35);
+    border-radius: 4px;
+    padding: 12px;
+    cursor: pointer;
+    background: #ffffff;
+  }
+  .ruta input {
+    accent-color: var(--gron);
+    flex: none;
+  }
+  .ruta span {
+    flex: 1;
+    text-align: left;
+  }
+  .ruta:has(input:checked) {
+    border-color: var(--gron);
+    background: rgba(31, 61, 49, 0.08);
+    font-weight: 600;
+  }
+  /* Varför nu: fem kort med namnet och vad svaret betyder – för ett innehav, eller för ett nytt bolag när rutan
+     Nyinvestering är ikryssad. */
+  /* Hjälptexterna bakom en infoknapp (src/lib/infoknappar.ts): dolda tills skriptet flyttat dem, och rutan syns först
+     när knappen tryckts. Knappen är en liten ring med ett i vid fältets rubrik. */
+  .dform:not(.info-klar) .hjalp:not([id]):not(.synlig) {
+    display: none;
+  }
+  :global(.info-knapp) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0 0 0 6px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-3);
+    font: italic 700 0.72rem/1 var(--serif);
+    vertical-align: 0.12em;
+    cursor: pointer;
+    flex: none;
+  }
+  :global(.info-knapp:hover),
+  :global(.info-knapp[aria-expanded='true']) {
+    color: var(--gron);
+    border-color: var(--gron);
+    background: rgba(31, 61, 49, 0.06);
+  }
+  :global(.info-knapp:focus-visible) {
+    outline: 2px solid var(--massing-text);
+    outline-offset: 1px;
+  }
+  :global(.val-rad > .info-knapp) {
+    align-self: center;
+  }
+  :global(.info-text) {
+    display: none;
+  }
+  :global(.info-text.visas) {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+    background: rgba(31, 61, 49, 0.05);
+    border-left: 3px solid var(--gron);
+    border-radius: 0 3px 3px 0;
+    padding: 7px 11px;
+    margin: 0 0 8px;
+  }
+  /* Rutorna skapas av skriptet och saknar sidans stilattribut – därför :global på rutan, inte på texten i den. */
+  :global(.info-text) .hjalp,
+  :global(.info-text) .hjalp.ovan,
+  :global(.info-text) .typ-hjalp {
+    color: var(--ink-2);
+    font-size: inherit;
+    margin: 0 0 6px;
+  }
+  :global(.info-text) .hjalp:last-child,
+  :global(.info-text) .typ-hjalp:last-child {
+    margin-bottom: 0;
+  }
+  :global(.info-text) .hjalp p {
+    margin: 0 0 6px;
+  }
+  :global(.info-text) .hjalp p:last-child {
+    margin-bottom: 0;
+  }
+  .info-tecken {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font: italic 700 0.66rem/1 var(--serif);
+  }
+  .sida-rubrik {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+  /* Ankarna för övertygelse och risk/reward, och svaren under Vad avgjorde, i hjälptexten. */
+  .ankare {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 6px;
+  }
+  .ankare li {
+    padding: 1px 0;
+  }
+  .ankare b {
+    display: inline-block;
+    width: 1.3em;
+    color: var(--gron);
+  }
+  .fordelning:empty {
+    display: none;
+  }
+  .fordelning {
+    color: var(--ink-3);
+  }
+  .varfor-lista {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 3px 12px;
+    margin: 0 0 6px;
+  }
+  .varfor-lista dt {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .varfor-lista dd {
+    margin: 0;
+  }
+  @media (max-width: 520px) {
+    .varfor-lista {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .varfor-lista dd {
+      margin-bottom: 4px;
+    }
+  }
+  /* Nyinvesteringens kryssruta: ett tätt fält direkt under åtgärden. */
+  .falt--tat {
+    margin-top: -0.4rem;
+  }
+  #malkurs-hjalp:empty {
+    display: none;
+  }
+  .dform .for-nytt,
+  .dform.nyinvestering .for-innehav {
+    display: none;
+  }
+  .dform.nyinvestering .for-nytt {
+    display: inline;
+  }
+  .varfor-ledtrad {
+    color: var(--ink);
+    background: rgba(176, 138, 46, 0.12);
+    border-left: 3px solid var(--massing);
+    padding: 6px 10px;
+    margin-top: 4px;
+  }
+  /* Läget på affärens dag ovanför korten: ett stöd för minnet, inget val. */
+  .varfor-kontext {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+    border-left: 3px solid var(--line-strong);
+    padding: 2px 10px;
+    margin: 2px 0 8px;
+  }
+  .varfor-kontext :global(strong) {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  /* Lärdomar från liknande lägen: under facitrutan, med mässingskant – ur lärdomsbanken. */
+  .lardom-ruta {
+    border-left: 3px solid var(--massing);
+  }
+  .lardom-ruta :global(.facit-rubrik) {
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .lardom-ruta :global(ul) {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0;
+  }
+  .lardom-ruta :global(li) {
+    padding: 3px 0;
+  }
+  .lardom-ruta :global(.citat) {
+    color: var(--ink);
+  }
+  .lardom-ruta :global(.lardom-tagg) {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 0 6px;
+    border-radius: 99px;
+    border: 1px solid var(--massing);
+    color: var(--massing-text);
+    white-space: nowrap;
+  }
+  .lardom-ruta :global(p.meta) {
+    margin: 2px 0 0;
+    font-size: 0.78rem;
+  }
+  /* Facit: briefens flagga, tesen och träffbilden för den här sortens beslut. */
+  .facit-ruta :global(.facit-rubrik) {
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .facit-ruta :global(ul) {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0;
+  }
+  .facit-ruta :global(li) {
+    padding: 3px 0;
+  }
+  .facit-ruta :global(.facit-varning) {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .facit-ruta :global(li) {
+    position: relative;
+    padding-left: 1.1rem;
+  }
+  .facit-ruta :global(li.facit-minus)::before,
+  .facit-ruta :global(li.facit-plus)::before {
+    position: absolute;
+    left: 0;
+    font-size: 0.75rem;
+    top: 0.35em;
+  }
+  .facit-ruta :global(li.facit-minus)::before {
+    content: '▼';
+    color: var(--red);
+  }
+  .facit-ruta :global(li.facit-plus)::before {
+    content: '▲';
+    color: var(--green);
+  }
+  .facit-ruta :global(.facit-fot.visas) {
+    font-size: 0.78rem;
+    margin: 0 0 6px;
+  }
+  .ref {
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--ink-2);
+    background: var(--ground);
+    border-left: 3px solid var(--massing);
+    padding: 8px 12px;
+    margin: 0 0 1.1rem;
+  }
+  .ref :global(p) {
+    margin: 0.2em 0;
+  }
+  .ref :global(.citat) {
+    font-family: var(--serif);
+  }
+  .ref :global(ul) {
+    margin: 4px 0;
+    padding-left: 1.1rem;
+  }
+  .ref :global(.utfall-ratt) {
+    color: var(--green);
+  }
+  .ref :global(.utfall-fel) {
+    color: var(--red);
+  }
+  /* Målkursen: fältet med valuta, och raden under med varifrån den kom och uppsidan mot senaste kursen. */
+  .malkurs-grupp {
+    margin: 0 0 1.1rem;
+  }
+  .malkurs-grupp .falt-par--malkurs {
+    max-width: 24rem;
+  }
+  .malkurs-grupp .hjalp.ovan {
+    margin-top: -0.6rem;
+    margin-bottom: 0;
+  }
+  #malkurs-hjalp :global(.uppsida) {
+    color: var(--green);
+  }
+  #malkurs-hjalp :global(.nedsida) {
+    color: var(--red);
+  }
+  #malkurs-hjalp :global(button) {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    background: var(--paper);
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.4);
+    border-radius: 3px;
+    padding: 2px 8px;
+    margin-left: 4px;
+    cursor: pointer;
+  }
+  /* Samma skäl som tidigare: motiveringarna att välja bland, med knappen som fyller i texten. */
+  .tidigare :global(.tidigare-rubrik) {
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .tidigare :global(ul) {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .tidigare :global(li) {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .tidigare :global(li:first-child) {
+    border-top: 0;
+    padding-top: 2px;
+  }
+  .tidigare :global(.tidigare-meta) {
+    color: var(--ink-2);
+  }
+  .tidigare :global(.tidigare-text) {
+    font-family: var(--serif);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink);
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
+  }
+  /* Knapparna ritas i webbläsaren och får därför inte komponentens .liten-knapp – samma utseende här. */
+  .tidigare :global(button) {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    background: var(--paper);
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.4);
+    border-radius: 3px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .tidigare :global(button:hover) {
+    border-color: var(--gron);
+  }
+  .tidigare :global(button[aria-pressed='true']) {
+    color: var(--green);
+    border-color: var(--green);
+  }
+  .tidigare :global(.hjalp) {
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    margin: 4px 0 0;
+  }
+  .bolag-val {
+    display: flex;
+    gap: 8px;
+  }
+  .liten-knapp {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    background: transparent;
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.4);
+    border-radius: 3px;
+    padding: 6px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .liten-knapp:hover {
+    border-color: var(--gron);
+  }
+  /* Bilder i textrutorna (src/lib/dagboksbilder.ts): förhandsvisningen, knappen och beskeden ritas i webbläsaren. */
+  .falt :global(.bildlista) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 2px 0 0;
+  }
+  .falt :global(.bildruta) {
+    position: relative;
+    margin: 0;
+    width: 132px;
+    height: 92px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .falt :global(.bildruta a) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .falt :global(.bildruta img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .falt :global(.bildruta--laddar img) {
+    opacity: 0.3;
+  }
+  .falt :global(.bild-vantar) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    text-align: center;
+    font-family: var(--sans);
+    font-size: 0.74rem;
+    line-height: 1.3;
+    color: var(--ink-2);
+  }
+  .falt :global(.bild-bort) {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ink-2);
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .falt :global(.bild-bort:hover) {
+    color: var(--red);
+    border-color: var(--red);
+  }
+  .falt :global(.bildrad) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .falt :global(.bild-knapp) {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    background: transparent;
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.4);
+    border-radius: 3px;
+    padding: 3px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .falt :global(.bild-knapp:hover) {
+    border-color: var(--gron);
+  }
+  .falt :global(.bild-hjalp) {
+    display: none;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .falt :global(.bildrad:hover .bild-hjalp),
+  .falt :global(.bildrad:focus-within .bild-hjalp) {
+    display: inline;
+  }
+  .falt :global(.bildstatus) {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    color: var(--ink-2);
+  }
+  .falt :global(.bildstatus button) {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  /* Analyser i textrutan (src/lib/dagboksanalyser.ts): knappen, listan, hänvisningarna och beskeden ritas i webbläsaren. */
+  .falt :global(.analysfalt) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .falt :global(.analysrad) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .falt :global(.analys-knapp) {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    background: transparent;
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.4);
+    border-radius: 3px;
+    padding: 3px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .falt :global(.analys-knapp:hover) {
+    border-color: var(--gron);
+  }
+  .falt :global(.analys-hjalp) {
+    display: none;
+    flex: 1 1 16rem;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .falt :global(.analysrad:hover .analys-hjalp),
+  .falt :global(.analysrad:focus-within .analys-hjalp) {
+    display: inline;
+  }
+  .falt :global(.analyslista) {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .falt :global(.analyslista li) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    padding: 6px 6px 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--gron);
+    border-radius: 3px;
+    background: #ffffff;
+  }
+  .falt :global(.analyslista a) {
+    flex: 1;
+    color: var(--gron);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .falt :global(.analyslista .analys-laddar) {
+    color: var(--ink-2);
+    border-left-color: var(--line-strong);
+  }
+  .falt :global(.analys-bort) {
+    border: 0;
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .falt :global(.analys-bort:hover) {
+    color: var(--red);
+  }
+  .falt :global(.analys-befintliga) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+  }
+  .falt :global(.analys-befintliga-rubrik) {
+    color: var(--ink-3);
+  }
+  .falt :global(.analys-befintliga button) {
+    font: inherit;
+    background: var(--paper);
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.3);
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .falt :global(.analys-befintliga button:hover:not(:disabled)) {
+    border-color: var(--gron);
+  }
+  .falt :global(.analys-befintliga button:disabled) {
+    color: var(--green);
+    border-color: var(--green);
+    cursor: default;
+  }
+  .falt :global(.analysstatus) {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    color: var(--ink-2);
+  }
+  .falt :global(.analysstatus button) {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .falt :global(textarea.bild-dra),
+  .falt :global(textarea.bild-dra:focus) {
+    outline: 2px dashed var(--massing-text);
+    outline-offset: 0;
+    background: #fbfaf6;
+  }
+  .valda {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .valda :global(.vald) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .valda :global(.vald-namn) {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .valda :global(button) {
+    border: 0;
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .valda :global(.effekt) {
+    display: inline-flex;
+    gap: 10px;
+    color: var(--ink-2);
+  }
+  .valda :global(.effekt label) {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .falt--datum {
+    max-width: 14rem;
+  }
+  .spara {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 1.6rem;
+  }
+  #spara {
+    font-family: var(--sans);
+    font-size: 1rem;
+    background: var(--gron);
+    color: var(--benvit);
+    border: 1.5px solid var(--gron);
+    border-radius: 3px;
+    padding: 12px 34px;
+    cursor: pointer;
+  }
+  #spara:hover {
+    background: var(--gron-mork);
+  }
+  #spara:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .status {
+    margin-top: 1rem;
+    font-size: 0.92rem;
+  }
+  .status--ok {
+    color: var(--green);
+  }
+  .status--fel {
+    color: var(--red);
+  }
+  .falt-par--malkurs {
+    grid-template-columns: 1fr 7rem;
+    max-width: 24rem;
+  }
+  .falt-par--moj {
+    grid-template-columns: 1fr 1fr 6rem;
+    max-width: 34rem;
+  }
+  .ref :global(.pam) {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0 2px;
+  }
+  .ref :global(.pam li) {
+    margin: 3px 0;
+  }
+  .ref :global(.pam-typ) {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin-right: 4px;
+  }
+  @media (max-width: 560px) {
+    .typer {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    /* Sju flikar: den sista fyller ut raden. */
+    .typer:has(.bara-tillagg[hidden]) label:nth-of-type(7) {
+      grid-column: span 2;
+    }
+  }
+  @media (max-width: 520px) {
+    .falt-par,
+    .falt-par--bred,
+    .ruta-val {
+      grid-template-columns: 1fr;
+    }
+    .falt-par--malkurs {
+      grid-template-columns: 1fr 6rem;
+    }
+    .falt-par--moj {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

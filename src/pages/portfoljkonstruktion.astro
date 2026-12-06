@@ -1,0 +1,812 @@
+---
+// Portföljkonstruktion: positionsstorleken som en funktion av övertygelse, risk/reward och balans. Rutnätet visar
+// varje innehav där det hör hemma (övertygelse × risk/reward) med vikten som storlek; tabellen ställer vikten mot
+// modellens målvikt; balansen mäts per faktor, värdedrivare, korg och sektor. Räknas ur portföljfilerna, kurserna,
+// Beslutsloggen och dagboken vid bygget (src/lib/konstruktion.ts); reglerna står i konstruktion/regler.yaml.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import { kortAr } from '../lib/data';
+import { konstruktion, pe, grans, type Rad, type PortfoljVy } from '../lib/konstruktion';
+import { simuleras } from '../lib/simulering';
+
+const K = await konstruktion();
+const m = K.konfig.modell;
+const b = K.konfig.balans;
+const kvot = (x: number | null | undefined, dec = 1) => (x == null ? '–' : x.toFixed(dec).replace('.', ','));
+const korr = (x: number | null) => (x == null ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(2).replace('.', ',')}`);
+const namnAv = (karta: Map<string, string>, id: string) => karta.get(id) ?? id;
+const kortAv = namnAv;
+const skriv = (r: Rad, ko = false) => `/dagbok/skriv/?typ=bedomning&bolag=${encodeURIComponent(r.id)}&portfolj=${encodeURIComponent(r.portfolj)}${ko ? '&ko=1' : ''}`;
+const koLank = (p: PortfoljVy, alla = false) => `/dagbok/skriv/?typ=bedomning&portfolj=${encodeURIComponent(p.portfolj.id)}&ko=1${alla ? '&alla=1' : ''}`;
+const kortNamn = (r: Rad) => {
+  const t = r.innehav.data.ticker.replace(/\s[A-Z]$/, '');
+  const n = r.namn.replace(/\s(A|B|Group|Holding|Fastigheter|Scientific|Systems|Electric|Finance|Global)$/g, '');
+  return (t && t.length <= 7 ? t : n).slice(0, 10);
+};
+
+// Rutnätet: 5 × 5 celler, övertygelse uppåt och risk/reward åt höger. Bubblans yta är vikten.
+const C = 104;
+const L = 44;
+const T = 8;
+const R = 8;
+const B = 42;
+const W = L + 5 * C + R;
+const H = T + 5 * C + B;
+type Bubbla = { r: Rad; cx: number; cy: number; rad: number; etikett: boolean };
+function bubblor(p: PortfoljVy): Bubbla[] {
+  const max = Math.max(1, ...p.bedomda.map((r) => r.vikt ?? 0));
+  const skala = 38 / Math.sqrt(max);
+  const ut: Bubbla[] = [];
+  for (let o = 1; o <= 5; o++)
+    for (let rr = 1; rr <= 5; rr++) {
+      const lista = p.celler[o][rr];
+      if (!lista.length) continue;
+      const x0 = L + (rr - 1) * C;
+      const y0 = T + (5 - o) * C;
+      const k = Math.ceil(Math.sqrt(lista.length));
+      const rader = Math.ceil(lista.length / k);
+      const cw = C / k;
+      const ch = C / rader;
+      lista.forEach((r, i) => {
+        const kol = i % k;
+        const rad = Math.floor(i / k);
+        const vikt = r.vikt ?? 0;
+        const onskad = Math.max(6, Math.sqrt(vikt) * skala);
+        const tak = Math.min(cw, ch) / 2 - 3;
+        ut.push({ r, cx: x0 + cw * (kol + 0.5), cy: y0 + ch * (rad + 0.5), rad: Math.max(4, Math.min(onskad, tak)), etikett: cw >= 48 });
+      });
+    }
+  return ut;
+}
+const bandKlass = (index: number | undefined) => (index == null ? '' : `band-${index}`);
+const titel = (r: Rad) =>
+  `${r.namn}: ${pe(r.vikt)} · övertygelse ${r.overtygelse} · risk/reward ${r.riskReward} · poäng ${r.poang}${r.malvikt != null ? ` · målvikt ${pe(r.malvikt)}` : ''}${r.korg ? ` · ${namnAv(K.namn.korgar, r.korg)}` : ''}`;
+
+// Balansstaplarna skalas mot den största exponeringen i portföljen.
+const stapel = (vikt: number, max: number) => `${Math.max(2, Math.round((vikt / Math.max(max, 1)) * 100))}%`;
+// Bara PA och PA-Mini simuleras på sajten – Globalfond i Excel sedan 4 december 2026 (simulering/regler.yaml).
+const simulerad = await simuleras();
+---
+<Base titel="Portföljkonstruktion" aktiv="konstruktion" bred portfoljval="filter">
+  <h1>Portföljkonstruktion</h1>
+  <p class="sans ingress">
+    Positionsstorleken ska följa övertygelsen och risk/reward – och portföljen ska bäras av olika värdedrivare, inte av ett fåtal faktorer som rör många
+    innehav samtidigt.
+  </p>
+  <SaRaknas>
+    <p>
+    Övertygelse (hur säker jag är på min bild av verksamheten) och risk/reward (vad priset betalar för utfallen) per innehav är min senaste bedömning – på
+    sajten (<a href="/dagbok/skriv/?typ=bedomning">Bedömning</a> i dagboken) eller i den senaste affären; den senaste gäller. Poäng = övertygelse × risk/reward.
+    Målvikten är poängens andel av summan över de bedömda innehaven, med tak {grans(m.tak)} och golv {grans(m.golv)}; under {m.ager_inte_under} poäng bör
+    innehavet inte ägas. Vikterna kommer ur portföljfilerna och räknas fram med kurserna{K.senasteKurs && ` till ${kortAr(K.senasteKurs)}`}. Reglerna står i{' '}
+    <code>konstruktion/regler.yaml</code>.
+  </p>
+  </SaRaknas>
+
+  {
+    K.portfoljer.map((p) => {
+      const bub = bubblor(p);
+      const maxStapel = Math.max(1, ...p.medVikt.map((r) => Math.max(r.vikt ?? 0, r.malvikt ?? 0)));
+      const maxExp = (lista: { vikt: number }[]) => Math.max(1, ...lista.map((x) => x.vikt));
+      const bedomdaAndel = p.summaVikt ? p.bedomda.filter((r) => r.vikt).reduce((s, r) => s + r.vikt!, 0) / p.summaVikt : 0;
+      return (
+        <section class="sektion" id={p.portfolj.id} data-portfolj={p.portfolj.id}>
+          <div class="sektion-huvud">
+            <h2>
+              {p.portfolj.data.namn} <PortfoljMarke portfolj={p.portfolj.id} />
+            </h2>
+            <span class="antal">
+              {p.medVikt.length} innehav · {p.bedomda.length} bedömda ({Math.round(bedomdaAndel * 100)} % av vikten)
+              {simulerad(p.portfolj.id) && (
+                <>
+                  {' · '}
+                  <a
+                    href={`/portfoljsimulering/?portfolj=${p.portfolj.id}#malvikter`}
+                    title="Öppnar simuleringen för portföljen – knappen Regelvikt för alla sätter målvikterna härifrån, och sidan visar affärerna, dagarna och risken före och efter"
+                  >
+                    Pröva i simuleringen →
+                  </a>
+                </>
+              )}
+            </span>
+          </div>
+          <p class="meta">
+            {p.portfolj.data.beskrivning} Vikter per {p.portfolj.data.per ? kortAr(p.portfolj.data.per) : 'senaste portföljfilen'}
+            {p.affarerEfterPer > 0 && ` – ${p.affarerEfterPer} ${p.affarerEfterPer === 1 ? 'affär' : 'affärer'} i Beslutsloggen därefter syns inte i vikterna än`}.
+          </p>
+
+          <div class="nyckeltal">
+            <div class="nt">
+              <span class="nt-tal">{kvot(p.nEff)}</span>
+              <span class="nt-namn">effektivt antal innehav</span>
+              <span class="nt-not">1 ÷ Σ vikt² · mål ≥ {b.n_eff_min}</span>
+            </div>
+            <div class="nt">
+              <span class="nt-tal">{pe(p.topp5)}</span>
+              <span class="nt-namn">de fem största</span>
+              <span class="nt-not">tak {grans(b.topp5_tak)}</span>
+            </div>
+            <div class="nt">
+              <span class="nt-tal">{p.storsta ? pe(p.storsta.vikt) : '–'}</span>
+              <span class="nt-namn">största: {p.storsta?.namn ?? '–'}</span>
+              <span class="nt-not">{kvot(p.toppMedian)} × medianvikten · mål 2–2,5</span>
+            </div>
+            <div class="nt">
+              <span class="nt-tal">{korr(p.spearman)}</span>
+              <span class="nt-namn">vikt mot poäng</span>
+              <span class="nt-not">rangkorrelation · mål &gt; 0,5</span>
+            </div>
+            <div class="nt">
+              <span class="nt-tal">{p.vardedrivare.filter((v) => v.vikt >= 5).length}</span>
+              <span class="nt-namn">värdedrivare ≥ 5 %</span>
+              <span class="nt-not">mål ≥ {b.drivare_min} olika</span>
+            </div>
+            <div class="nt">
+              <span class="nt-tal">{p.faktorer.filter((f) => f.id !== 'ingen' && f.niva !== 'ok').length}</span>
+              <span class="nt-namn">faktorer nära taket</span>
+              <span class="nt-not">
+                {grans(b.faktor_varning)} varning · {grans(b.faktor_tak)} tak
+              </span>
+            </div>
+          </div>
+
+          {p.flaggor.length > 0 && (
+            <ul class="flaggor sans">
+              {p.flaggor.map((f) => (
+                <li class={`flagga flagga--${f.klass}`}>
+                  <span class={`tagg ${f.klass === 'varning' ? 'tagg--varning' : f.klass === 'bevaka' ? 'tagg--bevaka' : 'tagg--massing'}`}>
+                    {f.klass === 'varning' ? 'över gränsen' : f.klass === 'bevaka' ? 'se över' : 'utkast'}
+                  </span>{' '}
+                  {f.text}
+                  {f.href && (
+                    <>
+                      {' '}
+                      <a href={f.href}>{f.typ === 'saknas' ? 'Bedöm dem →' : f.typ === 'utkast' ? 'Gå igenom alla →' : f.typ === 'ager-inte' ? 'Bedöm om →' : 'Bolaget →'}</a>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div class="matris-rad">
+            <figure class="diagram matris">
+              <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Innehaven i ${p.portfolj.data.namn} efter övertygelse och risk/reward, med vikten som storlek`}>
+                {[1, 2, 3, 4, 5].map((o) =>
+                  [1, 2, 3, 4, 5].map((rr) => {
+                    const band = K.band.find((x) => o * rr >= x.fran) ?? K.band[K.band.length - 1];
+                    return (
+                      <g>
+                        <rect x={L + (rr - 1) * C} y={T + (5 - o) * C} width={C} height={C} class={`cell ${bandKlass(band?.index)}`} />
+                        <text x={L + (rr - 1) * C + C - 5} y={T + (5 - o) * C + 12} class="poang" text-anchor="end">
+                          {o * rr}
+                        </text>
+                      </g>
+                    );
+                  }),
+                )}
+                {[1, 2, 3, 4, 5].map((o) => (
+                  <text x={L - 8} y={T + (5 - o) * C + C / 2 + 4} class="daxel" text-anchor="end">
+                    {o}
+                  </text>
+                ))}
+                {[1, 2, 3, 4, 5].map((rr) => (
+                  <text x={L + (rr - 1) * C + C / 2} y={T + 5 * C + 16} class="daxel" text-anchor="middle">
+                    {rr}
+                  </text>
+                ))}
+                <text x={L + (5 * C) / 2} y={H - 6} class="daxel axelnamn" text-anchor="middle">
+                  risk/reward → bättre pris
+                </text>
+                <text transform={`translate(12 ${T + (5 * C) / 2}) rotate(-90)`} class="daxel axelnamn" text-anchor="middle">
+                  övertygelse → säkrare bild av bolaget
+                </text>
+                {bub.length === 0 && (
+                  <text x={L + (5 * C) / 2} y={T + (5 * C) / 2} class="daxel tomt" text-anchor="middle">
+                    Inga innehav är bedömda än – bedöm dem så fyller rutnätet sig.
+                  </text>
+                )}
+                {bub.map((x) => (
+                  <g class={`bubbla ${x.r.korg ? `korg-${x.r.korg}` : 'korg-ingen'} ${x.r.taggKalla === 'utkast' ? 'utkast' : ''}`}>
+                    <title>{titel(x.r)}</title>
+                    <a href={`/bolag/${x.r.id}/`}>
+                      <circle cx={x.cx} cy={x.cy} r={x.rad} />
+                      {x.etikett && (
+                        <text x={x.cx} y={x.cy + x.rad + 11} class="dtext" text-anchor="middle">
+                          {kortNamn(x.r)} {pe(x.r.vikt).replace(' %', '')}
+                        </text>
+                      )}
+                    </a>
+                  </g>
+                ))}
+              </svg>
+            </figure>
+            <aside class="matris-forklaring sans">
+              <p class="liten">
+                <b>Så läser du rutnätet.</b> Varje innehav står i sin ruta – övertygelse uppåt, risk/reward åt höger – och bubblans yta är vikten. Regeln att pröva:
+                de stora bubblorna ska ligga uppe till höger, och inget ska ligga nere till vänster.
+              </p>
+              <ul class="legend">
+                {K.band.map((x) => (
+                  <li>
+                    <span class={`ruta ${bandKlass(x.index)}`} /> <b>{x.namn}</b>
+                    {x.fran > 0 ? ` – poäng ≥ ${x.fran}` : ' – under 4 poäng'}
+                    {x.text && `, ${x.text}`}
+                  </li>
+                ))}
+              </ul>
+              <ul class="legend">
+                <li>
+                  <span class="k k-karna" /> Compounding Core
+                </li>
+                <li>
+                  <span class="k k-tillvaxt" /> Organic Growth
+                </li>
+                <li>
+                  <span class="k k-special" /> Special Situations
+                </li>
+                <li>
+                  <span class="k k-ingen" /> ingen korg · streckad kant = Claudes utkast
+                </li>
+              </ul>
+              {p.saknar.length > 0 && (
+                <p class="liten">
+                  {p.saknar.length} innehav saknar bedömning och visas inte här – <a href={koLank(p)}>bedöm dem →</a>
+                </p>
+              )}
+            </aside>
+          </div>
+
+          <h3>Vikt mot målvikt</h3>
+          <p class="liten">
+            Målvikten följer poängen (övertygelse × risk/reward) och är skalad till de bedömda innehavens sammanlagda vikt; tak {grans(m.tak)}, golv {grans(m.golv)}.
+            En avvikelse över {grans(m.avvikelse_flagga)} markeras. Ett innehav som vuxit förbi målvikten ska ses över – trimma bara om risk/reward faktiskt har fallit.
+            {p.bedomda.length < p.medVikt.length && ' Målvikterna fördelar bara de bedömda innehavens vikt mellan dem, så de säger något först när de flesta innehaven är bedömda.'}
+          </p>
+          <div class="tabell-ram">
+            <table class="tabell konstr">
+              <thead>
+                <tr>
+                  <th>Bolag</th>
+                  <th>Korg</th>
+                  <th class="num" title="övertygelse × risk/reward = poäng">Öv × R/R</th>
+                  <th>Band</th>
+                  <th class="num">Vikt</th>
+                  <th class="num">Målvikt</th>
+                  <th class="staplar">vikt ▬ målvikt ▭</th>
+                  <th class="num">Avvikelse</th>
+                  <th>Faktorer</th>
+                  <th>Värdedrivare</th>
+                  <th>Källa</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {p.rader.map((r) => (
+                  <tr id={`${p.portfolj.id}-${r.id}`} class:list={[{ saknar: r.poang == null, 'ager-inte': r.malvikt === 0 }]}>
+                    <td>
+                      <a href={`/bolag/${r.id}/`}>{r.namn}</a>
+                      {r.innehav.data.utkast && <span class="meta"> utkast</span>}
+                    </td>
+                    <td class="sans">{r.korg ? <span class={`k-text korg-${r.korg}`}>{kortAv(K.kort.korgar, r.korg)}</span> : <span class="meta">–</span>}</td>
+                    <td class="num siffra">
+                      {r.poang != null ? (
+                        <>
+                          {r.overtygelse} × {r.riskReward} = <b>{r.poang}</b>
+                        </>
+                      ) : (
+                        <span class="meta">
+                          {r.overtygelse ?? '–'} × {r.riskReward ?? '–'}
+                        </span>
+                      )}
+                    </td>
+                    <td>{r.band ? <span class={`tagg band-tagg ${bandKlass(r.band.index)}`}>{r.band.namn}</span> : <span class="meta">saknas</span>}</td>
+                    <td class="num siffra">{pe(r.vikt)}</td>
+                    <td class="num siffra">{r.malvikt == null ? '–' : pe(r.malvikt)}</td>
+                    <td class="staplar">
+                      <div class="dubbel">
+                        <span class="stapel-vikt" style={`width:${stapel(r.vikt ?? 0, maxStapel)}`} />
+                        {r.malvikt != null && <span class="stapel-mal" style={`width:${stapel(r.malvikt, maxStapel)}`} />}
+                      </div>
+                    </td>
+                    <td class:list={['num', 'siffra', r.avvikelse != null && Math.abs(r.avvikelse) > m.avvikelse_flagga ? (r.avvikelse > 0 ? 'neg' : 'pos') : undefined]}>
+                      {r.avvikelse == null ? '–' : pe(r.avvikelse, true)}
+                    </td>
+                    <td class="sans chips" title={r.faktorer.map((f) => namnAv(K.namn.faktorer, f)).join(', ')}>
+                      {r.faktorer.length ? r.faktorer.map((f) => <span class:list={['chip-tagg', { utkast: r.taggKalla === 'utkast' }]}>{kortAv(K.kort.faktorer, f)}</span>) : <span class="meta">–</span>}
+                    </td>
+                    <td class="sans chips" title={r.vardedrivare.map((v) => namnAv(K.namn.vardedrivare, v)).join(', ')}>
+                      {r.vardedrivare.length ? r.vardedrivare.map((v) => <span class:list={['chip-tagg', { utkast: r.taggKalla === 'utkast' }]}>{kortAv(K.kort.vardedrivare, v)}</span>) : <span class="meta">–</span>}
+                    </td>
+                    <td class="sans liten-text">
+                      {r.overtygelseKalla ? (
+                        <>
+                          <a href={r.overtygelseKalla.href}>{r.overtygelseKalla.text}</a>
+                          {r.riskRewardKalla && r.riskRewardKalla.id !== r.overtygelseKalla.id && (
+                            <>
+                              {' '}
+                              · R/R: <a href={r.riskRewardKalla.href}>{r.riskRewardKalla.text}</a>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <span class="meta">ingen bedömning</span>
+                      )}
+                    </td>
+                    <td class="sans liten-text">
+                      <a href={skriv(r)}>{r.poang == null ? 'Bedöm' : 'Bedöm om'}</a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="liten lankar">
+            <a class="knapp-lank" href={koLank(p)}>
+              Bedöm de som saknar bedömning ({p.saknar.length}) →
+            </a>{' '}
+            <a class="knapp-lank knapp-lank--ljus" href={koLank(p, true)}>
+              Gå igenom alla innehav ({p.medVikt.length}) →
+            </a>
+          </p>
+
+          <h3>Balans</h3>
+          <p class="liten">
+            Hur mycket av portföljen som bärs av varje faktor, värdedrivare, korg och sektor – ett innehav kan bära flera, så summorna överstiger 100 %. Faktorer över{' '}
+            {grans(b.faktor_varning)} markeras, över {grans(b.faktor_tak)} flaggas.
+          </p>
+          <div class="balans">
+            {(
+              [
+                ['Faktorer – det som rör många innehav', p.faktorer],
+                ['Värdedrivare – det som ska få aktierna att gå', p.vardedrivare],
+                ['Korgar', p.korgar],
+                ['Sektorer', p.sektorer],
+              ] as const
+            ).map(([rubrik, lista]) => (
+              <div class="balans-del">
+                <h4>{rubrik}</h4>
+                {lista.length ? (
+                  <ul class="exp">
+                    {lista.map((e) => (
+                      <li class={`exp-rad niva-${e.niva}`} title={e.bolag.map((x) => `${x.namn} ${pe(x.vikt)}`).join(', ')}>
+                        <span class="exp-namn">{e.namn}</span>
+                        <span class="exp-stapel">
+                          <span style={`width:${stapel(e.vikt, maxExp(lista))}`} />
+                        </span>
+                        <span class="exp-tal siffra">{pe(e.vikt)}</span>
+                        <span class="exp-antal meta">{e.antal}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p class="meta">Inget angivet ännu.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    })
+  }
+
+  <section class="sektion prosa regler" id="regler">
+    <div class="sektion-huvud">
+      <h2>Så räknar sidan – och vad forskningen säger</h2>
+    </div>
+    <p>
+      <b>Två mätare, en storlek.</b> Övertygelsen gäller bolaget och flyttas bara av ny information om verksamheten; risk/reward gäller priset och rör sig med
+      kursen. Storleken är det enda stället där de möts: poäng = övertygelse × risk/reward, och målvikten är proportionell mot poängen (exponent {m.exponent}),
+      med tak {grans(m.tak)} och golv {grans(m.golv)}. Få antaganden – hellre ungefär rätt än exakt fel. Vill du ha en brantare kurva: höj exponenten i{' '}
+      <code>konstruktion/regler.yaml</code>.
+    </p>
+    <ul>
+      <li>
+        <b>Vikta efter övertygelse – men platt och med tak.</b> Förvaltares högst viktade innehav ("best ideas") slår både marknaden och deras övriga innehav med
+        2,8–4,5 % per år, medan de flesta övriga innehav inte ger någon överavkastning (Cohen, Polk & Silli; Antón, Cohen & Polk, HBS WP 21-004). Samtidigt
+        tillför bara 38 % av förvaltarna värde i själva storleksbesluten mot 58 % i aktievalet (Essentia Analytics, Behavioral Alpha Benchmark). Därför:
+        toppositionen 2–2,5 × medianen, tak omkring 10 % (Baillie Gifford LTGG, UCITS 5/10/40), och en tydligt positiv rangkorrelation mellan vikt och poäng.
+      </li>
+      <li>
+        <b>Kelly, men fraktionell.</b> Med sannolikheten p att tesen håller, uppsidan U och nedsidan D är Kelly f* = p/D − (1 − p)/U. Full Kelly per aktie ger
+        orimliga vikter; fel i den väntade avkastningen kostar omkring 20 gånger mer än fel i variansen (Chopra & Ziemba 1993), och dubbla Kelly ger noll
+        tillväxt (MacLean, Thorp & Ziemba 2011). Använd Kelly relativt – det är vad poängen gör – och håll dig till en fjärdedel till hälften av den.
+      </li>
+      <li>
+        <b>20–30 innehav, effektivt 12–20.</b> Det mesta av diversifieringen kommer med de första 15–20 aktierna (Greenblatt; Yeung m.fl. 2012; Fundsmith),
+        och Bessembinder (2018) visar att några få vinnare skapar hela nettoförmögenheten – ett argument för att låta vinnare växa, inte för att trimma dem
+        mekaniskt. Effektivt antal innehav (1 ÷ Σ vikt²) under {b.n_eff_min} betyder att vikten sitter i få bolag.
+      </li>
+      <li>
+        <b>Den största dolda risken är gemensamma faktorer, inte antalet innehav.</b> 25 "olika" bolag kan vara fem bets om räntor, svensk bygg och AI-capex;
+        med genomsnittlig parvis korrelation 0,3 är 25 innehav ungefär tre oberoende bets (Meucci 2009, effective number of bets; Choueifaty & Coignard 2008).
+        Därför taggas varje innehav med 1–3 faktorer, och taket per faktor är {grans(b.faktor_tak)} av portföljen (Baillie Gifford LTGG använder 25 % per tema).
+        Komplettera gärna med korrelationen i kurserna – fundamentalt olika teser rör sig ändå ihop i stress via storleks- och likviditetsfaktorn.
+      </li>
+      <li>
+        <b>Sälj och trim är det svagaste ledet.</b> Institutionella förvaltares köp slår slumpen med över 100 punkter per år, men deras försäljningar förlorar
+        omkring 80 punkter mot en slumpmässig försäljning – mest i försummade småpositioner och efter extrema kursrörelser, och mest hos koncentrerade,
+        fundamentala förvaltare (Akepanidtaworn, Di Mascio, Imas & Schmidt, Journal of Finance 2023). Låt därför en viktgräns ({grans(b.storsta_tak)}) utlösa en
+        omprövning med nya bull- och bear-värden, inte en automatisk försäljning; trimma bara när risk/reward har fallit. Positioner under golvet är "grow or
+        go": öka till fullvikt eller sälj.
+      </li>
+      <li>
+        <b>Kalibrera övertygelsen.</b> Standardfelet för en träffsäkerhet nära 50 % är √(0,25 ÷ n): ±10 procentenheter vid 25 beslut, ±5 vid 100. Det krävs
+        omkring 100 avslutade beslut innan 60 % går att skilja från 50 % (Mellers m.fl. 2014; Inalytics; Essentia). Sidan <a href="/skicklighet/">Skicklighet</a>{' '}
+        räknar utfallet per övertygelsenivå – håller 4:orna oftare än 2:orna?
+      </li>
+    </ul>
+    <p class="meta">
+      Evidensen för att alfa koncentreras i de mest övertygade innehaven och för att säljbesluten förstör värde är referentgranskad; trösklarna här (band, tak,
+      effektivt antal, tematak utom Baillie Giffords 25 %) är bedömningar och ska justeras mot den egna historiken när kalibreringsdatan räcker.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .ingress {
+    font-size: 1.05rem;
+    margin: 0.2rem 0 0.4rem;
+  }
+  .sektion {
+    max-width: var(--wide);
+  }
+  .sektion h3 {
+    font-size: 1.05rem;
+    margin: 1.6rem 0 0.2rem;
+  }
+  .sektion-huvud h2 :global(.pmarke) {
+    vertical-align: middle;
+    margin-left: 0.4rem;
+  }
+  /* Nyckeltalen */
+  .nyckeltal {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.6rem;
+    margin: 0.8rem 0 0.4rem;
+  }
+  .nt {
+    background: var(--ground);
+    border-radius: 6px;
+    padding: 0.55rem 0.7rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--sans);
+  }
+  .nt-tal {
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--gron);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .nt-namn {
+    font-size: 0.82rem;
+    color: var(--ink);
+  }
+  .nt-not {
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  /* Flaggorna */
+  .flaggor {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.88rem;
+  }
+  .flaggor li {
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .flaggor li:last-child {
+    border-bottom: 0;
+  }
+  .flaggor .tagg {
+    margin-right: 0.3rem;
+  }
+  /* Rutnätet */
+  .matris-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 2rem;
+    align-items: flex-start;
+    margin: 1rem 0 0.4rem;
+  }
+  .diagram {
+    margin: 0;
+    flex: 1 1 30rem;
+    max-width: 38rem;
+  }
+  .matris-forklaring {
+    flex: 1 1 16rem;
+    max-width: 24rem;
+    font-size: 0.84rem;
+  }
+  .matris-forklaring .liten {
+    margin: 0.2rem 0 0.6rem;
+  }
+  .legend {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.7rem;
+  }
+  .legend li {
+    margin: 0.15rem 0;
+  }
+  .legend .ruta {
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    border: 1px solid var(--line);
+    vertical-align: -0.1em;
+    margin-right: 0.3em;
+    background: rgba(31, 61, 49, 0.2);
+  }
+  .legend .ruta.band-1 {
+    background: rgba(31, 61, 49, 0.11);
+  }
+  .legend .ruta.band-2 {
+    background: rgba(31, 61, 49, 0.045);
+  }
+  .legend .ruta.band-3 {
+    background: rgba(168, 50, 31, 0.07);
+  }
+  .matris .tomt {
+    font-size: 12px;
+    fill: var(--ink-3);
+  }
+  .chip-tagg {
+    display: inline-block;
+    padding: 0 0.4em;
+    margin: 1px 2px 1px 0;
+    border-radius: 3px;
+    background: var(--ground);
+    border: 1px solid var(--line);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+  .chip-tagg.utkast {
+    border-style: dashed;
+    color: var(--ink-3);
+  }
+  table.konstr .chips {
+    max-width: 14rem;
+    line-height: 1.25;
+  }
+  @media screen and (min-width: 1240px) {
+    table.konstr .chips {
+      max-width: 19rem;
+    }
+  }
+  .diagram svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .diagram figcaption {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+  }
+  .matris .cell {
+    stroke: #fff;
+    stroke-width: 2;
+  }
+  .matris .band-0 {
+    fill: rgba(31, 61, 49, 0.2);
+  }
+  .matris .band-1 {
+    fill: rgba(31, 61, 49, 0.11);
+  }
+  .matris .band-2 {
+    fill: rgba(31, 61, 49, 0.045);
+  }
+  .matris .band-3 {
+    fill: rgba(168, 50, 31, 0.07);
+  }
+  .matris .poang {
+    font-family: var(--sans);
+    font-size: 9px;
+    fill: var(--ink-3);
+    opacity: 0.8;
+  }
+  .matris .daxel {
+    font-family: var(--sans);
+    font-size: 11px;
+    fill: var(--ink-2);
+  }
+  .matris .axelnamn {
+    font-size: 10px;
+    fill: var(--ink-3);
+  }
+  .matris .bubbla circle {
+    fill: var(--gron);
+    stroke: #fff;
+    stroke-width: 1.5;
+    opacity: 0.9;
+  }
+  .matris .bubbla.korg-tillvaxt circle {
+    fill: var(--massing-text);
+  }
+  .matris .bubbla.korg-special circle {
+    fill: var(--brun);
+  }
+  .matris .bubbla.korg-ingen circle {
+    fill: var(--grey);
+  }
+  .matris .bubbla.utkast circle {
+    stroke-dasharray: 3 2;
+    stroke: #fff;
+  }
+  .matris .bubbla:hover circle {
+    opacity: 1;
+    stroke: var(--grafit);
+  }
+  .matris .dtext {
+    font-family: var(--sans);
+    font-size: 9.5px;
+    fill: var(--ink);
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .k {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--gron);
+    vertical-align: baseline;
+    margin-right: 0.15em;
+  }
+  .k-tillvaxt,
+  .k-text.korg-tillvaxt {
+    background: var(--massing-text);
+  }
+  .k-special,
+  .k-text.korg-special {
+    background: var(--brun);
+  }
+  .k-ingen {
+    background: var(--grey);
+  }
+  .k-text {
+    display: inline-block;
+    padding: 0 0.4em;
+    border-radius: 3px;
+    color: #fff;
+    background: var(--gron);
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  /* Tabellen */
+  table.konstr {
+    font-size: 0.86rem;
+  }
+  table.konstr .liten-text {
+    font-size: 0.76rem;
+  }
+  table.konstr tr.saknar td {
+    color: var(--ink-3);
+  }
+  table.konstr tr.ager-inte td:first-child a {
+    color: var(--red);
+  }
+  table.konstr .staplar {
+    min-width: 9rem;
+  }
+  .dubbel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .dubbel span {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+  }
+  .stapel-vikt {
+    background: var(--gron);
+  }
+  .stapel-mal {
+    background: rgba(31, 61, 49, 0.3);
+  }
+  .band-tagg.band-0 {
+    background: rgba(31, 61, 49, 0.2);
+  }
+  .band-tagg.band-1 {
+    background: rgba(31, 61, 49, 0.11);
+  }
+  .band-tagg.band-2 {
+    background: rgba(31, 61, 49, 0.05);
+  }
+  .band-tagg.band-3 {
+    background: rgba(168, 50, 31, 0.1);
+    color: var(--red);
+  }
+  .lankar {
+    margin-top: 0.6rem;
+  }
+  .knapp-lank {
+    display: inline-block;
+    padding: 0.35rem 0.7rem;
+    border-radius: 4px;
+    background: var(--gron);
+    color: #fff;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+  }
+  .knapp-lank--ljus {
+    background: var(--ground);
+    color: var(--gron);
+    border: 1px solid var(--line);
+  }
+  /* Balansen */
+  .balans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 0.4rem 2rem;
+  }
+  .balans h4 {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin: 0.8rem 0 0.3rem;
+  }
+  .exp {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+  .exp-rad {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1.4fr) 1fr 3.4rem 1.4rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.14rem 0;
+  }
+  .exp-stapel {
+    display: block;
+    height: 8px;
+    background: var(--ground);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .exp-stapel span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+    opacity: 0.75;
+  }
+  .niva-varning .exp-stapel span {
+    background: var(--amber-fill);
+  }
+  .niva-over .exp-stapel span {
+    background: var(--red);
+  }
+  .exp-tal {
+    text-align: right;
+  }
+  .exp-antal {
+    text-align: right;
+    font-size: 0.72rem;
+  }
+  .regler ul {
+    padding-left: 1.2rem;
+  }
+  .regler li {
+    margin: 0.45rem 0;
+  }
+</style>

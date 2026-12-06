@@ -1,0 +1,544 @@
+---
+// Gillar · Gillar inte på bolagssidan, under Läget i mitt huvud: mina röda och gröna markeringar om bolaget i de breda
+// penseldragen – kontentan i mina egna ord, den största uppsidan och den största risken, och per tema det jag gillar och
+// det jag inte gillar, med Porters fem krafter under Bransch och konkurrens och luckorna (teman utan markeringar).
+// Raderna är Claudes sortering och korta sammanfattning (gillar/<bolag>.md, körningen Bolagsläget del C); länkarna till
+// markeringarna (↗ efter raden) och mina kommentarer – ordagrant – lägger sajten till. Uppsidan och risken pekar på
+// markeringar som redan står på sina rader, så korten har inga egna länkar. Temana är stängda: raden visar stapeln och talen,
+// ett tryck visar raderna. Räknas i src/lib/gillar.ts.
+import { kortAr } from '../lib/data';
+import { TEMAN, type GillarLage, type GillarRef, type GillarRad, type PorterKraft } from '../lib/gillar';
+
+interface Props {
+  lage: GillarLage;
+  bolagId: string;
+  namn: string;
+}
+const { lage, bolagId, namn } = Astro.props;
+const b = lage.block;
+const lankar = (refs: GillarRef[]) => refs.filter((r) => r.href);
+// Mina kommentarer under raden – utom den som redan står överst som kontentan.
+const kontentanId = b?.kontentan?.ref?.id ?? null;
+const kommentarer = (r: GillarRad) => [...new Set(r.refs.filter((x) => x.id !== kontentanId).map((x) => x.kommentar).filter((k): k is string => !!k))];
+const stapel = (g: number, r: number) => (g + r ? { g: (g / (g + r)) * 100, r: (r / (g + r)) * 100 } : null);
+const porterKlass = (k: PorterKraft) => (k.gron && k.rod ? 'blandat' : k.gron ? 'gron' : k.rod ? 'rod' : 'tom');
+const porterTitel = (k: PorterKraft) =>
+  k.gron + k.rod ? `${k.namn}: ${k.gron} ${k.gron === 1 ? 'grön' : 'gröna'}, ${k.rod} ${k.rod === 1 ? 'röd' : 'röda'}` : `${k.namn}: inget markerat`;
+const OM = new Map(TEMAN.map((t) => [t.id, t.om]));
+const kortCitat = (s: string) => (s.length > 140 ? s.slice(0, 137).trimEnd() + ' …' : s);
+const antal = (n: number, en: string, flera: string) => (n === 1 ? en : `${n} ${flera}`);
+---
+{
+  b ? (
+    <section class="gillar-ruta" id="gillar" data-gillar>
+      <div class="sektion-huvud">
+        <h2>Gillar · Gillar inte</h2>
+        <span class="gillar-huvud sans">
+          <span class="gillar-summa">
+            <span class="prick prick--gron" aria-hidden="true" />
+            {b.gron} {b.gron === 1 ? 'grön' : 'gröna'}
+            <span class="prick prick--rod" aria-hidden="true" />
+            {b.rod} {b.rod === 1 ? 'röd' : 'röda'}
+          </span>
+          <button type="button" class="gillar-alla" data-gillar-alla>
+            Öppna alla
+          </button>
+        </span>
+      </div>
+
+      {b.kontentan && (
+        <p class="gillar-kontentan">
+          <span class="gillar-etikett sans">Kontentan, med mina ord</span>
+          <em>”{b.kontentan.text}”</em>
+          {b.kontentan.ref?.href && (
+            <a class="gillar-ref" href={b.kontentan.ref.href} title={b.kontentan.ref.kalla}>
+              ↗
+            </a>
+          )}
+        </p>
+      )}
+
+      {(b.uppsida || b.risk) && (
+        <div class="gillar-par">
+          {b.uppsida && (
+            <div class="gillar-kort gillar-kort--gron">
+              <h3 class="sans">Största uppsidan</h3>
+              <p>{b.uppsida.text}</p>
+            </div>
+          )}
+          {b.risk && (
+            <div class="gillar-kort gillar-kort--rod">
+              <h3 class="sans">Största risken</h3>
+              <p>{b.risk.text}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div class="gillar-teman">
+        {b.teman.map((t) => {
+          const s = stapel(t.gron, t.rod);
+          if (!t.gillar.length && !t.gillarInte.length)
+            return (
+              <div class="gillar-tema gillar-tema--tomt sans">
+                <span class="gillar-tema-namn">{t.namn}</span>
+                <span class="gillar-tom">Inget markerat än – {OM.get(t.id)}</span>
+              </div>
+            );
+          return (
+            <details class="gillar-tema" id={`gillar-${t.id}`}>
+              <summary class="sans">
+                <span class="gillar-tema-namn">{t.namn}</span>
+                <span class="gillar-stapel" aria-hidden="true">
+                  {s && (
+                    <>
+                      <span class="s-gron" style={`width:${s.g.toFixed(1)}%`} />
+                      <span class="s-rod" style={`width:${s.r.toFixed(1)}%`} />
+                    </>
+                  )}
+                </span>
+                <span class="gillar-tal" title={`${t.gron} ${t.gron === 1 ? 'grön' : 'gröna'}, ${t.rod} ${t.rod === 1 ? 'röd' : 'röda'}`}>
+                  <span class="t-gron">{t.gron}</span>
+                  <span class="t-sep">·</span>
+                  <span class="t-rod">{t.rod}</span>
+                </span>
+              </summary>
+              <div class="gillar-tema-kropp">
+                {t.id === 'bransch' && (
+                  <ul class="gillar-porter sans" aria-label="Porters fem krafter">
+                    {b.porter.map((k) => (
+                      <li class={`porter porter--${porterKlass(k)}`} title={porterTitel(k)}>
+                        {k.namn}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div class="gillar-kol">
+                  {[
+                    { slag: 'gron', rubrik: 'Gillar', rader: t.gillar, tomt: 'Inget grönt.' },
+                    { slag: 'rod', rubrik: 'Gillar inte', rader: t.gillarInte, tomt: 'Inget rött.' },
+                  ].map((sida) => (
+                    <div class={`gillar-sida gillar-sida--${sida.slag}`}>
+                      <h3 class="sans">{sida.rubrik}</h3>
+                      {sida.rader.length ? (
+                        <ul>
+                          {sida.rader.map((r) => (
+                            <li>
+                              {r.kraftNamn && <span class="gillar-kraft sans">{r.kraftNamn}</span>}
+                              {r.text}
+                              {lankar(r.refs).map((x) => (
+                                <a class="gillar-ref" href={x.href!} title={x.kalla}>
+                                  ↗
+                                </a>
+                              ))}
+                              {kommentarer(r).map((k) => (
+                                <span class="gillar-kommentar">”{k}”</span>
+                              ))}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p class="gillar-ingen meta sans">{sida.tomt}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
+          );
+        })}
+      </div>
+
+      {b.iakttagelse && (
+        <p class="gillar-iakttagelse">
+          <span class="gillar-etikett sans">Claudes iakttagelse</span>
+          {b.iakttagelse}
+        </p>
+      )}
+
+      {b.nya.length > 0 && (
+        <div class="gillar-nya sans">
+          <p class="meta">
+            {antal(b.nya.length, 'En röd eller grön markering', 'röda och gröna markeringar')}{' '}
+            {b.aktuell ? 'står inte i blocket än' : 'sedan blocket skrevs'} – det skrivs om i kväll:
+          </p>
+          <ul>
+            {b.nya.slice(0, 6).map((m) => (
+              <li>
+                <span class={`prick prick--${m.farg}`} aria-hidden="true" />
+                <a href={`${m.sida}#${m.id}`}>{kortCitat(m.citat)}</a>
+              </li>
+            ))}
+            {b.nya.length > 6 && <li class="meta">och {b.nya.length - 6} till</li>}
+          </ul>
+        </div>
+      )}
+
+      <p class="meta gillar-meta sans">
+        Sorterat av Claude {kortAr(b.datum)} ur {b.underlag} röda och gröna markeringar – gula räknas inte, och mina
+        kommentarer står ordagrant under raderna.
+        {b.utanfor.length > 0 && ` ${antal(b.utanfor.length, 'En lämnad utanför', 'lämnade utanför')}: ${b.utanfor.map((u) => u.skal).join(' ')}`}
+        {b.aktuell && !b.nya.length && ' Inget nytt sedan dess.'}
+        {!b.aktuell && !b.nya.length && ' Markeringarna har ändrats sedan dess – blocket skrivs om i kväll.'}{' '}
+        <a href={`/markeringar/?bolag=${bolagId}`}>Alla markeringar om {namn}</a>
+      </p>
+    </section>
+  ) : (
+    lage.vantar && (
+      <p class="meta gillar-vantar sans">
+        Gillar · Gillar inte – mina {lage.antal} röda och gröna markeringar om {namn} per tema – skrivs av körningen Bolagsläget i
+        kväll.
+      </p>
+    )
+  )
+}
+
+<script>
+  // Öppna alla / Stäng alla: alla teman i blocket på en gång.
+  for (const knapp of document.querySelectorAll<HTMLButtonElement>('[data-gillar-alla]')) {
+    const ruta = knapp.closest('[data-gillar]');
+    const teman = () => [...(ruta?.querySelectorAll<HTMLDetailsElement>('details.gillar-tema') ?? [])];
+    const visa = () => {
+      knapp.textContent = teman().length && teman().every((d) => d.open) ? 'Stäng alla' : 'Öppna alla';
+    };
+    if (!teman().length) knapp.hidden = true;
+    knapp.addEventListener('click', () => {
+      const oppna = !teman().every((d) => d.open);
+      for (const d of teman()) d.open = oppna;
+      visa();
+    });
+    for (const d of teman()) d.addEventListener('toggle', visa);
+  }
+  // En länk till ett tema (/bolag/<id>/#gillar-bransch) öppnar det.
+  const oppnaTema = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const d = id.startsWith('gillar-') ? document.getElementById(id) : null;
+    if (d instanceof HTMLDetailsElement) d.open = true;
+  };
+  oppnaTema();
+  addEventListener('hashchange', oppnaTema);
+</script>
+
+<style>
+  .gillar-ruta {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 16px 8px;
+    margin: 0.6rem 0 0.4rem;
+  }
+  .gillar-ruta .sektion-huvud {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .gillar-ruta h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .gillar-huvud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .gillar-summa {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .prick {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin: 0 4px 0 6px;
+  }
+  .prick--gron {
+    background: #4aa762;
+  }
+  .prick--rod {
+    background: #dc4a3a;
+  }
+  .gillar-alla {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .gillar-etikett {
+    display: block;
+    font-size: 0.7rem;
+    font-style: normal;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 1px;
+  }
+  .gillar-kontentan {
+    margin: 0.5rem 0 0.6rem;
+    font-size: 0.98rem;
+    line-height: 1.45;
+  }
+  .gillar-par,
+  .gillar-kol {
+    display: grid;
+    gap: 8px;
+  }
+  .gillar-par {
+    margin: 0.3rem 0 0.7rem;
+  }
+  @media (min-width: 560px) {
+    .gillar-par,
+    .gillar-kol {
+      grid-template-columns: 1fr 1fr;
+    }
+    .gillar-kol {
+      gap: 18px;
+    }
+  }
+  .gillar-kort {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line-strong);
+    padding: 6px 10px 7px;
+  }
+  .gillar-kort--gron {
+    border-top-color: #4aa762;
+  }
+  .gillar-kort--rod {
+    border-top-color: #dc4a3a;
+  }
+  .gillar-kort h3,
+  .gillar-sida h3 {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    margin: 0 0 3px;
+  }
+  .gillar-kort p {
+    margin: 0;
+    font-size: 0.93rem;
+    line-height: 1.42;
+  }
+  .gillar-teman {
+    border-top: 1px solid var(--line);
+  }
+  .gillar-tema {
+    border-bottom: 1px solid var(--line);
+  }
+  .gillar-tema summary,
+  .gillar-tema--tomt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 0.86rem;
+  }
+  .gillar-tema summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .gillar-tema summary::-webkit-details-marker {
+    display: none;
+  }
+  .gillar-tema summary::before,
+  .gillar-tema--tomt::before {
+    content: '▸';
+    flex: 0 0 0.8em;
+    color: var(--ink-3);
+    font-size: 0.72rem;
+  }
+  .gillar-tema[open] summary::before {
+    content: '▾';
+  }
+  .gillar-tema--tomt::before {
+    content: '';
+  }
+  .gillar-tema-namn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .gillar-tema--tomt .gillar-tema-namn {
+    flex: 0 0 auto;
+    color: var(--ink-2);
+  }
+  .gillar-tom {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+  }
+  .gillar-stapel {
+    display: flex;
+    flex: 0 0 110px;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--line);
+  }
+  .s-gron {
+    background: #4aa762;
+  }
+  .s-rod {
+    background: #dc4a3a;
+  }
+  .gillar-tal {
+    flex: 0 0 auto;
+    min-width: 3.2em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-gron {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .t-rod {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .t-sep {
+    color: var(--ink-3);
+    margin: 0 4px;
+  }
+  .gillar-tema-kropp {
+    padding: 2px 0 10px 1.3em;
+  }
+  .gillar-porter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 8px;
+    font-size: 0.72rem;
+  }
+  .porter {
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    padding: 1px 8px;
+    color: var(--ink-2);
+    background: var(--paper);
+  }
+  .porter--gron {
+    background: rgba(74, 167, 98, 0.25);
+    border-color: #4aa762;
+    color: var(--ink);
+  }
+  .porter--rod {
+    background: rgba(220, 74, 58, 0.22);
+    border-color: #dc4a3a;
+    color: var(--ink);
+  }
+  .porter--blandat {
+    background: linear-gradient(90deg, rgba(74, 167, 98, 0.28) 50%, rgba(220, 74, 58, 0.24) 50%);
+    color: var(--ink);
+  }
+  .porter--tom {
+    color: var(--ink-3);
+    border-style: dashed;
+  }
+  .gillar-sida ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gillar-sida li {
+    position: relative;
+    padding-left: 14px;
+    margin: 5px 0 7px;
+    font-size: 0.92rem;
+    line-height: 1.42;
+  }
+  .gillar-sida li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.52em;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .gillar-sida--gron li::before {
+    background: #4aa762;
+  }
+  .gillar-sida--rod li::before {
+    background: #dc4a3a;
+  }
+  .gillar-ingen {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+  .gillar-kraft {
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-right: 5px;
+  }
+  .gillar-ref {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    text-decoration: none;
+    margin-left: 4px;
+    color: var(--massing-text);
+  }
+  .gillar-ref:hover {
+    color: var(--gron);
+  }
+  .gillar-kommentar {
+    display: block;
+    font-style: italic;
+    font-size: 0.84rem;
+    color: var(--ink-2);
+    border-left: 2px solid var(--line-strong);
+    padding-left: 7px;
+    margin: 3px 0 0;
+  }
+  .gillar-iakttagelse {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.93rem;
+    line-height: 1.42;
+  }
+  .gillar-nya {
+    margin: 0.5rem 0 0;
+    font-size: 0.82rem;
+  }
+  .gillar-nya .meta {
+    margin: 0 0 2px;
+  }
+  .gillar-nya ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gillar-nya li {
+    margin: 2px 0;
+  }
+  .gillar-nya .prick {
+    margin-left: 0;
+  }
+  .gillar-meta {
+    font-size: 0.78rem;
+    margin: 0.5rem 0 0.2rem;
+  }
+  .gillar-vantar {
+    font-size: 0.84rem;
+    margin: 0.6rem 0 0;
+  }
+  @media (max-width: 420px) {
+    .gillar-stapel {
+      flex-basis: 56px;
+    }
+    .gillar-tema-kropp {
+      padding-left: 0.4em;
+    }
+  }
+  @media print {
+    .gillar-alla {
+      display: none;
+    }
+  }
+</style>

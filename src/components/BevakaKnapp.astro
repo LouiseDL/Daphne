@@ -1,0 +1,41 @@
+---
+// Knappen Bevaka: öppnar rutan där jag lägger ett bolag på bevakningslistan eller ändrar rollen, kopplingen, nivån och
+// varför – eller tar bort det. Rutan, skriptet och valen står i BevakaRuta.astro, som sidan tar med en gång.
+// Spara skickar ett inlägg av typen bevakningslista till dagboken (Workern, POST /api/dagbok); det senaste per bolag
+// gäller (src/lib/bevakningslista.ts). Utan bolag (ny) frågar rutan efter namnet och tickern.
+import type { Bevakad } from '../lib/bevakningslista';
+interface Props {
+  /** Bolagets id – utan id är det ett nytt bolag som skrivs in i rutan. */
+  bolag?: string;
+  namn?: string;
+  /** Bolaget som det står på listan nu (förifyller rutan), eller null när det inte står där. */
+  bevakad?: Bevakad | null;
+  /** Förslag när bolaget läggs till: rollen och kopplingen (t.ex. väntar på läge från en förstudie). */
+  forslag?: { roll?: string; till?: string[] };
+  /** knapp (radknapp), lank, liten (en pill-knapp) eller ikon (en penna ✎ efter namnet, i tabeller). */
+  stil?: 'knapp' | 'lank' | 'liten' | 'ikon';
+  text?: string;
+  /** Tickern (Yahoo-formen) för ett nytt bolag – förifyller rutan. */
+  ticker?: string;
+}
+const { bolag, namn, bevakad = null, forslag, stil = 'knapp', text, ticker } = Astro.props;
+const pa = Boolean(bevakad);
+const knapptext = text ?? (!bolag ? '+ Lägg till bolag' : pa ? 'Ändra' : '+ Bevaka');
+---
+<button
+  type="button"
+  class:list={['bv-knapp', `bv-knapp--${stil}`, 'ej-utskrift', { 'radknapp radknapp--kontur': stil === 'knapp' }]}
+  data-bv-bolag={bolag ?? ''}
+  data-bv-namn={namn ?? bevakad?.namn ?? ''}
+  data-bv-pa={pa ? '1' : undefined}
+  data-bv-roll={bevakad?.roll ?? forslag?.roll ?? undefined}
+  data-bv-till={(bevakad?.till ?? forslag?.till ?? []).join(' ') || undefined}
+  data-bv-niva={bevakad?.niva ?? undefined}
+  data-bv-ticker={bevakad?.ticker ?? ticker ?? undefined}
+  data-bv-varfor={bevakad?.varfor ?? undefined}
+  data-ej-markera
+  aria-label={bolag ? `${pa ? 'Ändra' : 'Lägg'} ${namn ?? bolag} på bevakningslistan` : 'Lägg till ett bolag på bevakningslistan'}
+  title={bolag ? (pa ? 'Ändra rollen, kopplingen, nivån eller varför – eller ta bort från listan' : 'Lägg bolaget på bevakningslistan') : 'Lägg till ett bolag på bevakningslistan'}
+>
+  {stil === 'ikon' ? <span aria-hidden="true">✎</span> : knapptext}
+</button>

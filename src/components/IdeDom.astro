@@ -1,0 +1,372 @@
+---
+// Min dom över en idé i idégenereringen (ideer/_om-ideer.md) – på körningens sida och under Dagens idé i morgonbriefen.
+// Till analyslistan med ett klick: ett pipeline-inlägg i dagboken (steg lista, snabb, prioritet 1 och fore = bolaget
+// som står överst i prioritet 1 när sajten byggdes, så att idén hamnar överst – ordningen ändrar jag sedan på
+// analyslistan), med idékällan screen, tickern och Claudes mening som sajtens text. «med egna ord» öppnar formuläret
+// förifyllt i stället. Bevaka öppnar rutan för bevakningslistan (inte i briefen). Nej – i briefen Avfärda – sparar min
+// dom i dagboken (typ ide) med ett skäl; utan valt skäl blir det «annat». Det jag sparat gäller i webbläsaren
+// (noterat-ide-dom) tills sajten byggts om; ångra sparar ide_dom: angrat. scripts/ideer.py läser domarna: ett bolag
+// jag sagt nej till eller lagt på listan föreslås inte igen på tre månader om inget väsentligt hänt.
+import BevakaKnapp from './BevakaKnapp.astro';
+import { url } from '../lib/data';
+import { analyslista, paListan } from '../lib/analyslista';
+import { kod, yahoo } from '../lib/ideer';
+import { SKAL, stegNamn, type Dom } from '../lib/idefacit';
+
+interface Props {
+  /** Körningens id (ÅÅÅÅ-MM-DD). */
+  korning: string;
+  namn: string;
+  /** Tickern som den står i körningen (Bloombergs form, t.ex. ADBE US). */
+  ticker: string;
+  prio: number;
+  dom: Dom;
+  /** Meningen om felprissättningen – blir inläggets text när idén går till analyslistan med ett klick. */
+  mening?: string;
+  /** I morgonbriefen: knappen heter Avfärda och Bevaka visas inte. */
+  avfarda?: boolean;
+}
+const { korning, namn, ticker, prio, dom, mening, avfarda = false } = Astro.props;
+const nyckel = kod(ticker);
+const tillListan = url.skriv({ typ: 'pipeline', steg: 'lista', bolag: namn, prioritet: String(prio), kalla_ide: 'screen', ...(yahoo(ticker) ? { ticker: yahoo(ticker)! } : {}) });
+const nej = dom?.slag === 'nej' ? dom : null;
+// Överst i prioritet 1 just nu – idén läggs före den.
+const overst = paListan(await analyslista()).find((x) => x.prioritet === 1)?.id ?? '';
+const nejOrd = 'Avfärdad';
+---
+<div
+  class="ide-dom sans ej-utskrift"
+  data-ide-dom={nyckel}
+  data-korning={korning}
+  data-namn={namn}
+  data-yahoo={yahoo(ticker) ?? undefined}
+  data-mening={mening ?? undefined}
+  data-fore={overst || undefined}
+  data-nejord={nejOrd}
+  data-lage={nej ? 'nej' : dom ? 'klar' : 'oppen'}
+  data-ej-markera
+>
+  {
+    dom?.slag === 'lista' && (
+      <p class="ide-dom-klar">
+        ✓ <a href={`/bolag/${dom.id}/`}>{stegNamn(dom.steg)}</a>
+      </p>
+    )
+  }
+  {
+    dom?.slag === 'bevakad' && (
+      <p class="ide-dom-klar">
+        ✓ <a href={`/bolag/${dom.id}/`}>På bevakningslistan</a> · <a href={tillListan}>till analyslistan</a>
+      </p>
+    )
+  }
+  {
+    (!dom || nej) && (
+      <>
+        <p class="ide-dom-knappar">
+          <button type="button" class="ide-knapp ide-knapp--ja ide-lista" title="Lägg bolaget överst på analyslistan (prioritet 1) – ordningen ändrar du sedan på listan">
+            Till analyslistan
+          </button>
+          {!avfarda && <BevakaKnapp namn={namn} stil="liten" text="Bevaka" forslag={{ roll: 'lage' }} ticker={yahoo(ticker) ?? undefined} />}
+          <button type="button" class="ide-knapp ide-nej-oppna" aria-expanded="false">
+            Avfärda
+          </button>
+          <a class="ide-lank" href={tillListan} title="Öppna formuläret och skriv varför med egna ord">
+            med egna ord
+          </a>
+        </p>
+        <p class="ide-dom-nej">
+          <span class="ide-dom-nejtext">{nejOrd}{nej ? `: ${nej.ord ?? (nej.skal ? SKAL[nej.skal].toLowerCase() : '')}` : ''}</span>
+          <button type="button" class="ide-lank ide-angra">
+            ångra
+          </button>
+        </p>
+        <p class="ide-dom-lista">
+          ✓ Överst på <a href="/analyslista/#listan">analyslistan</a> – ordningen ändrar du där.
+        </p>
+        <form class="ide-nej-form" hidden>
+          <p class="ide-nej-rubrik">Varför inte? Ett tryck avfärdar – nästa körning lär sig av skälet.</p>
+          <p class="ide-skal">
+            {Object.entries(SKAL).map(([k, v]) => (
+              <button type="button" class="ide-chip" data-skal={k}>
+                {v}
+              </button>
+            ))}
+          </p>
+          <p class="ide-nej-rad">
+            <input class="ide-ord" name="ord" maxlength="300" placeholder="Eller med egna ord" autocomplete="off" />
+            <button type="submit" class="ide-knapp">
+              Avfärda
+            </button>
+            <button type="button" class="ide-lank ide-avbryt">
+              avbryt
+            </button>
+          </p>
+        </form>
+        <p class="ide-status" aria-live="polite" />
+      </>
+    )
+  }
+</div>
+
+<script>
+  type Lokal = { dom: 'nej' | 'angrat' | 'lista'; text: string; tid: string };
+  const LAGRING = 'noterat-ide-dom';
+  const SKAL: Record<string, string> = {
+    dyr: 'värderingen lockar inte',
+    kvalitet: 'kvaliteten håller inte',
+    kanner: 'känner bolaget – inte intressant nu',
+    utanfor: 'utanför det jag vill äga',
+    cyklisk: 'för cykliskt – vinsten är på toppen',
+    liten: 'för litet eller illikvitt',
+    annat: 'annat',
+  };
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const las = (): Record<string, Lokal> => {
+    try {
+      return JSON.parse(localStorage.getItem(LAGRING) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const spara = (k: Record<string, Lokal>) => {
+    try {
+      localStorage.setItem(LAGRING, JSON.stringify(Object.fromEntries(Object.entries(k).slice(-200))));
+    } catch {
+      /* privat läge */
+    }
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const rutor = (nyckel: string) => [...document.querySelectorAll<HTMLElement>('[data-ide-dom]')].filter((el) => el.dataset.ideDom === nyckel);
+  const rita = (nyckel: string, lage: 'nej' | 'oppen' | 'lista', text = '') => {
+    for (const el of rutor(nyckel)) {
+      if (el.dataset.lage === 'klar') continue;
+      el.dataset.lage = lage;
+      const t = el.querySelector<HTMLElement>('.ide-dom-nejtext');
+      if (t && lage === 'nej') t.textContent = `${el.dataset.nejord ?? 'Nej'}${text ? `: ${text}` : ''}`;
+      const f = el.querySelector<HTMLFormElement>('.ide-nej-form');
+      if (f) f.hidden = true;
+      // Kortet på listan fälls ihop till en rad när jag tagit ställning (IdeKort.astro); ångra fäller ut det igen.
+      el.closest<HTMLElement>('[data-ide-kort]')?.setAttribute('data-klart', lage === 'oppen' ? '' : lage);
+    }
+    uppdateraRaknare();
+  };
+  // Räknaren överst i listan: hur många idéer som saknar min dom.
+  const uppdateraRaknare = () => {
+    for (const r of document.querySelectorAll<HTMLElement>('[data-ide-kvar]')) {
+      const kvar = new Set([...document.querySelectorAll<HTMLElement>('[data-ide-dom][data-lage="oppen"]')].map((el) => el.dataset.ideDom)).size;
+      r.textContent = kvar ? `${kvar} utan dom` : 'Alla har fått en dom';
+    }
+  };
+
+  // Det jag sparat efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+  for (const [nyckel, l] of Object.entries(las())) if ((Date.parse(l.tid) || 0) > byggd) rita(nyckel, l.dom === 'nej' ? 'nej' : l.dom === 'lista' ? 'lista' : 'oppen', l.text);
+  uppdateraRaknare();
+
+  const skicka = async (el: HTMLElement, dom: 'nej' | 'angrat', skal: string, ord: string) => {
+    const status = el.querySelector<HTMLElement>('.ide-status')!;
+    status.textContent = 'Sparar …';
+    status.classList.remove('ide-status--fel');
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ typ: 'ide', datum: idag(), ide: el.dataset.korning, ide_ticker: el.dataset.ideDom, ide_namn: el.dataset.namn, ide_dom: dom, ...(skal ? { ide_skal: skal } : {}), ...(ord ? { text: ord } : {}) }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const text = ord || SKAL[skal] || '';
+      const lokalt = las();
+      lokalt[el.dataset.ideDom!] = { dom, text, tid: new Date().toISOString() };
+      spara(lokalt);
+      status.textContent = '';
+      rita(el.dataset.ideDom!, dom === 'nej' ? 'nej' : 'oppen', text);
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      status.classList.add('ide-status--fel');
+    }
+  };
+
+  // Till analyslistan med ett klick: överst i prioritet 1 (före bolaget som stod överst när sajten byggdes).
+  const tillListan = async (el: HTMLElement) => {
+    const status = el.querySelector<HTMLElement>('.ide-status')!;
+    status.textContent = 'Sparar …';
+    status.classList.remove('ide-status--fel');
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'pipeline',
+          datum: idag(),
+          bolag: [el.dataset.namn],
+          steg: 'lista',
+          snabb: true,
+          prioritet: 1,
+          kalla_ide: 'screen',
+          ...(el.dataset.fore ? { fore: el.dataset.fore } : {}),
+          ...(el.dataset.yahoo ? { ticker: el.dataset.yahoo } : {}),
+          text: `Till analyslistan med ett klick, från idégenereringen ${el.dataset.korning}.${el.dataset.mening ? ` Claudes förslag: ${el.dataset.mening}` : ''}`,
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const lokalt = las();
+      lokalt[el.dataset.ideDom!] = { dom: 'lista', text: '', tid: new Date().toISOString() };
+      spara(lokalt);
+      status.textContent = '';
+      rita(el.dataset.ideDom!, 'lista');
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      status.classList.add('ide-status--fel');
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    const mal = e.target instanceof Element ? e.target : null;
+    const el = mal?.closest<HTMLElement>('[data-ide-dom]');
+    if (!el || !mal) return;
+    const form = el.querySelector<HTMLFormElement>('.ide-nej-form');
+    const chip = mal.closest<HTMLElement>('.ide-chip');
+    if (chip) void skicka(el, 'nej', chip.dataset.skal ?? 'annat', '');
+    else if (mal.closest('.ide-lista')) void tillListan(el);
+    else if (mal.closest('.ide-nej-oppna') && form) {
+      form.hidden = !form.hidden;
+      mal.closest('.ide-nej-oppna')!.setAttribute('aria-expanded', String(!form.hidden));
+    } else if (mal.closest('.ide-avbryt') && form) form.hidden = true;
+    else if (mal.closest('.ide-angra')) void skicka(el, 'angrat', '', '');
+  });
+  document.addEventListener('submit', (e) => {
+    const form = e.target instanceof HTMLFormElement && e.target.classList.contains('ide-nej-form') ? e.target : null;
+    if (!form) return;
+    e.preventDefault();
+    const el = form.closest<HTMLElement>('[data-ide-dom]')!;
+    const f = new FormData(form);
+    const skal = '';
+    const ord = String(f.get('ord') ?? '').trim();
+    // Utan valt skäl och utan ord blir skälet «annat» – ett nej ska gå med ett klick.
+    void skicka(el, 'nej', skal || (ord ? '' : 'annat'), ord);
+  });
+</script>
+
+<style is:global>
+  .ide-dom {
+    margin: 0.35rem 0 0.2rem;
+    font-size: 0.82rem;
+  }
+  .ide-dom p {
+    margin: 0.2rem 0;
+  }
+  .ide-dom-knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .ide-dom[data-lage='nej'] .ide-dom-knappar,
+  .ide-dom[data-lage='lista'] .ide-dom-knappar,
+  .ide-dom:not([data-lage='nej']) .ide-dom-nej,
+  .ide-dom:not([data-lage='lista']) .ide-dom-lista {
+    display: none;
+  }
+  .ide-dom-lista {
+    color: var(--gron, #1f3d31);
+  }
+  .brief-ide-dom {
+    margin-top: 0.8rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .brief-ide-dom .ide-dom {
+    font-size: 0.9rem;
+  }
+  .brief-ide-dom .ide-knapp {
+    font-size: 0.9rem;
+    padding: 5px 16px;
+  }
+  .ide-knapp {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 2px 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ide-knapp:hover {
+    background: var(--line);
+  }
+  .ide-knapp--ja {
+    border-color: var(--gron, #1f3d31);
+    background: var(--gron, #1f3d31);
+    color: #fff;
+  }
+  .ide-knapp--ja:hover {
+    background: var(--gron-mork, #163026);
+  }
+  .ide-lank {
+    font: inherit;
+    font-size: 0.8rem;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--dampat);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .ide-dom-nej,
+  .ide-dom-klar {
+    color: var(--dampat);
+  }
+  .ide-nej-form {
+    margin: 0.4rem 0;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper, #fff);
+  }
+  .ide-skal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ide-chip {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: var(--ground);
+    color: var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ide-chip:hover {
+    background: var(--line);
+  }
+  .ide-ord {
+    flex: 1;
+    min-width: 8rem;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 4px 8px;
+    margin: 0.3rem 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+  }
+  .ide-nej-rad {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .ide-status--fel {
+    color: var(--rod, #9b2c2c);
+  }
+</style>

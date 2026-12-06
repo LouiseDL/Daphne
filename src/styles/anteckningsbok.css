@@ -1,0 +1,644 @@
+/* Anteckningsboken (sidan /anteckningar/, src/lib/bok.ts): flikarna överst i var sin färg, bolagslistan till vänster,
+   sidorna i mitten i flikens färgton och den öppna sidan till höger – på mobilen en del i taget (data-niva).
+   Globala klasser med prefixet bok-, eftersom skriptet ritar boken.
+
+   Flikfärgerna (bf-0 … bf-8) är dämpade toner som står sig mot sajtens benvita och gröna och hålls borta från
+   statusfärgerna: --bf är fliken och pricken (vit text på den klarar 4,5:1), --bf-ljus sidlistans ton och
+   --bf-mellan linjerna i den. Alla är grafit och Utan bolag grått, så att bolagen har färgerna för sig. */
+
+.bf-0 { --bf: #3b6889; --bf-ljus: #e6eef4; --bf-mellan: #c6d7e5; } /* havsblå */
+.bf-1 { --bf: #2a6f69; --bf-ljus: #e3f0ee; --bf-mellan: #bedcd8; } /* kricka */
+.bf-2 { --bf: #7a4b72; --bf-ljus: #f2e8f0; --bf-mellan: #dec8da; } /* plommon */
+.bf-3 { --bf: #8a661c; --bf-ljus: #f5efde; --bf-mellan: #e5d6ac; } /* ockra */
+.bf-4 { --bf: #4d5b77; --bf-ljus: #e9ebf1; --bf-mellan: #cbd1de; } /* skiffer */
+.bf-5 { --bf: #9a4257; --bf-ljus: #f6e7eb; --bf-mellan: #e6c5cd; } /* hallon */
+.bf-6 { --bf: #5f6a2b; --bf-ljus: #eef1e1; --bf-mellan: #d5dbb6; } /* oliv */
+.bf-7 { --bf: #55519d; --bf-ljus: #ebeaf6; --bf-mellan: #cdcbea; } /* indigo */
+.bf-8 { --bf: #9a552c; --bf-ljus: #f6eae1; --bf-mellan: #e8cdb9; } /* koppar */
+.bf-alla { --bf: #3a3f3a; --bf-ljus: #ecece7; --bf-mellan: #d3d3cb; }
+.bf-utan { --bf: #6a6e66; --bf-ljus: #efefea; --bf-mellan: #d8d8d0; }
+
+.anteckningsbok {
+  --bok-flikhojd: 2.5rem;
+}
+.bok-rubrik {
+  font-size: 1.5rem;
+  margin: 0 0 0.5rem;
+}
+
+/* ---------- Flikarna ---------- */
+.bok-flikar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: var(--bok-flikhojd);
+  padding: 0 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--paper);
+  border-bottom: 3px solid var(--bf);
+  scrollbar-width: none;
+}
+.bok-flikar::-webkit-scrollbar {
+  display: none;
+}
+.bok-flik {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  max-width: 12rem;
+  height: calc(var(--bok-flikhojd) - 7px);
+  border-top: 3px solid var(--bf);
+  border-radius: 7px 7px 0 0;
+  background: var(--bf-ljus);
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 0.84rem;
+}
+.bok-flik a {
+  display: block;
+  min-width: 0;
+  padding: 0 10px 0 11px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: calc(var(--bok-flikhojd) - 10px);
+}
+.bok-flik:hover {
+  background: var(--bf-mellan);
+}
+.bok-flik a:hover {
+  color: inherit;
+}
+.bok-flik.aktiv,
+.bok-flik.aktiv:hover {
+  background: var(--bf);
+  color: #ffffff;
+  font-weight: 600;
+}
+.bok-flik a:focus-visible,
+.bok-flik-x:focus-visible {
+  outline: 2px solid var(--massing-text);
+  outline-offset: -2px;
+}
+.bok-flik-x {
+  flex: none;
+  margin-left: -6px;
+  padding: 0 8px 1px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.bok-flik-x:hover {
+  opacity: 1;
+}
+.bok-nal {
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  fill: currentColor;
+}
+
+/* ---------- De tre delarna ---------- */
+.bok-rutor {
+  display: grid;
+  grid-template-columns: clamp(12rem, 17vw, 15rem) clamp(14rem, 21vw, 18rem) minmax(0, 1fr);
+  align-items: start;
+  background: #ffffff;
+}
+.bok-bolagdel,
+.bok-sidordel {
+  position: sticky;
+  top: var(--bok-flikhojd);
+  height: calc(100vh - var(--bok-flikhojd));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.bok-bolagdel {
+  background: var(--paper);
+  padding: 10px 8px 2rem 2px;
+}
+.bok-sidordel {
+  background: var(--bf-ljus);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--bf-mellan);
+  padding: 12px 0 2rem;
+}
+.bok-sidan {
+  min-width: 0;
+  min-height: calc(100vh - var(--bok-flikhojd));
+  padding: 1.1rem 2rem 4rem;
+}
+.bok-bak {
+  display: none;
+}
+
+/* Sökrutorna */
+.bok-sok {
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 16px;
+  width: 100%;
+  padding: 5px 12px;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+}
+.bok-sok:focus {
+  outline: 2px solid var(--massing-text);
+  border-color: transparent;
+}
+
+/* ---------- Bolagen ---------- */
+.bok-bara {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 4px 6px;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.bok-bolaglista {
+  font-size: 0.86rem;
+}
+.bok-bolagrad {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 4px;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.4;
+}
+.bok-bolagrad:hover {
+  background: rgba(31, 61, 49, 0.06);
+  color: var(--ink);
+}
+.bok-bolagrad.aktiv {
+  background: var(--bf-ljus);
+  box-shadow: inset 3px 0 0 var(--bf);
+  font-weight: 600;
+}
+.bok-bolagrad--special {
+  margin-bottom: 1px;
+}
+.bok-bolagnamn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bok-antal {
+  flex: none;
+  margin-left: auto;
+  padding-left: 6px;
+  color: var(--ink-3);
+  font-size: 0.76rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.bok-prick {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bf);
+}
+.bok-prick--tom {
+  visibility: hidden;
+}
+.bok-gruppknapp {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 3px 8px 3px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.bok-gruppknapp:hover {
+  color: var(--ink);
+}
+.bok-gruppnamn {
+  flex: 1 1 auto;
+}
+.bok-gruppknapp .bok-antal {
+  letter-spacing: 0;
+}
+.bok-pil {
+  flex: none;
+  width: 0;
+  height: 0;
+  margin: 0 1px 0 2px;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s;
+}
+.bok-gruppknapp[aria-expanded='true'] .bok-pil {
+  transform: rotate(90deg);
+}
+.bok-tomt {
+  margin: 0.6rem 8px;
+  font-family: var(--sans);
+  font-size: 0.84rem;
+  color: var(--ink-3);
+}
+.bok-nyttbolag {
+  display: block;
+  margin: 8px 6px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gron);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Flikarna – Allmänt, Veckoplanering, Analytikermöten, Breda tankar och mina egna – och + Ny flik */
+.bok-flikgrupp {
+  margin: 0 0 4px;
+}
+.bok-flikrubrik {
+  margin: 10px 0 2px;
+  padding: 3px 8px 3px 6px;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.bok-nyflikknapp {
+  display: block;
+  margin: 1px 0 0 16px;
+  padding: 3px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+.bok-nyflikknapp:hover {
+  color: var(--gron);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bok-nyflik {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 0 18px;
+}
+.bok-nyflik input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 16px;
+  padding: 3px 8px;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+/* ---------- Sidorna ---------- */
+.bok-sidhuvud {
+  padding: 0 12px 8px 14px;
+}
+.bok-sektion {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.bok-sektionlankar {
+  margin: 2px 0 10px;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+.bok-sektionlankar:empty {
+  margin-bottom: 6px;
+}
+.bok-sektionlankar a,
+.bok-sektionlankar .an-lanknapp {
+  color: var(--gron);
+  font-size: 0.8rem;
+}
+.bok-verktyg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.bok-verktyg .an-oppna {
+  white-space: nowrap;
+}
+.bok-sortval {
+  min-width: 0;
+  max-width: 9.5rem;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+}
+.bok-sidsok {
+  font-size: 15px;
+  padding: 4px 11px;
+}
+.bok-sidlista {
+  border-top: 1px solid var(--bf-mellan);
+}
+.bok-sidlista .bok-tomt {
+  margin: 0.8rem 14px;
+}
+.bok-sidrad {
+  display: block;
+  padding: 8px 12px 8px 14px;
+  border-bottom: 1px solid var(--bf-mellan);
+  color: var(--ink);
+  text-decoration: none;
+}
+.bok-sidrad:hover {
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--ink);
+}
+.bok-sidrad.aktiv {
+  background: #ffffff;
+  box-shadow: inset 3px 0 0 var(--bf);
+}
+.bok-sidtitel {
+  display: block;
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.bok-sidmeta,
+.bok-sidbolag,
+.bok-sidutdrag {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--ink-3);
+}
+.bok-sidmeta b {
+  color: var(--green);
+  font-weight: 600;
+}
+.bok-vantar {
+  color: var(--amber);
+}
+.bok-sidbolag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  color: var(--ink-2);
+}
+.bok-sidbolag .bok-prick {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+}
+.bok-sidutdrag {
+  color: var(--ink-2);
+}
+.bok-manad {
+  margin: 14px 14px 4px;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.bok-sidlista .bok-manad:first-child {
+  margin-top: 8px;
+}
+.bok-visaalla {
+  margin: 10px 14px;
+}
+.bok-borttagna {
+  margin: 1.4rem 14px 0;
+  font-size: 0.82rem;
+}
+.bok-borttagna summary {
+  cursor: pointer;
+  color: var(--ink-3);
+}
+.bok-borttagna ul {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.bok-borttagna li {
+  margin: 0 0 6px;
+}
+.bok-borttagna a {
+  color: var(--ink);
+}
+
+/* ---------- Sidan ---------- */
+/* På datorn är sidan redigeraren (AnteckningRuta i läget an-ram--sida): verktygsraden klistrad under flikarna, som
+   menyfliksområdet i OneNote. */
+.bok-sidan .an-ram--sida .an-verktyg {
+  position: sticky;
+  top: var(--bok-flikhojd);
+  z-index: 4;
+  margin: -1.1rem -2rem 0;
+  padding: 6px 2rem;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: #f7f7f3;
+}
+.bok-sidan .an-ram--sida .an-titel {
+  margin-top: 0.3rem;
+}
+.bok-tillagg:empty {
+  display: none;
+}
+.bok-sidknappar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin: 0.4rem 0 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.bok-sidknappar .an-tabort {
+  color: var(--red);
+}
+.bok-utkast {
+  color: var(--amber);
+  font-weight: 600;
+}
+.bok-titel {
+  margin: 0 0 0.35rem;
+  font-size: 1.7rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.bok-titel:focus {
+  outline: none;
+}
+.bok-sidan .an-sidmeta {
+  margin-bottom: 0.9rem;
+}
+.bok-sidan-bolag {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.bok-sidan-bolag a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bok-sidan .an-knappar {
+  margin: 0 0 1.1rem;
+}
+.bok-egen {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+.bok-tomsida {
+  margin: 4rem auto;
+  max-width: 24rem;
+  text-align: center;
+  font-family: var(--sans);
+  color: var(--ink-3);
+}
+.bok-hamtar {
+  margin: 1rem 0;
+}
+
+/* ---------- Mobilen: en del i taget ---------- */
+@media (max-width: 899px) {
+  .anteckningsbok {
+    --bok-flikhojd: 2.7rem;
+  }
+  .bok-rubrik {
+    font-size: 1.3rem;
+    margin-bottom: 0.3rem;
+  }
+  .bok-rutor {
+    display: block;
+    background: transparent;
+  }
+  .bok-bolagdel,
+  .bok-sidordel {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+  .bok-bolagdel {
+    padding: 10px 0 5rem;
+  }
+  .bok-sidordel {
+    border: 0;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 12px 0 5rem;
+  }
+  .bok-sidhuvud {
+    padding: 0 var(--gutter) 8px;
+  }
+  .bok-sidrad {
+    padding: 11px var(--gutter);
+  }
+  .bok-manad {
+    margin-left: var(--gutter);
+  }
+  .bok-sidan {
+    min-height: 0;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 12px var(--gutter) 5rem;
+    background: #ffffff;
+  }
+  .anteckningsbok[data-niva='1'] .bok-sidordel,
+  .anteckningsbok[data-niva='1'] .bok-sidan,
+  .anteckningsbok[data-niva='2'] .bok-bolagdel,
+  .anteckningsbok[data-niva='2'] .bok-sidan,
+  .anteckningsbok[data-niva='3'] .bok-bolagdel,
+  .anteckningsbok[data-niva='3'] .bok-sidordel {
+    display: none;
+  }
+  .bok-bak {
+    display: inline-block;
+    margin: 0 0 6px;
+    padding: 4px 0;
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    color: var(--gron);
+    text-decoration: none;
+  }
+  .bok-bolaglista {
+    font-size: 1rem;
+  }
+  .bok-bolagrad {
+    padding: 8px 10px 8px 8px;
+  }
+  .bok-gruppknapp {
+    padding: 10px 8px 6px;
+  }
+  .bok-flik {
+    max-width: 9.5rem;
+  }
+  .bok-flik-x {
+    padding: 0 11px 1px 4px;
+    font-size: 1.15rem;
+  }
+  .bok-titel {
+    font-size: 1.45rem;
+  }
+}
+
+@media print {
+  .bok-rutor {
+    display: block;
+  }
+  .bok-sidan {
+    padding: 0;
+    min-height: 0;
+  }
+  .bok-bak,
+  .bok-rubrik {
+    display: none;
+  }
+}

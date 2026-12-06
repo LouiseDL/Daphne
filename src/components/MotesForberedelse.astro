@@ -1,0 +1,405 @@
+---
+// Knappen Förbered möte (bolagssidan): skickar bolagets underlag på sajten – rollen på bevakningslistan och varför, Läget
+// i mitt huvud, Gillar · Gillar inte, mina öppna frågor (också frågorna i mina anteckningar) och frågorna kvar från
+// tidigare möten, mötesanteckningarna, mina senaste anteckningar om bolaget på sajten (sedan 17 november 2026), de
+// senaste rapporterna, tesens punkter och siffrorna – och frivilligt vad jag vill få ut av mötet till Claude genom
+// Workern (POST /api/motesforberedelse, prompten i prompter/motesforberedelse.md). Svaret – en frågeguide i min struktur
+// för ett möte på en timme, frågorna på engelska – visas i en ruta med Kopiera (för Granola) och sparas i
+// motesforberedelser/; bolagssidan visar den senaste under Möten när sajten byggts om.
+import { getCollection } from 'astro:content';
+import { data } from '../lib/data';
+import { fragorFor } from '../lib/fragor';
+import { moten } from '../lib/moten';
+import { rapportsidorFor } from '../lib/rapportlasning';
+import { bevakningslista, kopplingarTill, motesforberedelser, ROLL } from '../lib/bevakningslista';
+import { malkursLaget } from '../lib/oversyn';
+import { anteckningsunderlag } from '../lib/anteckningskopplingar';
+interface Props {
+  bolag: string;
+  namn: string;
+  stil?: 'knapp' | 'lank';
+}
+const { bolag, namn, stil = 'knapp' } = Astro.props;
+const d = await data();
+const L = await bevakningslista();
+const kort = (s: string | null | undefined, n: number) => {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+};
+const namnPa = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? L.index.find((x) => x.id === id)?.namn ?? d.teser.find((t) => t.id === id)?.data.bolag ?? id;
+const innehav = d.innehav.filter((i) => i.data.bolag_id === bolag && !i.data.salt);
+const bev = L.lista.find((b) => b.id === bolag) ?? null;
+const lage = (await getCollection('bolagslage')).find((l) => l.data.bolag === bolag) ?? null;
+const gillar = (await getCollection('gillar')).find((g) => g.data.bolag === bolag) ?? null;
+const rader = (del: { gillar?: { text: string }[]; gillar_inte?: { text: string }[] } | undefined) => ({
+  gillar: (del?.gillar ?? []).map((x) => x.text),
+  gillar_inte: (del?.gillar_inte ?? []).map((x) => x.text),
+});
+const fragor = (await fragorFor(bolag)).filter((f) => f.oppen).slice(0, 15);
+const bolagsMoten = (await moten()).filter((m) => m.data.bolag.includes(bolag)).slice(0, 3);
+const motesText = async (m: (typeof bolagsMoten)[number]) => {
+  const t = m.body ?? '';
+  const i = t.indexOf('## Mina anteckningar');
+  const j = t.indexOf('\n## ', i + 5);
+  return i >= 0 ? kort(t.slice(i + 20, j > i ? j : undefined), 1500) : '';
+};
+const rapporter = (await rapportsidorFor(bolag)).slice(0, 3);
+const tes = d.teser.find((t) => t.data.innehav_id === bolag || t.id === bolag) ?? null;
+const mk = await malkursLaget(bolag);
+const tal = bev?.tal ?? L.innehavTal[bolag] ?? null;
+const forra = (await motesforberedelser()).find((f) => f.data.bolag === bolag);
+
+const underlag = {
+  bolag: { id: bolag, namn },
+  innehav: innehav.map((i) => ({ portfolj: i.data.portfolj, vikt: i.data.vikt ?? null, sektor: i.data.sektor ?? null, drivare: i.data.drivare ?? null, bevakningspunkt: i.data.bevakning ?? null })),
+  peers_pa_bevakningslistan: innehav.length ? (await kopplingarTill(bolag)).map((b) => ({ namn: b.namn, roll: ROLL[b.roll], foljs_noga: b.niva === 'noga' })) : undefined,
+  bevakningslistan: bev
+    ? {
+        roll: ROLL[bev.roll],
+        kopplad_till: bev.till.map(namnPa),
+        foljs_noga: bev.niva === 'noga',
+        varfor: bev.varfor,
+        // För en peer: innehavets drivare – det mötet ska ge read-across till.
+        innehavens_drivare: bev.till
+          .map((id) => d.innehav.find((i) => i.data.bolag_id === id))
+          .filter((i): i is NonNullable<typeof i> => Boolean(i))
+          .map((i) => ({ innehav: i.data.bolag, drivare: i.data.drivare ?? null, bevakningspunkt: i.data.bevakning ?? null })),
+      }
+    : undefined,
+  lage: lage ? kort(lage.body, 3000) : undefined,
+  gillar: gillar
+    ? {
+        kontentan: gillar.data.kontentan?.text ?? null,
+        uppsida: gillar.data.uppsida?.text ?? null,
+        risk: gillar.data.risk?.text ?? null,
+        teman: Object.fromEntries(Object.entries(gillar.data.teman ?? {}).map(([k, v]) => [k, rader(v as never)])),
+      }
+    : undefined,
+  fragor: fragor.map((f) => ({ datum: f.datum.toISOString().slice(0, 10), slag: f.slag, text: kort(f.text, 400), om: f.citat ? kort(f.citat, 200) : undefined })),
+  moten: await Promise.all(
+    bolagsMoten.map(async (m) => ({
+      datum: m.data.datum.toISOString().slice(0, 10),
+      titel: m.data.titel,
+      fragor_kvar: m.data.fragor_kvar,
+      folj_upp: m.data.folj_upp.map((x) => x.text),
+      mina_anteckningar: await motesText(m),
+    })),
+  ),
+  // Mina senaste anteckningar om bolaget på sajten (src/lib/anteckningskopplingar.ts) – mina ord.
+  anteckningar: (await anteckningsunderlag(bolag, { max: 4, maxText: 1500 })).map(({ titel, sort, datum, text, gillar, gillar_inte, fragor }) => ({
+    titel,
+    sort,
+    datum,
+    text,
+    ...(gillar ? { gillar } : {}),
+    ...(gillar_inte ? { gillar_inte } : {}),
+    ...(fragor ? { fragor } : {}),
+  })),
+  rapporter: rapporter.map((r) => ({
+    titel: r.titel,
+    datum: r.datum.toISOString().slice(0, 10),
+    period: r.period,
+    claudes_lasning: kort((r.lasning?.data as { ingress?: string } | undefined)?.ingress ?? '', 600) || undefined,
+  })),
+  tes: tes
+    ? {
+        namn: tes.data.bolag,
+        punkter: tes.data.punkter.filter((p) => p.status !== 'stangd').map((p) => ({ namn: p.namn, status: p.status, lage: kort(p.lage, 300) })),
+      }
+    : undefined,
+  malkurs: mk.malkurs ? { kurs: mk.malkurs.kurs, valuta: mk.malkurs.valuta } : undefined,
+  siffror: tal
+    ? { kurs: tal.kurs ?? null, valuta: tal.valuta ?? null, utv_ar: tal.utv_ar ?? null, utv_12m: tal.utv_12m ?? null, pe: tal.pe ?? null, evebit: tal.evebit ?? null, nasta_rapport: tal.rapport ?? null }
+    : undefined,
+  forra_forberedelsen: forra ? forra.data.datum.toISOString().slice(0, 10) : undefined,
+};
+---
+<button
+  type="button"
+  class:list={['fm-knapp', 'ej-utskrift', { 'radknapp radknapp--kontur': stil === 'knapp', 'fm-knapp--lank': stil === 'lank' }]}
+  data-fm-bolag={bolag}
+  data-fm-namn={namn}
+  data-ej-markera
+  title="Claude skriver en frågeguide inför mötet ur det som står om bolaget på sajten"
+>
+  Förbered möte
+</button>
+<script type="application/json" data-fm-underlag={bolag} set:html={JSON.stringify(underlag)} />
+
+<script>
+  let vy: HTMLDialogElement | null = null;
+  let guide = '';
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  /** Markdown → enkel HTML för rutan: rubriker, punktlistor (också indragna), fet och kursiv. */
+  function html(md: string): string {
+    const inl = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<em>$2</em>');
+    const ut: string[] = [];
+    let i = 0;
+    const rader = md.split('\n');
+    while (i < rader.length) {
+      const r = rader[i];
+      const h = /^(#{1,4})\s+(.*)$/.exec(r);
+      if (h) {
+        ut.push(`<h${Math.min(4, h[1].length + 1)}>${inl(h[2])}</h${Math.min(4, h[1].length + 1)}>`);
+        i++;
+        continue;
+      }
+      if (/^\s*([-*]|\d+\.)\s+/.test(r)) {
+        const lista: string[] = [];
+        while (i < rader.length && /^\s*([-*]|\d+\.)\s+/.test(rader[i])) {
+          const m = /^(\s*)(?:[-*]|\d+\.)\s+(.*)$/.exec(rader[i])!;
+          lista.push(`<li class="${m[1].length >= 2 ? 'fm-indrag' : ''}">${inl(m[2])}</li>`);
+          i++;
+        }
+        ut.push(`<ul>${lista.join('')}</ul>`);
+        continue;
+      }
+      if (r.trim()) ut.push(`<p>${inl(r)}</p>`);
+      i++;
+    }
+    return ut.join('');
+  }
+  function bygg(): HTMLDialogElement {
+    const d = document.createElement('dialog');
+    d.className = 'fm-vy';
+    d.innerHTML = `
+      <div class="fm-form">
+        <p class="fm-rad1"><span class="fm-etikett">Förbered möte</span> <span class="fm-namn"></span></p>
+        <div class="fm-start">
+          <label class="fm-falt"><span>Vad vill jag få ut av mötet? <span class="meta">– frivilligt</span></span><textarea rows="3" maxlength="800" placeholder="t.ex. prissättningen efter rapporten, synen på förvärv"></textarea></label>
+          <p class="meta fm-om">Claude läser det som står om bolaget här – varför jag följer det, läget, det jag gillar och inte gillar, mina öppna frågor, frågorna kvar från förra mötet och tesen – och söker det senaste. Tar en till två minuter.</p>
+        </div>
+        <p class="fm-status meta" aria-live="polite" hidden></p>
+        <div class="fm-guide" hidden></div>
+        <p class="fm-fel" role="alert" hidden></p>
+        <div class="fm-fot">
+          <span class="meta fm-kostnad"></span>
+          <span class="fm-knappar">
+            <button type="button" class="fm-stang">Stäng</button>
+            <button type="button" class="fm-kopiera" hidden>Kopiera</button>
+            <button type="button" class="fm-skriv">Skriv frågeguiden</button>
+          </span>
+        </div>
+      </div>`;
+    document.body.append(d);
+    d.querySelector('.fm-stang')!.addEventListener('click', () => d.close());
+    d.querySelector('.fm-kopiera')!.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(guide);
+        (d.querySelector('.fm-kopiera') as HTMLButtonElement).textContent = 'Kopierat';
+      } catch {
+        /* utan urklipp: texten går att markera i rutan */
+      }
+    });
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close();
+    });
+    return d;
+  }
+  async function skriv(bolag: string, namn: string) {
+    const v = vy!;
+    const underlag = JSON.parse(document.querySelector(`script[data-fm-underlag="${CSS.escape(bolag)}"]`)?.textContent ?? '{}');
+    const fokus = (v.querySelector('textarea') as HTMLTextAreaElement).value.trim();
+    const status = v.querySelector<HTMLElement>('.fm-status')!;
+    const fel = v.querySelector<HTMLElement>('.fm-fel')!;
+    const knapp = v.querySelector<HTMLButtonElement>('.fm-skriv')!;
+    fel.hidden = true;
+    knapp.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Claude läser underlaget och söker det senaste …';
+    const start = Date.now();
+    const tick = setInterval(() => (status.textContent = `Claude skriver frågeguiden … ${Math.round((Date.now() - start) / 1000)} s`), 1000);
+    try {
+      const r = await fetch('/api/motesforberedelse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ bolag, namn, fokus, underlag }),
+      });
+      const t = await r.text();
+      const j = JSON.parse(t.trim() || '{}');
+      if (!r.ok || j.fel) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+      guide = j.text;
+      const g = v.querySelector<HTMLElement>('.fm-guide')!;
+      g.innerHTML = html(guide);
+      g.hidden = false;
+      v.querySelector<HTMLElement>('.fm-start')!.hidden = true;
+      v.querySelector<HTMLElement>('.fm-kopiera')!.hidden = false;
+      knapp.hidden = true;
+      status.textContent = j.varning ?? 'Sparad – den står under Möten på bolagssidan när sajten byggts om.';
+      if (j.kostnad?.usd != null) v.querySelector<HTMLElement>('.fm-kostnad')!.textContent = `${j.kostnad.usd.toFixed(2).replace('.', ',')} USD${j.kostnad.sokningar ? ` · ${j.kostnad.sokningar} sökningar` : ''}`;
+    } catch (e) {
+      fel.textContent = `Det gick inte: ${(e as Error).message}`;
+      fel.hidden = false;
+      status.hidden = true;
+      knapp.disabled = false;
+    } finally {
+      clearInterval(tick);
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const k = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-fm-bolag]') : null;
+    if (!k) return;
+    e.preventDefault();
+    vy = vy ?? bygg();
+    const bolag = k.dataset.fmBolag!;
+    const namn = k.dataset.fmNamn ?? bolag;
+    vy.querySelector<HTMLElement>('.fm-namn')!.textContent = namn;
+    vy.querySelector<HTMLElement>('.fm-start')!.hidden = false;
+    vy.querySelector<HTMLElement>('.fm-guide')!.hidden = true;
+    vy.querySelector<HTMLElement>('.fm-status')!.hidden = true;
+    vy.querySelector<HTMLElement>('.fm-fel')!.hidden = true;
+    vy.querySelector<HTMLElement>('.fm-kopiera')!.hidden = true;
+    vy.querySelector<HTMLElement>('.fm-kostnad')!.textContent = '';
+    const skrivKnapp = vy.querySelector<HTMLButtonElement>('.fm-skriv')!;
+    skrivKnapp.hidden = false;
+    skrivKnapp.disabled = false;
+    skrivKnapp.onclick = () => skriv(bolag, namn);
+    vy.showModal();
+  });
+</script>
+
+<style is:global>
+  button.fm-knapp.radknapp {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    padding: 2px 12px;
+    cursor: pointer;
+  }
+  .fm-knapp--lank {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--gron);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+  }
+  .fm-vy {
+    width: min(44rem, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--gutter));
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 12px 40px rgba(20, 22, 18, 0.25);
+  }
+  .fm-vy::backdrop {
+    background: rgba(20, 22, 18, 0.35);
+  }
+  .fm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px 14px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+  }
+  .fm-form p {
+    margin: 0;
+  }
+  .fm-etikett {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .fm-namn {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .fm-falt {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .fm-falt textarea {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--ink);
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: #fff;
+    resize: vertical;
+  }
+  .fm-om {
+    font-size: 0.8rem;
+    margin-top: 6px !important;
+  }
+  .fm-start[hidden],
+  .fm-guide[hidden],
+  .fm-status[hidden],
+  .fm-fel[hidden],
+  .fm-fot button[hidden] {
+    display: none;
+  }
+  .fm-guide {
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    max-height: 60dvh;
+    overflow: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .fm-guide h2,
+  .fm-guide h3,
+  .fm-guide h4 {
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    margin: 0.9rem 0 0.3rem;
+  }
+  .fm-guide ul {
+    margin: 0.2rem 0;
+    padding-left: 1.2rem;
+  }
+  .fm-guide li.fm-indrag {
+    margin-left: 1.2rem;
+    list-style: circle;
+  }
+  .fm-fel {
+    color: var(--red);
+  }
+  .fm-fot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .fm-knappar {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .fm-fot button {
+    font: inherit;
+    font-size: 0.86rem;
+    border-radius: 6px;
+    padding: 5px 14px;
+    cursor: pointer;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+  }
+  .fm-fot .fm-skriv {
+    border-color: var(--gron);
+    background: var(--gron);
+    color: #fff;
+    font-weight: 600;
+  }
+  .fm-fot .fm-skriv:disabled {
+    opacity: 0.6;
+  }
+</style>

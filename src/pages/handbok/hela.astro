@@ -1,0 +1,48 @@
+---
+// Hela handboken på en sida – som förut, för att söka med Ctrl+F eller skriva ut. Samma kapitel som /handbok/<kapitel>/.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { handboken, kapitelSlug } from '../../lib/handbok';
+const { inledning, kapitel } = await handboken();
+const Inledning = inledning ? (await render(inledning)).Content : null;
+const delar = await Promise.all(kapitel.map(async (k) => ({ k, Content: (await render(k)).Content })));
+---
+<Base titel="Hela handboken" aktiv="handbok" sokbar={false}>
+  <p class="sans tillbaka"><a href="/handbok/">Handbok</a></p>
+  <h1>Handbok – så är det tänkt att användas</h1>
+  <div class="prosa handbok">
+    {Inledning && <Inledning />}
+    {
+      delar.map(({ k, Content }) => (
+        <>
+          <h2 id={kapitelSlug(k)}>{k.data.titel}</h2>
+          <Content />
+        </>
+      ))
+    }
+  </div>
+</Base>
+
+<style is:global>
+  .handbok h2 {
+    font-size: 1.35rem;
+    margin-top: 2rem;
+  }
+  .handbok table {
+    display: table;
+    width: 100%;
+  }
+  .handbok td:first-child {
+    white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    .handbok table {
+      display: block;
+      overflow-x: auto;
+    }
+    .handbok td:first-child {
+      white-space: normal;
+      min-width: 9rem;
+    }
+  }
+</style>

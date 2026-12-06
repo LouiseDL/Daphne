@@ -1,0 +1,73 @@
+---
+// Ett kapitel i handboken (handbok/NN-<kapitel>.md), med föregående och nästa.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { handboken, kapitelSlug, kapitelHref, type Kapitel } from '../../lib/handbok';
+
+export async function getStaticPaths() {
+  const { kapitel } = await handboken();
+  return kapitel.map((k, i) => ({ params: { kapitel: kapitelSlug(k) }, props: { k, forra: kapitel[i - 1] ?? null, nasta: kapitel[i + 1] ?? null, nr: i + 1, antal: kapitel.length } }));
+}
+interface Props {
+  k: Kapitel;
+  forra: Kapitel | null;
+  nasta: Kapitel | null;
+  nr: number;
+  antal: number;
+}
+const { k, forra, nasta, nr, antal } = Astro.props;
+const { Content } = await render(k);
+---
+<Base titel={`${k.data.titel} – Handbok`} aktiv="handbok">
+  <p class="sans tillbaka">
+    <a href="/handbok/">Handbok</a> <span class="meta">· kapitel {nr} av {antal}</span>
+  </p>
+  <h1>{k.data.titel}</h1>
+  <div class="prosa handbok">
+    <Content />
+  </div>
+  <nav class="hb-blad sans ej-utskrift" aria-label="Kapitel">
+    {forra ? <a href={kapitelHref(forra)}>← {forra.data.titel}</a> : <span />}
+    {nasta ? <a href={kapitelHref(nasta)}>{nasta.data.titel} →</a> : <span />}
+  </nav>
+  <p class="meta">
+    Filen <code>handbok/{k.id}.md</code> i repot.
+  </p>
+</Base>
+
+<style is:global>
+  .handbok h2 {
+    font-size: 1.35rem;
+    margin-top: 2rem;
+  }
+  .handbok table {
+    display: table;
+    width: 100%;
+  }
+  .handbok td:first-child {
+    white-space: nowrap;
+  }
+  /* På mobilen rullar tabellen i sidled i stället för att göra hela sidan bredare. */
+  @media (max-width: 640px) {
+    .handbok table {
+      display: block;
+      overflow-x: auto;
+    }
+    .handbok td:first-child {
+      white-space: normal;
+      min-width: 9rem;
+    }
+  }
+  .hb-blad {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 2.5rem 0 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+  .hb-blad a:last-child {
+    text-align: right;
+  }
+</style>

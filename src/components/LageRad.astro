@@ -1,0 +1,52 @@
+---
+// Läget i en rad: rutor med ett tal var, i samma form som överst på startsidan – på Innehav, Tes-banken och
+// Beslutsloggen. En ruta kan vara en länk, ha en förklaring när man håller över den (title), en not under talet och en
+// stapel för framsteg. Med klarIds räknas talet om i webbläsaren när det jag sparat efter bygget betats av (Base.astro).
+// Stilen står i global.css (.rutor.lagerad): en rad på datorn, en rad att svepa i på mobilen.
+export interface Ruta {
+  namn: string;
+  tal: string | number;
+  /** pos eller neg (teckenKlass) – talets färg. */
+  klass?: string;
+  /** Ett litet tillägg efter talet, t.ex. "av 54" eller "+2". */
+  av?: string;
+  /** Talet är ett namn (ett bolag): mindre och avkortat. */
+  namnTal?: boolean;
+  not?: string;
+  href?: string;
+  title?: string;
+  klarIds?: string[];
+  /** 0–1 */
+  framsteg?: number;
+}
+interface Props {
+  rutor: Ruta[];
+  etikett: string;
+}
+const { rutor, etikett } = Astro.props;
+---
+<ul class="rutor lagerad" aria-label={etikett}>
+  {
+    rutor.map((r) => {
+      const Tagg = r.href ? 'a' : 'div';
+      const kvitto = Boolean(r.klarIds?.length) && !r.av;
+      return (
+        <li data-klar-ids={kvitto ? r.klarIds!.join(' ') : undefined}>
+          <Tagg class="ruta" href={r.href} title={r.title}>
+            <span class="ruta-namn">{r.namn}</span>
+            <span class:list={['ruta-tal', 'siffra', r.klass, { 'ruta-tal--namn': r.namnTal }]} data-klar-antal={kvitto ? '' : undefined}>
+              {r.tal}
+              {r.av && <span class="ruta-av"> {r.av}</span>}
+            </span>
+            {r.not && <span class="ruta-not">{r.not}</span>}
+            {r.framsteg != null && (
+              <span class="framsteg" role="img" aria-label={r.not ?? r.namn}>
+                <span style={`width: ${Math.round(Math.max(0, Math.min(1, r.framsteg)) * 100)}%`} />
+              </span>
+            )}
+          </Tagg>
+        </li>
+      );
+    })
+  }
+</ul>

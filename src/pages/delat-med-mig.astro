@@ -1,0 +1,81 @@
+---
+// Delat (sedan 6 december 2026): det den andra sajten delat med mig – analyser, förstudier, djupdykningar, one-pagers
+// och tankar, nyast först – med det jag själv skickat under, och rutan för att skicka en tanke. Det som kommit står i
+// delat/in/ (skrivet av den andras arbetsflöde Dela); sakerna själva är kopierade till sina vanliga platser med fran i
+// huvudet och märkta "Delat av …" (DelatAv.astro). Detaljerna: docs/delning.md.
+import Base from '../layouts/Base.astro';
+import DelaKnapp from '../components/DelaKnapp.astro';
+import { installning, inkorg, utskick, TYPNAMN } from '../lib/delning';
+import { kortAr } from '../lib/data';
+
+const inst = installning();
+const inne = inkorg();
+const ute = utskick().slice(0, 40);
+const STATUS: Record<string, string> = { skickat: 'skickat', stoppat: 'stoppat', fel: 'gick inte att skicka' };
+const fran = [...new Set(inne.map((x) => x.fran))];
+---
+<Base titel="Delat" aktiv="delat">
+  <h1>Delat</h1>
+  <p class="ingress sans">
+    {
+      inst.aktiv
+        ? `Det ${fran.length ? fran.join(' och ') : inst.med} delat med mig, och det jag delat med ${inst.med}. Dela en analys, förstudie, djupdykning eller one-pager med knappen överst på dess sida.`
+        : 'Delningen är inte inställd än – fyll i delning.yaml (be Claude: "ställ in delningen med …") och lägg in nyckeln DELA_TOKEN i GitHub. Se handboken, Delning.'
+    }
+  </p>
+
+  <DelaKnapp typ="tanke" />
+
+  <section class="sektion">
+    <h2>Delat med mig</h2>
+    {inne.length === 0 && <p class="sans tom">Inget än.</p>}
+    <ol class="delat-lista">
+      {
+        inne.map((x) => (
+          <li>
+            <span class="delat-typ sans">{TYPNAMN[x.typ] ?? x.typ}</span>
+            <div>
+              {x.lank ? <a href={x.lank}><strong>{x.titel}</strong></a> : <strong>{x.titel}</strong>}
+              <span class="delat-meta sans"> · {x.fran} {x.delat ? kortAr(new Date(x.delat)) : ''}</span>
+              {x.text && <p class="delat-text">{x.text}</p>}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  {
+    inst.aktiv && (
+      <section class="sektion">
+        <h2>Det jag delat med {inst.med}</h2>
+        {ute.length === 0 && <p class="sans tom">Inget än.</p>}
+        <ol class="delat-lista">
+          {ute.map((x) => (
+            <li>
+              <span class="delat-typ sans">{TYPNAMN[x.typ] ?? x.typ}</span>
+              <div>
+                <strong>{x.titel || x.id || 'Tanke'}</strong>
+                <span class="delat-meta sans">
+                  {' '}· {kortAr(new Date(x.skriven))} · {x.status ? STATUS[x.status] ?? x.status : 'väntar på att skickas'}
+                  {x.orsak ? ` (${x.orsak})` : ''}
+                </span>
+                {x.text && <p class="delat-text">{x.text}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .delat-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; }
+  .delat-lista li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.6rem; }
+  .delat-typ { font-size: 0.85rem; color: var(--dampat, #83857d); padding-top: 0.15rem; }
+  .delat-meta { color: var(--dampat, #83857d); font-size: 0.9rem; }
+  .delat-text { margin: 0.25rem 0 0; white-space: pre-line; }
+  .tom { color: var(--dampat, #83857d); }
+  @media (max-width: 600px) { .delat-lista li { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; } }
+</style>

@@ -1,0 +1,23 @@
+---
+// Märkningen på det som kommit från den andra sajten (sedan 6 december 2026): "Delat av Eric 6 dec 2026" och ordet som
+// följde med. Arbetsflödet Dela skriver fran, delat och delat_text i sakens huvud när det kopierar den hit.
+import { kortAr } from '../lib/data';
+interface Props {
+  fran?: string | null;
+  delat?: string | Date | null;
+  text?: string | null;
+}
+const { fran, delat, text } = Astro.props;
+---
+{
+  fran && (
+    <p class="delat-av sans">
+      <strong>Delat av {fran}</strong>
+      {delat && ` ${kortAr(new Date(String(delat)))}`}
+      {text && <>: <em>{text}</em></>} · <a href="/delat-med-mig/">Allt som delats med mig</a>
+    </p>
+  )
+}
+<style>
+  .delat-av { margin: 0.4rem 0 1rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--massing, #b08d57); background: color-mix(in srgb, var(--massing, #b08d57) 10%, transparent); font-size: 0.95rem; }
+</style>

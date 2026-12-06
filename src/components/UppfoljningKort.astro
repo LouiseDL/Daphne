@@ -1,0 +1,286 @@
+---
+// Ett beslut att följa upp (kön Följ upp och Stora utfall, src/lib/beslutsuppfoljning.ts): förväntan och "jag har fel
+// om" ordagrant ur beslutet, utfallet uträknat vid bygget – och fyra knappar och en rad. Ett klick sparar en uppfoljning
+// i dagboken direkt via /api/dagbok (snabb: true): avser och/eller avser_beslut, horisont när det gäller en, bedomning,
+// utfall och – om jag skrivit en mening – lardom. Kvittensen (uppfoljning:<inlägg> eller utfall:<beslut>:<horisont> i
+// noterat-klart) döljer kortet och räknar ned köerna tills sajten byggts om (Base.astro). Vill jag skriva mer finns
+// skrivsidan bakom länken.
+import { url, kort, kortAr, portfoljNamn } from '../lib/data';
+import { HORISONT_NAMN, type BeslutAttFoljaUpp } from '../lib/beslutsuppfoljning';
+interface Props {
+  x: BeslutAttFoljaUpp;
+}
+const { x } = Astro.props;
+const pf = await portfoljNamn(x.portfolj);
+const tal = (v: number, dec = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('sv-SE', { maximumFractionDigits: dec, minimumFractionDigits: dec })}`;
+const period =
+  x.slag === 'forvantan'
+    ? `från ${kort(x.datum)} till ${kortAr(x.till ?? x.forvantanDatum!)}`
+    : `${HORISONT_NAMN[x.horisont!]} efter ${kortAr(x.datum)}`;
+// Skrivsidan känner förväntningarna (avser) och de stora utfallen (utfall) – inte standarduppföljningarna.
+const skrivHref =
+  x.slag === 'forvantan' && x.avser
+    ? url.skriv({ typ: 'uppfoljning', avser: x.avser })
+    : x.slag === 'stort'
+      ? url.skriv({ typ: 'uppfoljning', utfall: `${x.avserBeslut}:${x.horisont}`, ko: '1' })
+      : null;
+const SLAG = { forvantan: 'Förväntan passerad', standard: `${x.horisont ? HORISONT_NAMN[x.horisont] : ''} efter beslutet`, stort: 'Stort utfall' };
+const knappar = [
+  { v: 'ratt-ratt', text: 'Rätt av rätt skäl', klass: 'uk-knapp--ja' },
+  { v: 'ratt-fel', text: 'Rätt men tur', klass: '' },
+  { v: 'fel-ratt', text: 'Fel men otur', klass: '' },
+  { v: 'fel-fel', text: 'Fel', klass: 'uk-knapp--nej' },
+];
+---
+<li
+  class="uk"
+  id={x.ankare}
+  data-klar={x.nyckel}
+  data-uppf={JSON.stringify({
+    nyckel: x.nyckel,
+    bolag: [x.bolagId],
+    portfolj: x.portfolj,
+    ...(x.avser ? { avser: x.avser } : {}),
+    ...(x.avserBeslut ? { avser_beslut: x.avserBeslut } : {}),
+    ...(x.horisont && x.slag !== 'forvantan' ? { horisont: x.horisont } : {}),
+    ...(x.utfall !== null ? { utfall: Math.round(x.utfall * 10) / 10 } : {}),
+  })}
+>
+  <div class="rad-huvud">
+    <a class="titel" href={x.avserBeslut ? url.beslut(x.avserBeslut) : url.dagbok(x.avser!)}>
+      {x.bolag} – {x.atgard ? x.atgard.toLowerCase() : x.typ === 'kop' ? 'köp' : 'sälj'} {kortAr(x.datum)}
+    </a>
+    <span class:list={['tagg', x.slag === 'stort' ? (x.utfall! > 0 ? 'tagg--ljus' : 'tagg--varning') : 'tagg--bevaka']}>{SLAG[x.slag]}</span>
+    <span class="meta">
+      {pf}
+      {x.affarer > 1 && ` · ${x.affarer} affärer inom 45 dagar, räknade som ett beslut`}
+    </span>
+  </div>
+  <dl class="uk-fakta">
+    {
+      x.forvantan && (
+        <>
+          <dt>Förväntan{x.forvantanDatum && `, senast ${kortAr(x.forvantanDatum)}`}</dt>
+          <dd class="citat">{x.forvantan}</dd>
+        </>
+      )
+    }
+    {
+      x.felOm && (
+        <>
+          <dt>Jag har fel om</dt>
+          <dd class="citat">{x.felOm}</dd>
+        </>
+      )
+    }
+    <dt>Utfallet</dt>
+    <dd class="sans">
+      {x.utfall !== null ? (
+        <>
+          <strong class:list={['siffra', x.utfall > 0 ? 'pos' : x.utfall < 0 ? 'neg' : '']}>{tal(x.utfall)} pe</strong> mot {x.indexNamn} i beslutets riktning, {period}
+          {x.abs !== null && x.index !== null && (
+            <span class="meta">
+              {' '}
+              (aktien {tal(x.abs)} %, index {tal(x.index)} %)
+            </span>
+          )}
+        </>
+      ) : (
+        <span class="meta">Kurserna räcker inte för att räkna utfallet {period}.</span>
+      )}
+    </dd>
+  </dl>
+  <form class="uk-form sans ej-utskrift">
+    <p class="uk-fraga">Rätt eller fel – och av rätt skäl?</p>
+    <label class="uk-rad">
+      <span class="uk-etikett">En mening om vad jag tar med mig – frivilligt, blir lärdomen</span>
+      <input type="text" name="lardom" maxlength="300" autocomplete="off" />
+    </label>
+    <div class="uk-knappar">
+      {
+        knappar.map((k) => (
+          <button type="submit" class:list={['uk-knapp', k.klass]} value={k.v}>
+            {k.text}
+          </button>
+        ))
+      }
+    </div>
+    <p class="uk-status" aria-live="polite"></p>
+    {skrivHref && <p class="uk-mer meta"><a href={skrivHref}>Skriv mer på skrivsidan</a></p>}
+  </form>
+</li>
+
+<script>
+  // Ett klick: bedömningen och meningen sparas som en uppfoljning i dagboken. Kortet döljs, och kvittensen räknar ned
+  // köerna och Dagens fem på sidan (data-klar-ids, som Base.astro gör när sidan laddas).
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const kvittera = (nyckel: string) => {
+    try {
+      const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}');
+      k[nyckel] = new Date().toISOString();
+      localStorage.setItem('noterat-klart', JSON.stringify(k));
+    } catch {
+      /* privat läge */
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('[data-klar]')) if (el.dataset.klar === nyckel) el.hidden = true;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-klar-ids]')) {
+      if (!el.dataset.klarIds!.split(' ').includes(nyckel)) continue;
+      const n = el.querySelector<HTMLElement>('[data-klar-antal]') ?? el;
+      const m = n.textContent?.match(/\d+/);
+      const kvar = m ? Math.max(0, Number(m[0]) - 1) : 0;
+      if (m) n.textContent = n.textContent!.replace(/\d+/, String(kvar));
+      if (kvar === 0 && el.dataset.klarTom !== undefined) el.hidden = true;
+    }
+  };
+  // Enter i meningen sparar inte – bedömningen är ett val, inte den första knappen.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.closest('.uk-form')) e.preventDefault();
+  });
+  document.addEventListener('submit', async (e) => {
+    const form = e.target instanceof HTMLFormElement && e.target.classList.contains('uk-form') ? e.target : null;
+    if (!form) return;
+    e.preventDefault();
+    const knapp = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (!knapp?.value) return;
+    const kortet = form.closest<HTMLElement>('.uk')!;
+    const u = JSON.parse(kortet.dataset.uppf!);
+    const status = form.querySelector<HTMLElement>('.uk-status')!;
+    const lardom = (form.querySelector<HTMLInputElement>('input[name="lardom"]')!.value ?? '').trim();
+    const knappar = [...form.querySelectorAll<HTMLButtonElement>('.uk-knapp')];
+    knappar.forEach((k) => (k.disabled = true));
+    status.classList.remove('uk-status--fel');
+    status.textContent = 'Sparar …';
+    try {
+      const { nyckel, ...falt } = u;
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ typ: 'uppfoljning', snabb: true, datum: idag(), ...falt, bedomning: knapp.value, ...(lardom ? { lardom } : {}) }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      kvittera(nyckel);
+    } catch (err) {
+      status.classList.add('uk-status--fel');
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      knappar.forEach((k) => (k.disabled = false));
+    }
+  });
+</script>
+
+<style>
+  .uk {
+    padding: 14px 0 12px;
+  }
+  .uk-fakta {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) 1fr;
+    gap: 4px 14px;
+    margin: 8px 0 4px;
+  }
+  .uk-fakta dt {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    padding-top: 2px;
+  }
+  .uk-fakta dd {
+    margin: 0;
+  }
+  .uk-fakta .sans {
+    font-size: 0.92rem;
+  }
+  @media (max-width: 640px) {
+    .uk-fakta {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .uk-fakta dd {
+      margin-bottom: 6px;
+    }
+  }
+  .pos {
+    color: var(--gron);
+  }
+  .neg {
+    color: var(--red);
+  }
+  .uk-fraga {
+    font-size: 0.86rem;
+    font-weight: 600;
+    margin: 10px 0 6px;
+  }
+  .uk-knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .uk-knapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    line-height: 1.2;
+    min-height: 34px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .uk-knapp:hover {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .uk-knapp--ja {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .uk-knapp--nej {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .uk-knapp--nej:hover {
+    background: var(--red);
+    color: var(--benvit);
+  }
+  .uk-knapp:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .uk-rad {
+    display: block;
+    margin: 0 0 8px;
+  }
+  .uk-etikett {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    margin-bottom: 4px;
+  }
+  .uk-rad input {
+    width: 100%;
+    max-width: 40rem;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 0.92rem;
+    padding: 7px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper, transparent);
+    color: var(--ink);
+  }
+  .uk-status {
+    font-size: 0.84rem;
+    margin: 6px 0 0;
+    min-height: 1em;
+  }
+  .uk-status--fel {
+    color: var(--red);
+  }
+  .uk-mer {
+    font-size: 0.8rem;
+    margin: 2px 0 0;
+  }
+</style>

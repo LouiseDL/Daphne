@@ -1,0 +1,190 @@
+---
+// Veckoplanen: veckans mål och att-göra med rutor. Sedan 18 november 2026 skrivs planen i anteckningsboken – en sida
+// per vecka i fliken Veckoplanering (src/lib/veckoplanering.ts) – och rutorna här är rutorna på den sidan; före det var
+// planen ett inlägg av typen veckoplan. En avbockning sparas direkt som ett litet inlägg i dagboken (typ avbock) via
+// /api/dagbok och kvitteras i webbläsaren tills sajten byggts om; veckosidan i anteckningsboken visar den när den
+// öppnas. Bockas rutan ur sparas ett nytt inlägg med angrad: true – inget raderas, det senaste för punkten gäller.
+import { url, kort } from '../lib/data';
+import type { Plan } from '../lib/analyslista';
+import { VECKOPLANERING } from '../lib/flikar';
+interface Props {
+  plan: Plan | null;
+  vecka: string;
+  /** Kompakt: utan rubrik, för mötesvyn och startsidan. */
+  kompakt?: boolean;
+}
+const { plan, vecka, kompakt = false } = Astro.props;
+const nr = Number(vecka.split('-V')[1]);
+// En ny veckosida i anteckningsboken (src/lib/bok.ts: + Ny vecka – den här veckan, på helgen nästa).
+const nyVecka = `/anteckningar/?bolag=${VECKOPLANERING}&ny=1`;
+---
+{
+  !plan ? (
+    <p class="meta vp-tom">
+      Ingen veckoplan för vecka {nr} ännu. <a href={nyVecka}>Skriv veckoplanen</a> i anteckningsboken – veckans mål och att göra, som rutor att bocka av.
+    </p>
+  ) : (
+    <div class="vp" data-plan={plan.post.id}>
+      {!kompakt &&
+        (plan.kalla === 'anteckning' ? (
+          <p class="meta vp-huvud">
+            Skriven {kort(plan.post.data.skriven)} · <a href={plan.href!}>i anteckningsboken</a>
+          </p>
+        ) : (
+          <p class="meta vp-huvud">
+            Satt {kort(plan.post.data.datum)} · <a href={url.dagbok(plan.post.id)}>inlägget</a> · <a href={nyVecka}>skriv planen i anteckningsboken</a>
+          </p>
+        ))}
+      {plan.mal.length > 0 && (
+        <>
+          <h3 class="vp-rubrik">Veckans mål</h3>
+          <ul class="vp-lista">
+            {plan.mal.map((x) => (
+              <li class:list={{ klar: x.klar }} data-klar-punkt={x.text}>
+                <label>
+                  <input type="checkbox" checked={x.klar} data-punkt={x.text} />
+                  <span set:html={x.html} />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {plan.gora.length > 0 && (
+        <>
+          <h3 class="vp-rubrik">Att göra</h3>
+          <ul class="vp-lista">
+            {plan.gora.map((x) => (
+              <li class:list={{ klar: x.klar }} data-klar-punkt={x.text}>
+                <label>
+                  <input type="checkbox" checked={x.klar} data-punkt={x.text} />
+                  <span set:html={x.html} />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {plan.mal.length + plan.gora.length === 0 && (
+        <p class="meta vp-tom">Inga rutor på veckosidan än – skriv mål och att göra som rutor (knappen Att göra i verktygsraden).</p>
+      )}
+      {kompakt && plan.kalla === 'anteckning' && (
+        <p class="meta vp-lank">
+          <a href={plan.href!}>Veckosidan i anteckningsboken</a>
+        </p>
+      )}
+      <p class="vp-status meta sans" aria-live="polite" />
+    </div>
+  )
+}
+
+<script>
+  // Avbockning: ett inlägg per klick – av eller ångrat. Det som ändrats efter bygget ligger i kvittenserna
+  // (noterat-klart: "avbock:plan:punkt" när rutan bockats av, "angrad:plan:punkt" när den bockats ur); den senaste gäller.
+  for (const vp of document.querySelectorAll<HTMLElement>('.vp')) {
+    const planId = vp.dataset.plan!;
+    const status = vp.querySelector<HTMLElement>('.vp-status')!;
+    const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+    const lasKvitto = (): Record<string, string> => {
+      try {
+        return JSON.parse(localStorage.getItem('noterat-klart') ?? '{}');
+      } catch {
+        return {};
+      }
+    };
+    const klart = lasKvitto();
+    for (const li of vp.querySelectorAll<HTMLElement>('li[data-klar-punkt]')) {
+      const av = Date.parse(klart[`avbock:${planId}:${li.dataset.klarPunkt}`] ?? '') || 0;
+      const angrad = Date.parse(klart[`angrad:${planId}:${li.dataset.klarPunkt}`] ?? '') || 0;
+      const senast = Math.max(av, angrad);
+      if (senast > byggd) {
+        const klar = av > angrad;
+        li.classList.toggle('klar', klar);
+        li.querySelector('input')!.checked = klar;
+      }
+    }
+    vp.addEventListener('change', async (e) => {
+      const box = e.target as HTMLInputElement;
+      if (!box.matches('input[type=checkbox]')) return;
+      const angrad = !box.checked;
+      box.disabled = true;
+      status.textContent = 'Sparar …';
+      try {
+        const idag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        const svar = await fetch('/api/dagbok', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ typ: 'avbock', datum: idag, avser: planId, klart: box.dataset.punkt, ...(angrad ? { angrad: true } : {}) }),
+        });
+        const j = await svar.json().catch(() => ({}));
+        if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+        box.closest('li')!.classList.toggle('klar', !angrad);
+        try {
+          const k = lasKvitto();
+          k[`${angrad ? 'angrad' : 'avbock'}:${planId}:${box.dataset.punkt}`] = new Date().toISOString();
+          localStorage.setItem('noterat-klart', JSON.stringify(k));
+        } catch {
+          /* privat läge */
+        }
+        status.textContent = angrad ? `Ångrat kl. ${j.klockslag ?? ''} – punkten är öppen igen.` : `Avbockat kl. ${j.klockslag ?? ''}.`;
+      } catch (err) {
+        box.checked = angrad;
+        status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      } finally {
+        box.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .vp-huvud {
+    margin: 0 0 0.4rem;
+  }
+  .vp-rubrik {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin: 0.8rem 0 0.3rem;
+  }
+  .vp-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .vp-lista li {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .vp-lista label {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .vp-lista input {
+    accent-color: var(--gron);
+    flex: none;
+    position: relative;
+    top: 2px;
+  }
+  .vp-lista li.klar span {
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  .vp-status {
+    margin: 0.4rem 0 0;
+    min-height: 1em;
+  }
+  .vp-tom {
+    margin: 0.4rem 0;
+  }
+  .vp-lank {
+    margin: 0.4rem 0 0;
+  }
+</style>

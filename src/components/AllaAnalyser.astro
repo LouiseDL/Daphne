@@ -1,0 +1,321 @@
+---
+// Alla analyser: en lista över allt som skrivits om ett bolag inför ett beslut – förstudierna,
+// djupdykningarna, mina analyser i Analysdatabanken, mina egna analyser ur Drive och AI-analyserna – senaste först, med
+// filter på typ och en sökruta på bolag. Sidan bara visar: varje typ har kvar sin egen sida (delarna i raden under
+// menyn) med kön, slutsatserna, banken, nejen och tratten, och inget räknas här som inte räknas där.
+import { data, url, kortAr } from '../lib/data';
+import { forstudier, SLUTSATS as FS_SLUTSATS, SLUTSATS_TAGG as FS_TAGG } from '../lib/forstudie';
+import { djupdykningar, SLUTSATS as DJ_SLUTSATS, SLUTSATS_TAGG as DJ_TAGG } from '../lib/djupdykning';
+import { analyser as databanken, STATUS, STATUS_TAGG } from '../lib/analysdatabank';
+import { aiAnalyser } from '../lib/aianalyser';
+import { senasteVersion } from '../lib/analysversioner';
+import { bolagsidor } from '../lib/bolagsbild';
+
+
+type Typ = 'forstudie' | 'djupdykning' | 'databank' | 'egen' | 'ai';
+type Rad = {
+  typ: Typ;
+  datum: Date | null;
+  datumText: string;
+  bolagId: string | null;
+  namn: string;
+  titel: string;
+  href: string;
+  tagg: string | null;
+  taggKlass: string;
+  text: string | null;
+};
+const TYP: Record<Typ, { namn: string; flera: string; vems: string; href: string }> = {
+  forstudie: { namn: 'Förstudie', flera: 'Förstudier', vems: 'Claude', href: '/forstudie/' },
+  djupdykning: { namn: 'Djupdykning', flera: 'Djupdykningar', vems: 'Claude', href: '/djupdykning/' },
+  databank: { namn: 'Min analys', flera: 'Analysdatabanken', vems: 'jag', href: '/analysdatabank/' },
+  egen: { namn: 'Egen ur Drive', flera: 'Egna ur Drive', vems: 'jag', href: '/analyser/' },
+  ai: { namn: 'AI-analys', flera: 'AI-analyser', vems: 'Claude', href: '/ai-analyser/' },
+};
+
+const d = await data();
+const sidor = new Set(await bolagsidor());
+// En egen analys omskriven i anteckningsboken (src/lib/egenanalys.ts) står med dagen för den senaste versionen.
+const omskrivna = new Map(await Promise.all(d.analyser.map(async (a) => [a.id, await senasteVersion(a.id)] as const)));
+const senast = (id: string) => omskrivna.get(id) ?? null;
+const allaRader: Rad[] = [
+  ...(await forstudier()).map(
+    (n): Rad => ({
+      typ: 'forstudie',
+      datum: n.data.datum,
+      datumText: kortAr(n.data.datum),
+      bolagId: n.data.bolag,
+      namn: n.data.namn,
+      titel: n.data.namn,
+      href: `/forstudie/${n.id}/`,
+      tagg: FS_SLUTSATS[n.data.slutsats],
+      taggKlass: FS_TAGG[n.data.slutsats],
+      text: n.data.sammanfattning ?? null,
+    }),
+  ),
+  ...(await djupdykningar()).map(
+    (n): Rad => ({
+      typ: 'djupdykning',
+      datum: n.data.datum,
+      datumText: kortAr(n.data.datum),
+      bolagId: n.data.bolag,
+      namn: n.data.namn,
+      titel: n.data.namn,
+      href: `/djupdykning/${n.id}/`,
+      tagg: DJ_SLUTSATS[n.data.slutsats],
+      taggKlass: DJ_TAGG[n.data.slutsats],
+      text: n.data.sammanfattning ?? null,
+    }),
+  ),
+  ...(await databanken()).map(
+    (a): Rad => ({
+      typ: 'databank',
+      datum: a.aktuell.datum,
+      datumText: kortAr(a.aktuell.datum),
+      bolagId: a.bolag,
+      namn: a.namn,
+      titel: a.namn,
+      href: a.href,
+      tagg: STATUS[a.status],
+      taggKlass: STATUS_TAGG[a.status],
+      text: null,
+    }),
+  ),
+  ...d.analyser.map(
+    (a): Rad => ({
+      typ: 'egen',
+      datum: senast(a.id)?.datum ?? a.data.datum ?? null,
+      datumText: senast(a.id) ? `${kortAr(senast(a.id)!.datum)}, omskriven` : a.data.datum ? kortAr(a.data.datum) : (a.data.datum_text ?? ''),
+      bolagId: a.data.bolag_id,
+      namn: a.data.bolag,
+      titel: a.data.titel,
+      href: url.analys(a.id),
+      tagg: a.data.status ?? null,
+      taggKlass: '',
+      text: a.data.not ?? null,
+    }),
+  ),
+  ...(await aiAnalyser()).map(
+    (a): Rad => ({
+      typ: 'ai',
+      datum: a.data.datum,
+      datumText: kortAr(a.data.datum),
+      bolagId: a.data.bolag,
+      namn: a.data.namn,
+      titel: a.data.titel,
+      href: url.aiAnalys(a.id),
+      tagg: a.data.av,
+      taggKlass: '',
+      text: a.data.sammanfattning ?? null,
+    }),
+  ),
+].sort((a, b) => (b.datum?.getTime() ?? 0) - (a.datum?.getTime() ?? 0) || a.namn.localeCompare(b.namn, 'sv'));
+const rader: Rad[] = allaRader;
+const typer = (Object.keys(TYP) as Typ[]).map((t) => ({ id: t, ...TYP[t], antal: rader.filter((r) => r.typ === t).length }));
+const antalBolag = new Set(rader.map((r) => r.bolagId ?? r.namn)).size;
+---
+  <div class="sektion-huvud">
+    <h1>Analyser</h1>
+    <span class="antal">
+      <span data-aa-antal>{rader.length}</span> av {rader.length} · {antalBolag} bolag
+    </span>
+  </div>
+  <p class="meta aa-om">
+    Allt som skrivits om ett bolag inför ett beslut, senaste först: Claudes förstudier och djupdykningar, mina analyser i Analysdatabanken, mina egna analyser ur
+    Drive och AI-analyserna jag bett om i chatten. Kön, slutsatserna, banken, nejen och tratten står på varje typs egen sida – i raden under menyn.
+  </p>
+
+  <div class="aa-verktyg sans ej-utskrift" data-aa-filter>
+    <button type="button" class="aa-val" data-aa-typ="" aria-pressed="true">
+      Alla <span class="aa-n">{rader.length}</span>
+    </button>
+    {
+      typer.map((t) => (
+        <button type="button" class="aa-val" data-aa-typ={t.id} aria-pressed="false" disabled={t.antal === 0}>
+          {t.flera} <span class="aa-n">{t.antal}</span>
+        </button>
+      ))
+    }
+    <input type="search" class="aa-sok" placeholder="Bolag eller titel …" aria-label="Sök bland analyserna" autocomplete="off" data-aa-sok />
+  </div>
+
+  {rader.length === 0 && <p class="meta">Inga analyser än.</p>}
+  <ul class="aa-lista" data-aa-lista>
+    {
+      rader.map((r) => (
+        <li data-typ={r.typ} data-text={`${r.namn} ${r.titel}`.toLowerCase()}>
+          <p class="aa-rad sans">
+            <span class="aa-datum meta">{r.datumText}</span>
+            <span class:list={['tagg', 'aa-typ', `aa-typ--${r.typ}`]} title={`Skriven av ${TYP[r.typ].vems}`}>
+              {TYP[r.typ].namn}
+            </span>
+            <a class="aa-titel" href={r.href}>
+              {r.titel}
+            </a>
+            {r.titel !== r.namn &&
+              (r.bolagId && sidor.has(r.bolagId) ? (
+                <a class="aa-bolag" href={url.bolag(r.bolagId)}>
+                  {r.namn}
+                </a>
+              ) : (
+                <span class="aa-bolag">{r.namn}</span>
+              ))}
+            {r.tagg && <span class:list={['tagg', r.taggKlass]}>{r.tagg}</span>}
+            {r.titel === r.namn && r.bolagId && sidor.has(r.bolagId) && (
+              <a class="aa-bolagssida meta" href={url.bolag(r.bolagId)}>
+                bolagssidan
+              </a>
+            )}
+          </p>
+          {r.text && <p class="aa-text">{r.text}</p>}
+        </li>
+      ))
+    }
+  </ul>
+  <p class="meta" data-aa-tom hidden>Inget som matchar filtret.</p>
+
+
+<script>
+  // Filtret: typen (knapparna) och sökrutan – bara vad som visas; valet står i adressen (?typ=forstudie) så att en
+  // länk hit kan öppna en typ, och ändras inte av att man söker.
+  const lista = document.querySelector<HTMLElement>('[data-aa-lista]');
+  if (lista) {
+    const rader = [...lista.querySelectorAll<HTMLElement>('li')];
+    const knappar = [...document.querySelectorAll<HTMLButtonElement>('[data-aa-typ]')];
+    const sok = document.querySelector<HTMLInputElement>('[data-aa-sok]');
+    const antal = document.querySelector<HTMLElement>('[data-aa-antal]');
+    const tom = document.querySelector<HTMLElement>('[data-aa-tom]');
+    let typ = new URLSearchParams(location.search).get('typ') ?? '';
+    if (!knappar.some((k) => k.dataset.aaTyp === typ && !k.disabled)) typ = '';
+    const visa = () => {
+      const q = (sok?.value ?? '').trim().toLowerCase();
+      let n = 0;
+      for (const li of rader) {
+        const syns = (!typ || li.dataset.typ === typ) && (!q || (li.dataset.text ?? '').includes(q));
+        li.hidden = !syns;
+        if (syns) n += 1;
+      }
+      for (const k of knappar) k.setAttribute('aria-pressed', String((k.dataset.aaTyp ?? '') === typ));
+      if (antal) antal.textContent = String(n);
+      if (tom) tom.hidden = n > 0;
+    };
+    for (const k of knappar)
+      k.addEventListener('click', () => {
+        typ = k.dataset.aaTyp ?? '';
+        const u = new URL(location.href);
+        if (typ) u.searchParams.set('typ', typ);
+        else u.searchParams.delete('typ');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+        visa();
+      });
+    sok?.addEventListener('input', visa);
+    visa();
+  }
+</script>
+
+<style>
+  .aa-om {
+    max-width: 62rem;
+    margin-top: 0;
+  }
+  .aa-verktyg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0.9rem 0 1.1rem;
+  }
+  .aa-val {
+    padding: 2px 11px;
+    border: 1px solid rgba(85, 65, 42, 0.32);
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .aa-val:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .aa-val[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .aa-n {
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+  }
+  .aa-sok {
+    flex: 1 1 12rem;
+    max-width: 20rem;
+    margin-left: auto;
+    padding: 4px 10px;
+    border: 1px solid rgba(85, 65, 42, 0.32);
+    border-radius: 6px;
+    background: transparent;
+    font: inherit;
+    font-size: 0.85rem;
+    color: inherit;
+  }
+  .aa-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .aa-lista > li {
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .aa-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0;
+  }
+  .aa-datum {
+    flex: 0 0 5.6rem;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .aa-typ {
+    flex: none;
+  }
+  .aa-typ--databank,
+  .aa-typ--egen {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .aa-titel {
+    font-weight: 600;
+  }
+  .aa-bolag,
+  .aa-bolagssida {
+    font-size: 0.85rem;
+  }
+  .aa-text {
+    margin: 0.25rem 0 0;
+    max-width: 62rem;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  @media (min-width: 761px) {
+    .aa-text {
+      margin-left: calc(5.6rem + 10px);
+    }
+  }
+  @media (max-width: 760px) {
+    .aa-datum {
+      flex-basis: auto;
+    }
+    .aa-sok {
+      flex-basis: 100%;
+      max-width: none;
+      margin-left: 0;
+    }
+  }
+</style>

@@ -1,0 +1,269 @@
+---
+// Sålda: databasen över innehav jag sålt helt, per portfölj – när och varför jag sålde, hur kursen gått sedan,
+// och vad som skulle göra bolaget aktuellt igen. Villkoret skriver jag i dagboken (typen "Sålt – väcks om");
+// kursnivån räknas här ur kurserna vid varje bygge och agenten Sålda bevakar händelsen varje fredag.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import { data, url, kort, kortAr, rentText, saknarMotivering, dagbokMotivering } from '../lib/data';
+import { salda, LAGE, type Salt } from '../lib/salda';
+import { kursText, tal, procent, pe, teckenKlass } from '../lib/kurser';
+
+const d = await data();
+const alla = await salda();
+const VALUTA: Record<string, string> = { SEK: 'kr', EUR: 'euro', USD: 'dollar', GBP: 'pund', GBX: 'pence' };
+const nivaText = (x: Salt) => (x.villkor?.niva ? `${x.villkor.niva.riktning === 'under' ? 'Under' : 'Över'} ${tal(x.villkor.niva.kurs)} ${VALUTA[x.villkor.niva.valuta] ?? x.villkor.niva.valuta}` : null);
+const skriv = (x: Salt) => url.skriv({ typ: 'salt', bolag: x.id, portfolj: x.portfolj });
+const utdrag = (t: string, max = 260) => (t.length > max ? t.slice(0, max - 10).replace(/\s+\S*$/, '') + ' …' : t);
+
+// Varför jag sålde: motiveringen i den sista försäljningen – ur Beslutsloggen eller, om den står med "–", ur dagboken.
+const varfor = new Map<string, { text: string; beslut: string } | null>();
+for (const x of alla) {
+  const b = x.saljer.at(-1);
+  if (!b) {
+    varfor.set(`${x.id}:${x.portfolj}`, null);
+    continue;
+  }
+  let text = saknarMotivering(b.data.motivering) ? '' : b.data.motivering;
+  if (!text) {
+    const p = await dagbokMotivering(b.id, b.data.dagbok);
+    text = p ? rentText(p.rendered?.html ?? '').replace(/\s+/g, ' ') : '';
+  }
+  varfor.set(`${x.id}:${x.portfolj}`, { text, beslut: b.id });
+}
+
+const per = d.portfoljer
+  .map((p) => ({ id: p.id, namn: p.data.namn, index: p.data.index, rader: alla.filter((x) => x.portfolj === p.id) }))
+  .filter((p) => p.rader.length);
+const vakna = alla.filter((x) => x.lage === 'vaknat');
+const saknar = alla.filter((x) => x.lage === 'saknar');
+---
+<Base titel="Sålda" aktiv="salda" bred portfoljval="filter">
+  <p class="sans tillbaka"><a href="/bolag/">Bolag</a></p>
+  <h1>Sålda</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Innehav jag sålt helt, per portfölj: när och varför, hur kursen gått sedan – och vad som skulle göra bolaget aktuellt igen. Villkoret skriver jag i
+    dagboken; en kursnivå räknas här ur stängningskurserna varje dag, och agenten Sålda letar efter händelsen varje fredag och lägger en signal när den
+    inträffat. Kurserna för de sålda följs ett år, och så länge de bevakas.
+  </p>
+  </SaRaknas>
+
+  {
+    vakna.length > 0 && (
+      <section class="sektion vakna">
+        <h2>Väckta</h2>
+        <ul class="sans">
+          {vakna.map((x) => (
+            <li>
+              <a href={`#${x.id}-${x.portfolj}`}>
+                <strong>{x.namn}</strong>
+              </a>{' '}
+              ({d.portfoljer.find((p) => p.id === x.portfolj)?.data.namn}):{' '}
+              {x.nadd && x.senast && (
+                <>
+                  kursen {kursText(x.senast.kurs)} ({kort(x.senast.fil.data.datum)}) har nått {nivaText(x)?.toLowerCase()}
+                  {x.signaler.length > 0 && '; '}
+                </>
+              )}
+              {x.signaler.slice(0, 2).map((s, i) => (
+                <>
+                  {i > 0 && '; '}
+                  <a href={`/bevakning/#${s.id}`}>{s.data.rubrik}</a> ({kort(s.data.datum)})
+                </>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    saknar.length > 0 && (
+      <p class="sans uppmaning">
+        {saknar.length === 1 ? 'Ett sålt innehav saknar' : `${saknar.length} sålda innehav saknar`} ett villkor för när det blir aktuellt igen –{' '}
+        <a href={skriv(saknar[0])}>skriv för {saknar[0].namn} →</a>
+      </p>
+    )
+  }
+
+  {alla.length === 0 && <p class="meta">Inga sålda innehav ännu.</p>}
+
+  {
+    per.map((p) => (
+      <section class="sektion" data-portfolj={p.id}>
+        <div class="sektion-huvud">
+          <h2>{p.namn}</h2>
+          <span class="antal">
+            {p.rader.length} sålda · utveckling sedan försäljningen mot {p.index ?? 'index'}
+          </span>
+        </div>
+        <div class="tabell-ram">
+          <table class="tabell salda">
+            <thead>
+              <tr>
+                <th>Bolag</th>
+                <th>Sålt</th>
+                <th class="num">Kurs då → nu</th>
+                <th class="num">Sedan</th>
+                <th>Väcks om</th>
+                <th>Läge</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {p.rader.map((x) => {
+                const v = varfor.get(`${x.id}:${x.portfolj}`);
+                const mot = x.index?.r != null && x.sedan != null ? x.sedan - x.index.r : null;
+                return (
+                  <>
+                    <tr id={`${x.id}-${x.portfolj}`} data-klar={`salt:${x.id}:${x.portfolj}`}>
+                      <td class="bolag">
+                        <a href={url.bolag(x.id)}>{x.namn}</a>
+                      </td>
+                      <td class="siffra">
+                        {v ? <a href={url.beslut(v.beslut)}>{kortAr(x.salt)}</a> : kortAr(x.salt)}
+                        {x.saljer.length > 1 && <span class="meta"> ({x.saljer.length} försäljningar)</span>}
+                      </td>
+                      <td class="num siffra">
+                        {x.saljkurs ? kursText(x.saljkurs) : '–'} → {x.senast ? kursText(x.senast.kurs) : '–'}
+                        {x.senast && <span class="meta"> ({kort(x.senast.fil.data.datum)})</span>}
+                      </td>
+                      <td class="num siffra">
+                        <span class={teckenKlass(x.sedan)}>{procent(x.sedan)}</span>
+                        {mot != null && (
+                          <span class="meta">
+                            {' '}
+                            <span class={teckenKlass(mot)}>{pe(mot)}</span> mot {x.index!.namn}
+                          </span>
+                        )}
+                      </td>
+                      <td class="vaknar">
+                        {x.villkor ? (
+                          <>
+                            {nivaText(x) && (
+                              <span class="niva">
+                                {nivaText(x)}
+                                {x.kvar != null && !x.nadd && <span class="meta"> – {procent(x.kvar)} kvar</span>}
+                              </span>
+                            )}
+                            {x.villkor.vaknar && <span class="citat">{x.villkor.vaknar}</span>}
+                            {x.villkor.slapp && <span class="meta">Följs inte längre.</span>}
+                            <a class="meta datum" href={url.dagbok(x.villkor.post.id)}>
+                              skrivet {kortAr(x.villkor.post.data.datum)}
+                            </a>
+                          </>
+                        ) : (
+                          <span class="meta">–</span>
+                        )}
+                      </td>
+                      <td>
+                        <span class:list={['tagg', LAGE[x.lage].klass]}>{LAGE[x.lage].text}</span>
+                        {x.signaler.slice(0, 2).map((s) => (
+                          <a class:list={['sig', { viktig: s.data.viktig }]} href={`/bevakning/#${s.id}`}>
+                            {kort(s.data.datum)}: {s.data.rubrik}
+                          </a>
+                        ))}
+                      </td>
+                      <td class="knappar">
+                        <a class="radknapp radknapp--kontur" href={skriv(x)}>
+                          {x.villkor ? 'Ändra' : 'Skriv villkor'}
+                        </a>
+                      </td>
+                    </tr>
+                    <tr class="varfor-rad">
+                      <td colspan="7">
+                        <span class="etikett">Varför jag sålde</span>{' '}
+                        {v?.text ? (
+                          <span class="citat">{utdrag(v.text)}</span>
+                        ) : v ? (
+                          <a href={url.skriv({ beslut: v.beslut })}>Motiveringen saknas – skriv den →</a>
+                        ) : (
+                          <span class="meta">Ingen försäljning i Beslutsloggen.</span>
+                        )}
+                        {x.villkor?.post.body?.trim() && (
+                          <>
+                            {' '}
+                            <span class="etikett">Senast</span> <span class="citat">{utdrag(rentText(x.villkor.post.rendered?.html ?? '').replace(/\s+/g, ' '), 200)}</span>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))
+  }
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .vakna {
+    border-left: 3px solid var(--red);
+    padding-left: 14px;
+  }
+  .vakna h2 {
+    margin-top: 0;
+  }
+  .uppmaning {
+    font-size: 0.92rem;
+  }
+  .salda td {
+    font-size: 0.9rem;
+    vertical-align: top;
+  }
+  .bolag {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .vaknar {
+    max-width: 22rem;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .vaknar .niva,
+  .vaknar .citat,
+  .vaknar .datum {
+    display: block;
+  }
+  .vaknar .niva {
+    font-weight: 600;
+  }
+  .sig {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    margin-top: 4px;
+  }
+  .sig.viktig {
+    color: var(--red);
+  }
+  td.knappar {
+    white-space: nowrap;
+  }
+  .varfor-rad td {
+    border-top: none;
+    padding-top: 0;
+    color: var(--ink-2);
+    font-size: 0.86rem;
+  }
+  .etikett {
+    font-family: var(--sans);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+</style>

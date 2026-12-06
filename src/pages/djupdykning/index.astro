@@ -1,0 +1,195 @@
+---
+// Djupdykningarna: Claudes fullständiga genomgång av bolagen i Djupanalys, ett om dagen (prompter/djupdykning.md,
+// körningen Djupdykningen) – senaste först, med slutsatsen (förslaget till min dom) och svaret på min fråga, och kön.
+// På bred skärm står kön och slutsatserna i en spalt bredvid (som startsidan); på mobilen först.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import { kortAr, STEG, DOM } from '../../lib/data';
+import { analyslista } from '../../lib/analyslista';
+import { djupdykningar, ko, korningen, SLUTSATS, SLUTSATS_TAGG } from '../../lib/djupdykning';
+
+const korning = await korningen();
+const alla = await djupdykningar();
+const { lista, nasta, inst } = await ko();
+const listan = await analyslista();
+const lage = (id: string) => listan.find((x) => x.id === id);
+// En grupp per dag, senaste först.
+const dagar = [...new Set(alla.map((n) => n.data.datum.getTime()))].map((t) => ({ datum: new Date(t), poster: alla.filter((n) => n.data.datum.getTime() === t) }));
+const darefter = lista.filter((r) => !r.senast).slice(nasta.length, nasta.length + 3);
+// Djupdykningar som väntar på min dom: bolag i Djupanalys med en djupdykning från det här varvet och ingen dom.
+const vantar = lista.filter((r) => r.senast && !r.post.dom);
+const perSlutsats = Object.keys(SLUTSATS)
+  .map((k) => [k, alla.filter((n) => n.data.slutsats === k).length] as const)
+  .filter(([, n]) => n > 0);
+---
+<Base titel="Djupdykningar" aktiv="djupdykning" bred>
+  <div class="sektion-huvud">
+    <h1>Djupdykningar</h1>
+    <a class="radknapp" href="/analyslista/">Analyslistan</a>
+  </div>
+  <SaRaknas rubrik="Om djupdykningarna">
+    <p>
+    Claude gör en fullständig genomgång av {inst.perDag === 1 ? 'ett bolag' : `${inst.perDag} bolag`} i Djupanalys om dagen{korning.schema && ` (${korning.schema.replace(/^varje dag /, 'kl. ')})`}, i Djupanalys-kortens ordning, det första kortet först –
+    hela min deep-dive-process med min tes och min fråga från kortet som utgångspunkt: bolagets rapporter, transkript och webbplats, peers, offentliga register, mina filer i
+    Drive, expertsamtal och HOLT-bilden – och uppsidan prövas lika noga som nedsidan. Slutsatsen är ett förslag till min dom – Gå vidare till analys, Fortsätt eller Avfärda – med
+    ett utkast till tes, förslag till DCF-antaganden och frågor till ledningen; inte ett köpråd. Domen tar jag på kortet. En djupdykning per bolag och varv i Djupanalys;
+    sållningen av listan gör <a href="/forstudie/">förstudierna</a>. <a href="/prompter/djupdykning/">Prompten v{inst.version}</a>.
+  </p>
+  </SaRaknas>
+  {!korning.aktiv && <p class="liten notis sans">Körningen Djupdykningen är pausad – <a href="/agenter/#djupdykningen">Agenter</a>.</p>}
+
+  <div class="spalter">
+  <aside class="spalter-sida" aria-label="Kön och slutsatserna">
+  <section class="sektion">
+    <h2>På tur</h2>
+    {
+      lista.length === 0 ? (
+        <p class="meta">Inget bolag i Djupanalys. Ta ett bolag dit på <a href="/analyslista/#listan">analyslistan</a>, så görs djupdykningen nästa körning.</p>
+      ) : nasta.length === 0 ? (
+        <p class="meta">Inget bolag på tur – alla i Djupanalys har en djupdykning. En ny görs när ett bolag kommer till Djupanalys, eller när jag ber om den i chatten.</p>
+      ) : (
+        <p class="sans">
+          Nästa körning:{' '}
+          {nasta.map((r, i) => (
+            <>
+              {i > 0 && ', '}
+              <strong>{r.post.namn}</strong>
+            </>
+          ))}
+          .
+        </p>
+      )
+    }
+    {darefter.length > 0 && <p class="meta liten">Därefter {darefter.map((r) => r.post.namn).join(', ')}.</p>}
+    {lista.length > 0 && (
+      <p class="meta liten">
+        {lista.filter((r) => !r.senast).length} av {lista.length} bolag i Djupanalys utan djupdykning.
+      </p>
+    )}
+  </section>
+
+  {
+    vantar.length > 0 && (
+      <section class="sektion">
+        <div class="sektion-huvud">
+          <h2>Väntar på min dom</h2>
+          <a class="antal" href="/analyslista/">
+            Analyslistan
+          </a>
+        </div>
+        <ul class="rader">
+          {vantar.map((r) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={`/djupdykning/${r.senast!.id}/`}>
+                  {r.post.namn}
+                </a>
+                <span class:list={['tagg', SLUTSATS_TAGG[r.senast!.data.slutsats]]}>{SLUTSATS[r.senast!.data.slutsats]}</span>
+                <span class="meta">{kortAr(r.senast!.data.datum)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    perSlutsats.length > 0 && (
+      <section class="sektion">
+        <h2>Slutsatserna</h2>
+        <p class="sans slutsatser">
+          {perSlutsats.map(([k, n]) => (
+            <span>
+              <span class:list={['tagg', SLUTSATS_TAGG[k]]}>{SLUTSATS[k]}</span> {n}
+            </span>
+          ))}
+        </p>
+        <p class="meta liten">{alla.length} djupdykningar sedan {kortAr(alla.at(-1)!.data.datum)}. Slutsatsen är ett förslag till min dom, inte ett köpråd.</p>
+      </section>
+    )
+  }
+  </aside>
+
+  <div class="spalter-huvud">
+  {alla.length === 0 && <p class="meta">Inga djupdykningar än.</p>}
+  {
+    dagar.map((g) => (
+      <section class="sektion">
+        <h2>{kortAr(g.datum)}</h2>
+        <ul class="fs-lista">
+          {g.poster.map((n) => {
+            const x = lage(n.data.bolag);
+            return (
+              <li>
+                <p class="fs-rad">
+                  <a class="fs-namn" href={`/djupdykning/${n.id}/`}>
+                    {n.data.namn}
+                  </a>{' '}
+                  <span class:list={['tagg', SLUTSATS_TAGG[n.data.slutsats]]}>{SLUTSATS[n.data.slutsats]}</span>
+                  {x && (
+                    <span class="meta">
+                      {' '}
+                      · på listan: {STEG[x.steg]}
+                      {x.steg === 'djup' && x.dom ? `, min dom: ${DOM[x.dom]}` : ''}
+                    </span>
+                  )}
+                </p>
+                <p class="fs-sammanfattning">{n.data.sammanfattning}</p>
+                {n.data.svar && <p class="fs-svar meta">Svaret på min fråga: {n.data.svar}</p>}
+                {(n.data.forvantad || n.data.uppsida || n.data.nedsida) && (
+                  <p class="meta sans fs-tal">
+                    {[n.data.forvantad && `Basfall: ${n.data.forvantad}`, n.data.uppsida && `Uppsida: ${n.data.uppsida}`, n.data.nedsida && `Nedsida: ${n.data.nedsida}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))
+  }
+  </div>
+  </div>
+</Base>
+
+<style>
+  .slutsatser {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+  }
+  .fs-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .fs-lista li {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0 12px;
+  }
+  .fs-rad {
+    margin: 0;
+    font-family: var(--sans);
+  }
+  .fs-namn {
+    font-weight: 600;
+    font-size: 1.02rem;
+  }
+  .fs-sammanfattning {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+  }
+  .fs-svar {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+  }
+  .fs-tal {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+  }
+</style>

@@ -1,0 +1,163 @@
+# Global Trends: Swedbank Robur Global Trends – tematisk global aktiefond (jämförelseindex MSCI World Net) som jag medförvaltar.
+namn: Global Trends
+beskrivning: Swedbank Robur Global Trends – tematisk global aktiefond (jämförelseindex MSCI World Net) som jag medförvaltar.
+index: MSCI ACWI
+per: 2026-09-30
+not: 'Startbild ur fondbolagets offentliga kvartalsrapportering av innehaven per 30 september 2026 (publicerad 14 oktober
+  2026): bara de största innehaven, cirka 40 procent av fonden. Bolagen utan vikt är köpta första halvåret 2026 enligt halvårsredogörelsen.
+  Ersätt med hela bilden – "här är innehaven i Global Trends".'
+innehav:
+- id: nvidia
+  bolag: Nvidia
+  ticker: NVDA
+  bors: Nasdaq
+  vikt: 6.63
+  vikt_text: 6,63 %
+  sektor: IT – halvledare (AI-acceleratorer)
+  drivare: 'Datacenterinvesteringarna hos de stora molnbolagen, nya plattformar och exportregler. Peers: AMD, Broadcom'
+  bevakning: Datacenterintäkterna och guidningen, nästa plattform och exportreglerna mot Kina.
+  alias: []
+- id: alphabet
+  bolag: Alphabet
+  ticker: GOOGL
+  bors: Nasdaq
+  vikt: 5.12
+  vikt_text: 5,12 %
+  sektor: Kommunikationstjänster – sök, annonser och moln
+  drivare: 'Annonsmarknaden (Search, YouTube), Google Cloud och AI-investeringarna (capex, TPU). Peers: Meta, Microsoft, Amazon'
+  bevakning: AI-sökningens effekt på annonsintäkterna och Clouds marginal; capex-planen för 2027.
+  alias:
+  - Alphabet A
+  - Alphabet C
+  - Google
+- id: microsoft
+  bolag: Microsoft
+  ticker: MSFT
+  bors: Nasdaq
+  vikt: 5.01
+  vikt_text: 5,01 %
+  sektor: IT – mjukvara och moln
+  drivare: 'Azures tillväxt, Copilot och AI-kapaciteten, capex och marginaler. Peers: Alphabet, Amazon, Oracle'
+  bevakning: Azures tillväxt mot kapacitetstaket och avkastningen på AI-capex.
+  alias: []
+- id: tsmc
+  bolag: Taiwan Semiconductor Manufacturing
+  ticker: TSM
+  bors: NYSE (ADR) / Taiwan
+  vikt: 3.79
+  vikt_text: 3,79 %
+  sektor: IT – halvledartillverkning
+  drivare: 'AI-acceleratorernas efterfrågan på avancerade noder och packning (CoWoS), prissättning och kapacitetsutbyggnad.
+    Peers: Samsung Electronics, Intel'
+  bevakning: Månadsförsäljningen, CoWoS-kapaciteten och bruttomarginalen mot guidningen.
+  alias:
+  - TSMC
+  - Taiwan Semiconductor
+- id: apple
+  bolag: Apple
+  ticker: AAPL
+  bors: Nasdaq
+  vikt: 3.63
+  vikt_text: 3,63 %
+  sektor: IT – hårdvara och tjänster
+  drivare: 'iPhone-cykeln, tjänsteintäkterna, Kina och tullar, återköp. Peers: Samsung Electronics, Alphabet'
+  bevakning: iPhone-cykeln, tjänsterna och tullarna.
+  alias: []
+- id: amazon
+  bolag: Amazon.com
+  ticker: AMZN
+  bors: Nasdaq
+  vikt: 3.59
+  vikt_text: 3,59 %
+  sektor: Sällanköp – e-handel och moln
+  drivare: 'AWS tillväxt och marginal, capex och kassaflöde, e-handelns lönsamhet och annonser. Peers: Microsoft, Alphabet,
+    Walmart'
+  bevakning: AWS tillväxt och fritt kassaflöde efter de ökade investeringarna.
+  alias:
+  - Amazon
+- id: eli-lilly
+  bolag: Eli Lilly
+  ticker: LLY
+  bors: NYSE
+  vikt: 3.12
+  vikt_text: 3,12 %
+  sektor: Hälsovård – läkemedel
+  drivare: 'Fetma- och diabetesmedlen (tirzepatid, orforglipron), priser och kapacitet. Peers: Novo Nordisk'
+  bevakning: Volymerna för fetmamedlen, orforglipron och prispressen i USA.
+  alias:
+  - Lilly
+- id: amphenol
+  bolag: Amphenol
+  ticker: APH
+  bors: NYSE
+  vikt: 2.45
+  vikt_text: 2,45 %
+  sektor: IT – kontaktdon och kablage
+  drivare: 'Datacenter och AI-servrar, fordon och försvar, förvärv. Peers: TE Connectivity'
+  bevakning: Efterfrågan från AI-datacenter och marginalen.
+  alias: []
+- id: broadcom
+  bolag: Broadcom
+  ticker: AVGO
+  bors: Nasdaq
+  vikt: 2.37
+  vikt_text: 2,37 %
+  sektor: IT – halvledare och infrastrukturmjukvara
+  drivare: 'Egna AI-kretsar (ASIC) och nätverk till molnbolagen, VMware. Peers: Nvidia, Marvell, Arista Networks'
+  bevakning: AI-intäkterna och nya ASIC-kunder; rapporten i december.
+  alias: []
+- id: jpmorgan
+  bolag: JPMorgan Chase
+  ticker: JPM
+  bors: NYSE
+  vikt: 2.35
+  vikt_text: 2,35 %
+  sektor: Finans – bank
+  drivare: 'Räntenetto, kreditförluster, investmentbanking och handel, kapital och återköp. Peers: Bank of America, Citigroup'
+  bevakning: Räntenettot, kreditkvaliteten och kapitalregler (Basel).
+  alias:
+  - JPMorgan
+- id: waste-management
+  bolag: Waste Management
+  ticker: WM
+  bors: NYSE
+  vikt: 2.21
+  vikt_text: 2,21 %
+  sektor: Industri – avfallshantering
+  drivare: 'Priser och volymer, återvinning och biogas, Stericycle. Peers: Waste Connections, Republic Services'
+  bevakning: Prissättningen och kostnaderna, återvinningspriserna.
+  alias: []
+- id: sompo
+  bolag: Sompo Holdings
+  ticker: 8630.T
+  bors: Tokyo Stock Exchange
+  vikt: 2.01
+  vikt_text: 2,01 %
+  sektor: Finans – försäkring
+  drivare: 'Skadeförsäkringens priser och skador i Japan, utlandsverksamheten och kapitalåterföringen. Peers: Tokio Marine,
+    MS&AD'
+  bevakning: Premiehöjningar och kapitalåterföring.
+  alias:
+  - Sompo
+- id: iberdrola
+  bolag: Iberdrola
+  ticker: IBE.MC
+  bors: Bolsa de Madrid
+  vikt: null
+  vikt_text: –
+  sektor: Kraftförsörjning – el och elnät
+  drivare: 'Investeringarna i elnät (USA, Storbritannien, Spanien), reglerad avkastning och räntorna. Peers: National Grid,
+    Enel'
+  bevakning: Elnätsinvesteringarna och regleringen i USA och Storbritannien, räntorna.
+  alias: []
+- id: national-grid
+  bolag: National Grid
+  ticker: NG.L
+  bors: London Stock Exchange
+  vikt: null
+  vikt_text: –
+  sektor: Kraftförsörjning – elnät
+  drivare: 'Investeringsprogrammet i elnät (Storbritannien, USA), reglerad avkastning och finansiering. Peers: Iberdrola,
+    SSE'
+  bevakning: Investeringsplanen och finansieringen, regleringen i Storbritannien.
+  alias: []

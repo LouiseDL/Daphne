@@ -1,0 +1,610 @@
+---
+// Bevakningslistan: bolag jag följer utan att äga dem, grupperade efter vad de pekar på – peers, kunder och leverantörer
+// under sitt innehav, de indextunga bolagen per jämförelseindex, teman, möten och bolag som väntar på ett läge. Varje rad
+// har varför (mina ord, eller varifrån startlistans rad kommer), nivån, kursutvecklingen, multiplarna och nästa rapport ur
+// kursjobbet (bevakning/data/bevakningslista.yaml), och knappen Bevaka för att ändra eller ta bort. Logiken står i
+// src/lib/bevakningslista.ts; fälten i bevakningslista/_om-bevakningslistan.md.
+//
+// (src/lib/kluster.ts) med exponeringen per portfölj, medianerna och en graf per kluster; Tabell – alla bolag i en tabell.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import BevakaKnapp from '../components/BevakaKnapp.astro';
+import BevakaRuta from '../components/BevakaRuta.astro';
+import { data, kortAr, kort } from '../lib/data';
+import { analyslista } from '../lib/analyslista';
+import { moten } from '../lib/moten';
+import { bbg, bbgDag } from '../lib/bloomberg';
+import BevakningVyer from '../components/BevakningVyer.astro';
+import { byggVyer } from '../lib/kluster';
+import { bevakningslista, attSeOver, motesforberedelser, ROLL, ROLL_TILL, NIVA, MOT_INNEHAV, utvText, utvKlass, multipel, borsvardeText, type Bevakad, type Kursdata } from '../lib/bevakningslista';
+
+const d = await data();
+const L = await bevakningslista();
+const lista = L.lista;
+const attSe = await attSeOver();
+const agda = d.innehav.filter((i) => !i.data.salt);
+const innehavIds = new Set(agda.map((i) => i.data.bolag_id));
+const innehavNamn = new Map(agda.map((i) => [i.data.bolag_id, i.data.bolag]));
+const portfoljerFor = (id: string) => [...new Set(agda.filter((i) => i.data.bolag_id === id).map((i) => i.data.portfolj))];
+const paAnalyslistan = new Set((await analyslista()).filter((x) => x.steg === 'lista' || x.steg === 'djup').map((x) => x.id));
+const allaMoten = await moten();
+const forberedelser = await motesforberedelser();
+const motenFor = (id: string) => allaMoten.filter((m) => m.data.bolag.includes(id));
+const indexIds = new Set(L.index.map((x) => x.id));
+const tesNamn = new Map(d.teser.map((t) => [t.id, t.data.bolag ?? t.id]));
+const malNamn = (id: string) => innehavNamn.get(id) ?? L.index.find((x) => x.id === id)?.namn ?? tesNamn.get(id) ?? id;
+
+// Grupperna: under varje innehav (peers, kunder, leverantörer – och andra roller som pekar på innehavet), per index, och
+// rollerna utan innehav. Ett bolag kan stå i flera grupper.
+const perInnehav = new Map<string, Bevakad[]>();
+for (const b of lista) for (const t of b.till) if (innehavIds.has(t)) perInnehav.set(t, [...(perInnehav.get(t) ?? []), b]);
+const ordning = (a: Bevakad, b: Bevakad) => (a.niva === b.niva ? 0 : a.niva === 'noga' ? -1 : 1) || a.namn.localeCompare(b.namn, 'sv');
+const innehavGrupper = [...perInnehav.entries()]
+  .map(([id, bolag]) => ({ id, namn: innehavNamn.get(id) ?? id, portfoljer: portfoljerFor(id), bolag: bolag.sort(ordning), tal: L.innehavTal[id] ?? null }))
+  .sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+const indexGrupper = L.index.map((x) => {
+  const bolag = lista.filter((b) => b.till.includes(x.id));
+  // Indexets största bolag – också de jag äger – med vikten i index och i portföljen: att inte äga dem är också en position.
+  const vikter = Object.entries(x.vikter)
+    .map(([id, vikt]) => {
+      const pf = x.portfolj ? agda.find((i) => i.data.bolag_id === id && i.data.portfolj === x.portfolj) : undefined;
+      const b = bolag.find((y) => y.id === id) ?? null;
+      return { id, namn: b?.namn ?? innehavNamn.get(id) ?? id, vikt, egen: pf ? (pf.data.vikt ?? null) : 0, b, ager: Boolean(pf), tal: b?.tal ?? L.innehavTal[id] ?? null };
+    })
+    .sort((a, b) => b.vikt - a.vikt);
+  const iVikter = new Set(vikter.map((v) => v.id));
+  const ovriga = bolag.filter((b) => !iVikter.has(b.id)).sort((a, b) => (b.tal?.borsvarde ?? 0) - (a.tal?.borsvarde ?? 0) || a.namn.localeCompare(b.namn, 'sv'));
+  return { ...x, vikter, ovriga, antal: bolag.length };
+});
+const utanInnehav = (roll: Bevakad['roll']) => lista.filter((b) => b.roll === roll && !b.till.some((t) => innehavIds.has(t))).sort(ordning);
+const teman = utanInnehav('tema');
+const motesBolag = lista.filter((b) => b.roll === 'mote').sort(ordning);
+const lage = utanInnehav('lage');
+// Peers, kunder och leverantörer som inte pekar på något innehav nu (innehavet sålt) – och index utan indexet kvar.
+const ovriga = lista
+  .filter((b) => (MOT_INNEHAV.includes(b.roll) && !b.till.some((t) => innehavIds.has(t))) || (b.roll === 'index' && !b.till.some((t) => indexIds.has(t))))
+  .sort(ordning);
+const noga = lista.filter((b) => b.niva === 'noga').length;
+const egna = lista.filter((b) => !b.baraUtkast).length;
+const ejHittade = L.ejHittade.map((id) => lista.find((b) => b.id === id)).filter((b): b is Bevakad => Boolean(b));
+const viktText = (x: number | null) => (x == null ? '–' : `${x.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`);
+const aktivText = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+// Nästa rapport: dagen i kolumnen, rapporten (Q4 2026) när musen vilar på den – kolumnen är smal.
+const rapportText = (t: Kursdata | null) => (t?.rapport ? kort(new Date(`${t.rapport}T12:00:00Z`)) : '–');
+const kallaText = (b: Bevakad) =>
+  b.utkast?.kalla === 'drivare'
+    ? `Ur drivare${b.utkast.not ? ` – ${b.utkast.not}` : ''}`
+    : b.utkast?.kalla === 'index'
+      ? 'Indextung'
+      : b.utkast?.kalla === 'kluster'
+        ? `Claudes förslag${b.utkast.not ? ` – ${b.utkast.not}` : ''}`
+        : null;
+
+// ---------- Kluster och tabell (Visa som, src/components/BevakningVyer.astro) ----------
+const PORTF = (await data()).portfoljer.filter((p) => !p.data.avslutad).map((p) => ({ id: p.id, namn: p.data.namn }));
+const bevakadAv = new Map(lista.map((b) => [b.id, b]));
+const vyer = await byggVyer({
+  portfoljer: PORTF,
+  koppling: (id, ager) => {
+    if (ager.length) return `äger – ${ager.map((p) => p.namn).join(', ')}`;
+    const b = bevakadAv.get(id);
+    return b ? `${ROLL_TILL[b.roll]} ${b.till.map(malNamn).join(', ')}`.trim() : '';
+  },
+  href: (id) => `/bolag/${id}/`,
+});
+const forklaring =
+  'Ett kluster är bolag med samma ekonomi – samma kunder, samma cykel, samma sätt att tjäna pengar – innehaven och bolagen på listan tillsammans. Exponeringen är summan av innehavens vikter i varje portfölj; ett bolag står i högst två kluster och räknas då i båda, så summan över klustren blir mer än portföljen. Medianerna räknas över bolagen som har talet: P/E på Bloombergs estimat tolv månader fram, P/E mot bolagets egen median över tio år, FCF-yield efter aktiebaserad ersättning, ROIC i snitt de senaste åren och den väntade försäljningstillväxten. Faktorn är den i Portföljkonstruktion som klustret hänger på. Klustren står i bevakningslista/kluster.yaml och ändras i chatten (”lägg X i klustret Y”).';
+---
+<Base titel="Bevakningslistan" aktiv="bevakningslista" bred>
+  <div class="sektion-huvud">
+    <h1>Bevakningslistan</h1>
+    <BevakaKnapp />
+  </div>
+  <p class="sans bv-ingress">
+    <strong class="siffra">{lista.length}</strong> bolag jag följer utan att äga dem{noga > 0 && <> – <strong class="siffra">{noga}</strong> följs noga</>}.
+    {egna < lista.length && <span class="meta"> {lista.length - egna} står kvar som startlistans utkast utan mina ord – ✎ skriver varför.</span>}{' '}
+    <span class="meta">{L.uppdaterad ? `Siffrorna hämtade ${kortAr(L.uppdaterad)}.` : 'Siffrorna hämtas vid kursjobbets nästa körning.'}</span>
+  </p>
+  <SaRaknas rubrik="Om listan">
+    <p>
+      En lista, där varje bolag har en roll som pekar på något: <em>peer</em>, <em>kund</em> och <em>leverantör</em> står under innehavet de hör till, <em>indextung</em> under
+      jämförelseindexet (MSCI ACWI för Globalfond, OMXSPI för PA), och <em>tema</em>, <em>möte</em> och <em>väntar på läge</em> för sig. Ett bolag som pekar på flera
+      står under vart och ett. Varför står med mina ord; startlistan – peerna ur portföljfilernas drivare och de största bolagen i indexen, Claudes utkast 4 november 2026
+      – visar varifrån raden kommer tills jag skrivit något. <strong>Följ</strong> är kursen, rapportdagen och kursreaktionen, utan att-göra; <strong>följ noga</strong> gör
+      bolaget till nyckelpeer (◆) i morgonbriefen, där rapporter, vinstvarningar och bud alltid tas upp med read-across mot innehavet. P/E och EV/EBIT är Bloombergs estimat för de kommande tolv månaderna, ur screenfilen{bbgDag ? ` (sparad ${bbgDag})` : ' (inte inläst än)'}; saknas estimatet står Börsdatas tal för de senaste tolv månaderna i grå kursiv.
+      Utvecklingen, börsvärdet och nästa rapport hämtar kursjobbet ur Börsdata – ur Yahoo Finance för bolag Börsdata saknar.
+      Ett bolag utan aktivitet på ett halvår får frågan behåll eller ta bort på Att göra. Varje ändring är ett inlägg i dagboken; bolagssidan samlar mötena,
+      markeringarna och frågorna.
+    </p>
+  </SaRaknas>
+
+  <BevakningVyer vyer={vyer} portfoljer={PORTF} minne="noterat-bevakningslista-visa" forklaring={forklaring}>
+  {
+    attSe.length > 0 && (
+      <section slot="alltid" class="sektion bv-stada" data-grupp="alla">
+        <div class="sektion-huvud">
+          <h2>Behåll eller ta bort?</h2>
+          <span class="meta">{attSe.length} utan aktivitet på ett halvår</span>
+        </div>
+        <ul class="bv-rader">
+          {attSe.map(({ b, aktiv }) => (
+            <li class="bv-rad" data-bv-rad={b.id} data-klar={`bevakning:${b.id}`}>
+              <a class="bv-namn-l" href={`/bolag/${b.id}/`}>{b.namn}</a>
+              <span class="meta">{ROLL[b.roll]} · senast {kortAr(aktiv)}</span>
+              <BevakaKnapp bolag={b.id} namn={b.namn} bevakad={b} stil="liten" text="Behåll eller ta bort" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <nav class="bv-filter sans" aria-label="Visa" data-bv-filter>
+    <button type="button" class="aktiv" data-visa="alla">Alla <span class="antal">{lista.length}</span></button>
+    <button type="button" data-visa="innehav">Kopplade till innehaven <span class="antal">{innehavGrupper.length}</span></button>
+    <button type="button" data-visa="index">Indextunga</button>
+    {teman.length > 0 && <button type="button" data-visa="tema">Tema <span class="antal">{teman.length}</span></button>}
+    {motesBolag.length > 0 && <button type="button" data-visa="mote">Möten <span class="antal">{motesBolag.length}</span></button>}
+    {lage.length > 0 && <button type="button" data-visa="lage">Väntar på läge <span class="antal">{lage.length}</span></button>}
+    <button type="button" data-visa="noga">Följ noga <span class="antal">{noga}</span></button>
+  </nav>
+
+  <section class="sektion" data-grupp="innehav">
+    <div class="sektion-huvud">
+      <h2>Kopplade till innehaven</h2>
+      <span class="meta">peers, kunder och leverantörer under sitt innehav – följ noga först</span>
+    </div>
+    <div class="bv-kort-grid">
+      {
+        innehavGrupper.map((g) => (
+          <article class="bv-kort" data-bv-grupp={g.id}>
+            <header class="bv-kort-huvud">
+              <a class="bv-innehav" href={`/bolag/${g.id}/`}>{g.namn}</a>
+              {g.portfoljer.map((p) => <PortfoljMarke portfolj={p} />)}
+            </header>
+            <div class="bv-tabell" role="table" aria-label={`${g.namn} och bolagen kopplade till det`}>
+              <div class="bv-tr bv-th" role="row">
+                <span role="columnheader">Bolag</span>
+                <span role="columnheader" class="bv-tal">1 mån</span>
+                <span role="columnheader" class="bv-tal">I år</span>
+                <span role="columnheader" class="bv-tal">12 mån</span>
+                <span role="columnheader" class="bv-tal bv-multi" title="P/E på Bloombergs estimat för de kommande tolv månaderna; grå kursiv är Börsdatas tal för de senaste tolv">P/E 12 m</span>
+                <span role="columnheader" class="bv-tal bv-multi">EV/EBIT</span>
+                <span role="columnheader" class="bv-tal bv-rapp">Rapport</span>
+              </div>
+              <div class="bv-tr bv-tr--innehav" role="row">
+                <span role="cell" class="bv-cell-namn">{g.namn}</span>
+                <span role="cell" class:list={['bv-tal siffra', utvKlass(g.tal?.utv_1m)]}>{utvText(g.tal?.utv_1m)}</span>
+                <span role="cell" class:list={['bv-tal siffra', utvKlass(g.tal?.utv_ar)]}>{utvText(g.tal?.utv_ar)}</span>
+                <span role="cell" class:list={['bv-tal siffra', utvKlass(g.tal?.utv_12m)]}>{utvText(g.tal?.utv_12m)}</span>
+                <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(g.id)?.pe == null && g.tal?.pe != null }]} title={bbg(g.id)?.pe != null ? 'Bloombergs estimat, tolv månader fram' : g.tal?.pe != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(g.id)?.pe ?? g.tal?.pe)}</span>
+                <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(g.id)?.evebit == null && g.tal?.evebit != null }]} title={bbg(g.id)?.evebit != null ? 'Bloombergs estimat, tolv månader fram' : g.tal?.evebit != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(g.id)?.evebit ?? g.tal?.evebit)}</span>
+                <span role="cell" class="bv-tal bv-rapp meta" title={g.tal?.rapport_typ ?? undefined}>{rapportText(g.tal)}</span>
+              </div>
+              {g.bolag.map((b) => (
+                <div class="bv-tr bv-rad" role="row" data-bv-rad={b.id} data-roll={b.roll} data-niva={b.niva} data-namn={b.namn.toLowerCase()}>
+                  <span role="cell" class="bv-cell-namn">
+                    {b.niva === 'noga' && <span class="bv-noga" title="Följ noga – nyckelpeer i morgonbriefen">◆</span>}
+                    <a href={`/bolag/${b.id}/`}>{b.namn}</a>
+                    <BevakaKnapp bolag={b.id} namn={b.namn} bevakad={b} stil="ikon" />
+                    {b.roll !== 'peer' && <span class="bv-tagg">{ROLL[b.roll].toLowerCase()}</span>}
+                    {paAnalyslistan.has(b.id) && <span class="bv-tagg bv-tagg--lista" title="Står på analyslistan">analyslistan</span>}
+                    {!b.varfor && b.utkast?.not && <span class="bv-tagg">{b.utkast.not}</span>}
+                  </span>
+                  <span role="cell" class:list={['bv-tal siffra', utvKlass(b.tal?.utv_1m)]}>{utvText(b.tal?.utv_1m)}</span>
+                  <span role="cell" class:list={['bv-tal siffra', utvKlass(b.tal?.utv_ar)]}>{utvText(b.tal?.utv_ar)}</span>
+                  <span role="cell" class:list={['bv-tal siffra', utvKlass(b.tal?.utv_12m)]}>{utvText(b.tal?.utv_12m)}</span>
+                  <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(b.id)?.pe == null && b.tal?.pe != null }]} title={bbg(b.id)?.pe != null ? 'Bloombergs estimat, tolv månader fram' : b.tal?.pe != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(b.id)?.pe ?? b.tal?.pe)}</span>
+                  <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(b.id)?.evebit == null && b.tal?.evebit != null }]} title={bbg(b.id)?.evebit != null ? 'Bloombergs estimat, tolv månader fram' : b.tal?.evebit != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(b.id)?.evebit ?? b.tal?.evebit)}</span>
+                  <span role="cell" class="bv-tal bv-rapp meta" title={b.tal?.rapport_typ ?? undefined}>{rapportText(b.tal)}</span>
+                  {b.varfor && (
+                    <span role="cell" class="bv-varfor">
+                      <span class="citat">{b.varfor}</span>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  {
+    indexGrupper.map((x) => (
+      <section class="sektion" data-grupp="index">
+        <div class="sektion-huvud">
+          <h2>Indextunga i {x.namn}</h2>
+          {x.portfolj && <PortfoljMarke portfolj={x.portfolj} />}
+        </div>
+        {x.vikter.length > 0 && (
+          <p class="meta sans bv-kalla">
+            Indexvikt ur {x.url ? <a href={x.url}>{x.kalla ?? 'källan'}</a> : (x.kalla ?? 'källan')}
+            {x.per && <> ({kortAr(x.per)})</>}. Aktiv vikt = vikten i portföljen minus vikten i index, i procentenheter – att inte äga dem är också en position.
+          </p>
+        )}
+        {!x.vikter.length && x.kalla && <p class="meta sans bv-kalla">{x.kalla}.</p>}
+        <div class="bv-tabell bv-tabell--index" role="table" aria-label={`Indextunga bolag i ${x.namn}`}>
+          <div class="bv-tr bv-th" role="row">
+            <span role="columnheader">Bolag</span>
+            <span role="columnheader" class="bv-tal">{x.vikter.length ? 'I index' : 'Börsvärde'}</span>
+            <span role="columnheader" class="bv-tal">{x.vikter.length ? 'Aktiv' : '1 mån'}</span>
+            <span role="columnheader" class="bv-tal">I år</span>
+            <span role="columnheader" class="bv-tal">12 mån</span>
+            <span role="columnheader" class="bv-tal bv-multi" title="P/E på Bloombergs estimat för de kommande tolv månaderna; grå kursiv är Börsdatas tal för de senaste tolv">P/E 12 m</span>
+            <span role="columnheader" class="bv-tal bv-rapp">Rapport</span>
+          </div>
+          {x.vikter.map((v) => (
+            <div class="bv-tr bv-rad" role="row" data-bv-rad={v.b?.id} data-roll={v.b?.roll ?? 'innehav'} data-niva={v.b?.niva ?? ''} data-namn={v.namn.toLowerCase()}>
+              <span role="cell" class="bv-cell-namn">
+                {v.b?.niva === 'noga' && <span class="bv-noga">◆</span>}
+                <a href={`/bolag/${v.id}/`}>{v.namn}</a>
+                {v.b && <BevakaKnapp bolag={v.b.id} namn={v.b.namn} bevakad={v.b} stil="ikon" />}
+                {v.ager && <span class="bv-tagg bv-tagg--ager">äger</span>}
+              </span>
+              <span role="cell" class="bv-tal siffra">{viktText(v.vikt)}</span>
+              <span role="cell" class:list={['bv-tal siffra', v.egen != null && v.egen - v.vikt < 0 ? 'neg' : 'pos']} title={v.egen != null ? `${viktText(v.egen)} i portföljen` : undefined}>
+                {v.egen != null ? aktivText(v.egen - v.vikt) : '–'}
+              </span>
+              <span role="cell" class:list={['bv-tal siffra', utvKlass(v.tal?.utv_ar)]}>{utvText(v.tal?.utv_ar)}</span>
+              <span role="cell" class:list={['bv-tal siffra', utvKlass(v.tal?.utv_12m)]}>{utvText(v.tal?.utv_12m)}</span>
+              <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(v.id)?.pe == null && v.tal?.pe != null }]} title={bbg(v.id)?.pe != null ? 'Bloombergs estimat, tolv månader fram' : v.tal?.pe != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(v.id)?.pe ?? v.tal?.pe)}</span>
+              <span role="cell" class="bv-tal bv-rapp meta" title={v.tal?.rapport_typ ?? undefined}>{rapportText(v.tal)}</span>
+            </div>
+          ))}
+          {x.ovriga.map((b) => (
+            <div class="bv-tr bv-rad" role="row" data-bv-rad={b.id} data-roll={b.roll} data-niva={b.niva} data-namn={b.namn.toLowerCase()}>
+              <span role="cell" class="bv-cell-namn">
+                {b.niva === 'noga' && <span class="bv-noga">◆</span>}
+                <a href={`/bolag/${b.id}/`}>{b.namn}</a>
+                <BevakaKnapp bolag={b.id} namn={b.namn} bevakad={b} stil="ikon" />
+                {b.roll !== 'index' && <span class="bv-tagg">{ROLL[b.roll].toLowerCase()}</span>}
+              </span>
+              <span role="cell" class="bv-tal siffra">{x.vikter.length ? '–' : borsvardeText(b.tal?.borsvarde, b.tal?.valuta)}</span>
+              <span role="cell" class:list={['bv-tal siffra', x.vikter.length ? '' : utvKlass(b.tal?.utv_1m)]}>{x.vikter.length ? '–' : utvText(b.tal?.utv_1m)}</span>
+              <span role="cell" class:list={['bv-tal siffra', utvKlass(b.tal?.utv_ar)]}>{utvText(b.tal?.utv_ar)}</span>
+              <span role="cell" class:list={['bv-tal siffra', utvKlass(b.tal?.utv_12m)]}>{utvText(b.tal?.utv_12m)}</span>
+              <span role="cell" class:list={['bv-tal siffra bv-multi', { 'bv-bakat': bbg(b.id)?.pe == null && b.tal?.pe != null }]} title={bbg(b.id)?.pe != null ? 'Bloombergs estimat, tolv månader fram' : b.tal?.pe != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>{multipel(bbg(b.id)?.pe ?? b.tal?.pe)}</span>
+              <span role="cell" class="bv-tal bv-rapp meta" title={b.tal?.rapport_typ ?? undefined}>{rapportText(b.tal)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+
+  {
+    [
+      { id: 'tema', namn: 'Tema', text: 'bolag som säger något om en tes eller ett tema', bolag: teman },
+      { id: 'mote', namn: 'Möten', text: 'bolag jag träffar utan annan koppling – mötena och förberedelserna står på bolagssidan', bolag: motesBolag },
+      { id: 'lage', namn: 'Väntar på läge', text: 'bolag jag vill äga till rätt pris eller efter en händelse – varför står vad jag väntar på', bolag: lage },
+      { id: 'ovriga', namn: 'Övriga', text: 'kopplade till ett innehav som sålts, eller till ett index som inte längre följs', bolag: ovriga },
+    ]
+      .filter((g) => g.bolag.length > 0)
+      .map((g) => (
+        <section class="sektion" data-grupp={g.id === 'ovriga' ? 'alla' : g.id}>
+          <div class="sektion-huvud">
+            <h2>{g.namn}</h2>
+            <span class="meta">{g.text}</span>
+          </div>
+          <ul class="bv-rader">
+            {g.bolag.map((b) => {
+              const m = motenFor(b.id);
+              const f = forberedelser.find((x) => x.data.bolag === b.id);
+              const kvar = m.reduce((s, x) => s + (x.data.fragor_kvar?.length ?? 0), 0);
+              return (
+                <li class="bv-rad bv-rad--lista" data-bv-rad={b.id} data-roll={b.roll} data-niva={b.niva} data-namn={b.namn.toLowerCase()}>
+                  <div class="bv-rad-huvud">
+                    {b.niva === 'noga' && <span class="bv-noga">◆</span>}
+                    <a class="bv-namn-l" href={`/bolag/${b.id}/`}>{b.namn}</a>
+                    {b.till.length > 0 && <span class="meta">{b.till.map(malNamn).join(', ')}</span>}
+                    <span class="meta" data-bv-nivavisa>{NIVA[b.niva]}</span>
+                    <span class:list={['siffra', utvKlass(b.tal?.utv_ar)]} title="I år">{b.tal ? `I år ${utvText(b.tal.utv_ar)}` : ''}</span>
+                    {m.length > 0 && (
+                      <span class="meta">
+                        senaste möte {kortAr(m[0].data.datum)}{kvar > 0 && <> · {kvar === 1 ? 'en fråga kvar' : `${kvar} frågor kvar`}</>}
+                      </span>
+                    )}
+                    {f && <a class="meta" href={`/bolag/${b.id}/#moten`}>förberett {kort(f.data.datum)}</a>}
+                    <BevakaKnapp bolag={b.id} namn={b.namn} bevakad={b} stil="liten" />
+                  </div>
+                  {b.varfor ? <p class="rad-text citat">{b.varfor}</p> : kallaText(b) && <p class="rad-text meta">{kallaText(b)}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+  }
+
+  </BevakningVyer>
+
+  {
+    ejHittade.length > 0 && (
+      <section class="sektion" data-grupp="alla">
+        <div class="sektion-huvud">
+          <h2>Saknar kurs</h2>
+          <span class="meta">kursjobbet hittade dem inte – sätt Yahoo-tickern med Ändra</span>
+        </div>
+        <p class="sans bv-saknas">
+          {ejHittade.map((b, i) => (
+            <>
+              {i > 0 && ', '}
+              <a href={`/bolag/${b.id}/`}>{b.namn}</a> <span class="meta">({[b.ticker ?? 'ingen ticker', b.utkast?.not].filter(Boolean).join(' · ')})</span>
+            </>
+          ))}
+        </p>
+      </section>
+    )
+  }
+
+  {
+    L.borttagna.length > 0 && (
+      <details class="sektion bv-borttagna" data-grupp="alla">
+        <summary>
+          <h2>Borttagna <span class="antal">{L.borttagna.length}</span></h2>
+        </summary>
+        <ul class="bv-rader">
+          {L.borttagna.map((b) => (
+            <li class="bv-rad--lista">
+              <a href={`/bolag/${b.id}/`}>{b.namn}</a> <span class="meta">borttagen {kortAr(b.senaste)}</span>
+              {b.senastePost && !b.senastePost.data.utan_ord && <span class="citat"> – {b.varfor}</span>}
+              <BevakaKnapp bolag={b.id} namn={b.namn} bevakad={null} stil="liten" text="Lägg tillbaka" forslag={{ roll: b.roll, till: b.till }} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
+
+  <BevakaRuta />
+</Base>
+
+<script>
+  // Filtret och sökningen: grupperna och raderna döljs i webbläsaren; ingenting sparas.
+  const nav = document.querySelector<HTMLElement>('[data-bv-filter]');
+  const sok = document.querySelector<HTMLInputElement>('[data-bv-sok]');
+  let visa = 'alla';
+  function filtrera() {
+    const q = (sok?.value ?? '').trim().toLowerCase();
+    for (const s of document.querySelectorAll<HTMLElement>('section[data-grupp], details[data-grupp]')) {
+      const g = s.dataset.grupp!;
+      const iGrupp = visa === 'alla' || visa === 'noga' || g === visa || (g === 'alla' && visa === 'alla');
+      let synliga = 0;
+      for (const r of s.querySelectorAll<HTMLElement>('.bv-rad')) {
+        const ok = (visa !== 'noga' || r.dataset.niva === 'noga') && (!q || (r.dataset.namn ?? '').includes(q));
+        r.hidden = !ok;
+        if (ok) synliga++;
+      }
+      for (const k of s.querySelectorAll<HTMLElement>('.bv-kort')) {
+        const namn = k.querySelector('.bv-innehav')?.textContent?.toLowerCase() ?? '';
+        const rader = [...k.querySelectorAll<HTMLElement>('.bv-rad')];
+        const traffInnehav = Boolean(q) && namn.includes(q);
+        if (traffInnehav) for (const r of rader) if (visa !== 'noga' || r.dataset.niva === 'noga') r.hidden = false;
+        k.hidden = !rader.some((r) => !r.hidden);
+      }
+      s.hidden = !iGrupp || ((visa === 'noga' || q) && synliga === 0 && !s.querySelector('.bv-kort:not([hidden])'));
+    }
+  }
+  nav?.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('button[data-visa]') : null;
+    if (!b) return;
+    visa = b.dataset.visa!;
+    for (const x of nav.querySelectorAll('button[data-visa]')) x.classList.toggle('aktiv', x === b);
+    filtrera();
+  });
+  sok?.addEventListener('input', filtrera);
+</script>
+
+<style>
+  .bv-ingress {
+    margin: 0.2rem 0 0.6rem;
+    font-size: 0.95rem;
+  }
+  .bv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 1rem 0 0.4rem;
+    font-size: 0.84rem;
+  }
+  .bv-filter button {
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink-2);
+    padding: 2px 11px;
+    cursor: pointer;
+  }
+  .bv-filter button.aktiv {
+    border-color: var(--gron);
+    background: var(--gron);
+    color: #fff;
+  }
+  .bv-filter .antal {
+    opacity: 0.7;
+    margin-left: 2px;
+  }
+  .bv-filter .aktiv .antal {
+    color: inherit;
+  }
+  .bv-tagg {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 6px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .bv-tagg--lista {
+    color: var(--massing-text);
+    border-color: var(--massing);
+  }
+  .bv-tagg--ager {
+    color: var(--gron);
+    border-color: var(--gron);
+  }
+  .bv-sok {
+    font: inherit;
+    margin-left: auto;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    min-width: 11rem;
+    background: #fff;
+  }
+  .bv-kort-grid {
+    display: grid;
+    gap: 1.1rem 2rem;
+  }
+  @media screen and (min-width: 1100px) {
+    .bv-kort-grid {
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+  }
+  .bv-kort {
+    border-top: 2px solid var(--ink);
+    padding-top: 6px;
+    min-width: 0;
+  }
+  .bv-kort-huvud {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--sans);
+  }
+  .bv-innehav {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--mark);
+    padding: 0 3px;
+    border-radius: 2px;
+    text-decoration: none;
+  }
+  .bv-tabell {
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    margin-top: 4px;
+  }
+  .bv-tr {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) repeat(3, 4.2rem) repeat(2, 3.6rem) 4.2rem;
+    gap: 2px 8px;
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bv-tabell--index .bv-tr {
+    grid-template-columns: minmax(8rem, 1fr) repeat(4, 4.6rem) 3.6rem 4.2rem;
+  }
+  .bv-th {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+    border-bottom-color: var(--line-strong);
+  }
+  .bv-tr--innehav {
+    font-weight: 600;
+  }
+  .bv-tal {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .bv-cell-namn {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    align-items: baseline;
+  }
+  .bv-cell-namn a {
+    color: var(--ink);
+  }
+  .bv-varfor {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    padding: 0 0 2px;
+  }
+  .bv-varfor .citat {
+    font-family: var(--serif);
+    font-size: 0.86rem;
+  }
+  .bv-noga {
+    color: var(--massing-text);
+    font-size: 0.8em;
+  }
+  .bv-rader {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .bv-rader > li {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bv-rad-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    align-items: baseline;
+  }
+  .bv-namn-l {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .bv-rad--lista .rad-text {
+    margin: 2px 0 0;
+  }
+  .bv-stada .bv-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+  }
+  .bv-kalla {
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+  }
+  .bv-saknas {
+    font-size: 0.86rem;
+  }
+  .bv-borttagna summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .bv-borttagna summary h2 {
+    display: inline;
+  }
+  @media screen and (max-width: 640px) {
+    .bv-tr {
+      grid-template-columns: minmax(6rem, 1fr) repeat(3, 3.9rem);
+    }
+    .bv-tabell--index .bv-tr {
+      grid-template-columns: minmax(6rem, 1fr) repeat(4, 3.9rem);
+    }
+    .bv-multi,
+    .bv-rapp {
+      display: none;
+    }
+    .bv-sok {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+  .bv-bakat {
+    color: var(--grey);
+    font-style: italic;
+  }
+</style>

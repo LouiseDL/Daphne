@@ -1,0 +1,470 @@
+---
+// Ett kvartals bokslut, per portfölj: resultatets källor, korgarna, affärerna (per sort, övertygelse, risk/reward och
+// Varför nu), försäljningarna mot det behållna, kvartalets lärdomar och jämförelsen med kvartalet före.
+import Base from '../../layouts/Base.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { url, kort, kortAr, VARFOR } from '../../lib/data';
+import { bokslut, foregaende, type Grupp, type PortfoljBokslut } from '../../lib/bokslut';
+import { BEDOMNING_KORT, BEDOMNING_KLASS } from '../../lib/lardomar';
+import { KATEGORI } from '../../lib/skicklighet';
+
+export async function getStaticPaths() {
+  const B = await bokslut();
+  return B.kvartal.map((k) => ({ params: { kvartal: `${k.ar}-q${k.q}` } }));
+}
+
+const { kvartal: param } = Astro.params;
+const B = await bokslut();
+const k = B.kvartal.find((x) => `${x.ar}-q${x.q}` === param)!;
+const i = B.kvartal.indexOf(k);
+const nyare = i > 0 ? B.kvartal[i - 1] : null;
+const aldre = B.kvartal[i + 1] ?? null;
+const sektioner = B.portfoljer
+  .map((p) => ({ p, b: (B.per.get(p.id) ?? []).find((x) => x.kvartal.id === k.id) ?? null, lista: B.per.get(p.id) ?? [] }))
+  .filter((x): x is { p: (typeof B.portfoljer)[number]; b: PortfoljBokslut; lista: PortfoljBokslut[] } => x.b !== null);
+
+const pe = (x: number | null | undefined) =>
+  x == null ? '–' : `${Math.abs(x) < 0.05 ? '±' : x > 0 ? '+' : '−'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} pe`;
+const proc = (x: number | null | undefined) =>
+  x == null ? '–' : `${Math.abs(x) < 0.05 ? '±' : x > 0 ? '+' : '−'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+const andel = (x: number) => `${x.toLocaleString('sv-SE', { maximumFractionDigits: 0 })} %`;
+const klass = (x: number | null | undefined) => (x == null || Math.abs(x) < 0.05 ? undefined : x > 0 ? 'pos' : 'neg');
+const traff = (g: Grupp['slut']) => (g.n ? (g.n < 10 ? `${g.traffar} av ${g.n}` : `${Math.round((g.hitRate ?? 0) * 100)} %`) : '–');
+
+// Staplarna för resultatets källor: samma skala inom portföljen, noll i mitten.
+function kallor(b: PortfoljBokslut) {
+  const n = b.niva!;
+  const rader = [
+    { namn: 'Val av bolag', varde: n.val, text: 'Innehaven lika viktade mot index' },
+    { namn: 'Storlek', varde: n.storlek, text: 'Viktat mot likaviktat' },
+    { namn: 'Mot index', varde: n.mot, text: 'Portföljen viktad mot index', summa: true },
+  ];
+  const max = Math.max(1, ...rader.map((r) => Math.abs(r.varde ?? 0)));
+  const skala = Math.ceil(max / 2) * 2;
+  return rader.map((r) => ({
+    ...r,
+    stil: r.varde == null ? '' : `${r.varde >= 0 ? 'left:50%' : `left:${(50 - (Math.abs(r.varde) / skala) * 50).toFixed(2)}%`};width:${Math.max(0.5, (Math.abs(r.varde) / skala) * 50).toFixed(2)}%`,
+  }));
+}
+const slutText = (b: PortfoljBokslut) => (b.kvartal.pagaende ? 'hittills i kvartalet' : 'till kvartalets slut');
+const datumText = (d: Date) => kortAr(d);
+---
+<Base titel={`Bokslut ${k.namn}`} aktiv="bokslut" bred>
+  <p class="sans tillbaka"><a href="/bokslut/">Bokslut</a></p>
+  <h1>
+    Bokslut {k.namn}
+    {k.pagaende && <span class="tagg tagg--bevaka">pågår</span>}
+  </h1>
+  <nav class="bladdra sans" aria-label="Kvartalen">
+    {aldre ? <a href={aldre.href}>← {aldre.namn}</a> : <span />}
+    <span class="hopp">
+      {sektioner.map((s) => (
+        <a href={`#${s.p.id}`}>{s.p.namn}</a>
+      ))}
+    </span>
+    {nyare ? <a href={nyare.href}>{nyare.namn} →</a> : <span />}
+  </nav>
+
+  {
+    sektioner.map(({ p, b, lista }) => {
+      const forra = foregaende(lista, k);
+      return (
+        <section class="sektion portfolj" id={p.id}>
+          <div class="sektion-huvud">
+            <h2>{p.namn}</h2>
+            <span class="antal">
+              mot {p.indexNamn || 'index'} · {kort(b.fran)}–{b.niva ? kort(b.niva.till) : kort(b.kvartal.slut)}
+            </span>
+          </div>
+
+          <h3>Resultatets källor</h3>
+          {b.niva ? (
+            <>
+              {/* prettier-ignore */}
+              <p class="sammanfattning">Portföljen <strong class={klass(b.niva.avk)}>{proc(b.niva.avk)}</strong>{b.niva.index !== null ? <>, {p.indexNamn} {proc(b.niva.index)}: <strong class={klass(b.niva.mot)}>{pe(b.niva.mot)}</strong> mot index.</> : '.'} Innehaven lika viktade: {proc(b.niva.likaviktat)}.</p>
+              <div class="kallor sans" role="img" aria-label={`Val av bolag ${pe(b.niva.val)}, storlek ${pe(b.niva.storlek)}, mot index ${pe(b.niva.mot)}`}>
+                {kallor(b).map((r) => (
+                  <div class:list={['kalla-rad', { summa: r.summa }]}>
+                    <span class="kalla-namn">
+                      {r.namn}
+                      <span class="kalla-hjalp">{r.text}</span>
+                    </span>
+                    <span class="kalla-stapel">
+                      <span class="mitt" />
+                      {r.varde != null && <span class:list={['fyll', (r.varde ?? 0) >= 0 ? 'fyll--pos' : 'fyll--neg']} style={r.stil} title={`${r.namn}: ${pe(r.varde)}`} />}
+                    </span>
+                    <span class:list={['kalla-tal', 'siffra', klass(r.varde)]}>{pe(r.varde)}</span>
+                  </div>
+                ))}
+              </div>
+              <p class="meta kalla-fot">
+                {b.niva.kallaText} {b.niva.antal} innehav med kurser ({andel(b.niva.tackning * 100)} av vikten).
+                {b.niva.indexSlut && ` ${p.indexNamn} finns till ${datumText(b.niva.till)} – kvartalet räknas dit.`}
+                {b.niva.index === null && ` ${p.indexNamn || 'Index'} saknas för perioden – bara storleken går att räkna.`}
+              </p>
+
+              {b.niva.korgar.length > 1 && (
+                <div class="tabell-ram">
+                  <table class="tabell">
+                    <thead>
+                      <tr>
+                        <th>Korg</th>
+                        <th class="num">Innehav</th>
+                        <th class="num">Andel</th>
+                        <th class="num">Avkastning</th>
+                        <th class="num">Mot index</th>
+                        <th class="num">Bidrag</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {b.niva.korgar.map((g) => (
+                        <tr>
+                          <td>{g.namn}</td>
+                          <td class="num siffra">{g.antal}</td>
+                          <td class="num siffra">{andel(g.andel)}</td>
+                          <td class:list={['num', 'siffra', klass(g.avk)]}>{proc(g.avk)}</td>
+                          <td class:list={['num', 'siffra', klass(g.mot)]}>{pe(g.mot)}</td>
+                          <td class:list={['num', 'siffra', klass(g.bidrag)]}>{pe(g.bidrag)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {(b.niva.basta.length > 0 || b.niva.samsta.length > 0) && (
+                <div class="bast-samst sans">
+                  {b.niva.basta.length > 0 && (
+                    <p>
+                      <span class="etikett">Bidrog mest</span>{' '}
+                      {b.niva.basta.map((x, j) => (
+                        <>
+                          {j > 0 && ' · '}
+                          <a href={url.bolag(x.id)}>{x.namn}</a> <span class="pos siffra">{pe(x.bidrag)}</span>
+                        </>
+                      ))}
+                    </p>
+                  )}
+                  {b.niva.samsta.length > 0 && (
+                    <p>
+                      <span class="etikett">Drog ned</span>{' '}
+                      {b.niva.samsta.map((x, j) => (
+                        <>
+                          {j > 0 && ' · '}
+                          <a href={url.bolag(x.id)}>{x.namn}</a> <span class="neg siffra">{pe(x.bidrag)}</span>
+                        </>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <p class="meta">{b.utanNiva}</p>
+          )}
+
+          <h3>Affärerna</h3>
+          {b.affarer.length === 0 ? (
+            <p class="meta">Inga affärer i Beslutsloggen i kvartalet.</p>
+          ) : (
+            <>
+              {/* prettier-ignore */}
+              <p class="sammanfattning">{b.affarer.length} {b.affarer.length === 1 ? 'affär' : 'affärer'}. Mot index {slutText(b)}: <strong>{traff(b.slut)}</strong> rätt, snitt <strong class={klass(b.slut.snitt)}>{pe(b.slut.snitt)}</strong>{b.slut.payoff !== null ? `, payoff ${b.slut.payoff.toLocaleString('sv-SE', { maximumFractionDigits: 2 })}.` : '.'}{!b.kvartal.pagaende && b.nu.n > 0 && <> Hittills: {traff(b.nu)} rätt, snitt <span class={klass(b.nu.snitt)}>{pe(b.nu.snitt)}</span>.</>}</p>
+              <div class="tabeller">
+                {[
+                  { rubrik: 'Sort', grupper: b.perKategori },
+                  { rubrik: 'Övertygelse', grupper: b.perOvertygelse },
+                  ...(b.perRiskReward.length ? [{ rubrik: 'Risk/reward', grupper: b.perRiskReward }] : []),
+                  ...(b.perVarfor.length ? [{ rubrik: 'Varför nu', grupper: b.perVarfor }] : []),
+                ].map((t) => (
+                  <div class="tabell-ram">
+                    <table class="tabell grupper">
+                      <thead>
+                        <tr>
+                          <th>{t.rubrik}</th>
+                          <th class="num">Antal</th>
+                          <th class="num">Rätt</th>
+                          <th class="num">{b.kvartal.pagaende ? 'Snitt' : 'Till slutet'}</th>
+                          {!b.kvartal.pagaende && <th class="num">Hittills</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {t.grupper.map((g) => (
+                          <tr>
+                            <td>{g.namn}</td>
+                            <td class="num siffra">{g.n}</td>
+                            <td class="num siffra">{traff(g.slut)}</td>
+                            <td class:list={['num', 'siffra', klass(g.slut.snitt)]}>{pe(g.slut.snitt)}</td>
+                            {!b.kvartal.pagaende && <td class:list={['num', 'siffra', klass(g.nu.snitt)]}>{pe(g.nu.snitt)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+              <ul class="fynd sans">
+                {b.overtygelseLonar.skillnad !== null && (
+                  // prettier-ignore
+                  <li><strong>Lönar sig hög övertygelse?</strong> Affärerna med övertygelse 4–5 har hittills gått <span class={klass(b.overtygelseLonar.skillnad)}>{pe(Math.abs(b.overtygelseLonar.skillnad)).replace(/^[+−±]/, '')}</span> {b.overtygelseLonar.skillnad >= 0 ? 'bättre' : 'sämre'} än de med 1–3, mot index ({b.overtygelseLonar.hog} mot {b.overtygelseLonar.lag} affärer){Math.min(b.overtygelseLonar.hog, b.overtygelseLonar.lag) < 5 || b.overtygelseLonar.hog + b.overtygelseLonar.lag < 20 ? ' – för få för att dra slutsatser än.' : '.'}</li>
+                )}
+                {b.forsaljningar.n > 0 && b.forsaljningar.nytta !== null && (
+                  // prettier-ignore
+                  <li><strong>Försäljningarna:</strong> det sålda har gått {pe(b.forsaljningar.sald)} mot index sedan försäljningen, de behållna innehaven {pe(b.forsaljningar.behallna)} – försäljningarna har {b.forsaljningar.nytta >= 0 ? 'gjort nytta' : 'kostat'}, <span class={klass(b.forsaljningar.nytta)}>{pe(b.forsaljningar.nytta)}</span> ({b.forsaljningar.n} {b.forsaljningar.n === 1 ? 'försäljning' : 'försäljningar'}).</li>
+                )}
+              </ul>
+              <details class="affarslista sans">
+                <summary>Alla affärer i kvartalet</summary>
+                <div class="tabell-ram">
+                  <table class="tabell">
+                    <thead>
+                      <tr>
+                        <th>Dag</th>
+                        <th>Bolag</th>
+                        <th>Sort</th>
+                        <th class="num">Övert.</th>
+                        <th>Varför nu</th>
+                        <th class="num">{b.kvartal.pagaende ? 'Hittills' : 'Till slutet'}</th>
+                        {!b.kvartal.pagaende && <th class="num">Hittills</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {b.affarer.map((a) => (
+                        <tr>
+                          <td class="siffra">
+                            <a href={url.beslut(a.id)}>{kort(a.datum)}</a>
+                          </td>
+                          <td>
+                            <a href={url.bolag(a.bolagId)}>{a.bolag}</a>
+                          </td>
+                          <td>{KATEGORI[a.kategori]}</td>
+                          <td class="num siffra">{a.overtygelse ?? '–'}</td>
+                          <td>{a.varfor ? VARFOR[a.varfor] : '–'}</td>
+                          <td class:list={['num', 'siffra', klass(a.tillSlut)]}>{pe(a.tillSlut)}</td>
+                          {!b.kvartal.pagaende && <td class:list={['num', 'siffra', klass(a.efter.nu === null ? null : a.typ === 'kop' ? a.efter.nu : -a.efter.nu)]}>{pe(a.efter.nu === null ? null : a.typ === 'kop' ? a.efter.nu : -a.efter.nu)}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </>
+          )}
+
+          <h3>Lärdomar i kvartalet</h3>
+          {b.lardomar.length === 0 ? (
+            <p class="meta">
+              Inga uppföljningar eller lärdomar skrevs i kvartalet. <a href="/lardomar/">Lärdomsbanken</a>
+            </p>
+          ) : (
+            <ul class="lardomar sans">
+              {b.lardomar.map((l) => (
+                <li>
+                  {l.bedomning && <span class:list={['tagg', BEDOMNING_KLASS[l.bedomning]]}>{BEDOMNING_KORT[l.bedomning]}</span>}{' '}
+                  <a href={`/lardomar/#${l.id}`}>{l.bolagNamn.join(', ') || 'Lärdom'}</a>: <span class:list={[{ citat: l.egen }]}>{l.mening}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {forra && (
+            <>
+              <h3>Mot kvartalet före</h3>
+              <div class="tabell-ram">
+                <table class="tabell jamfor">
+                  <thead>
+                    <tr>
+                      <th />
+                      <th class="num">{forra.kvartal.namn}</th>
+                      <th class="num">{b.kvartal.namn}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { namn: 'Mot index', a: forra.niva?.mot, b: b.niva?.mot },
+                      { namn: 'Val av bolag', a: forra.niva?.val, b: b.niva?.val },
+                      { namn: 'Storlek', a: forra.niva?.storlek, b: b.niva?.storlek },
+                      { namn: 'Snitt per affär', a: forra.slut.n ? forra.slut.snitt : null, b: b.slut.n ? b.slut.snitt : null },
+                    ].map((r) => (
+                      <tr>
+                        <td>{r.namn}</td>
+                        <td class:list={['num', 'siffra', klass(r.a)]}>{pe(r.a)}</td>
+                        <td class:list={['num', 'siffra', klass(r.b)]}>{pe(r.b)}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td>Affärer, rätt</td>
+                      <td class="num siffra">{forra.slut.n ? `${forra.slut.traffar} av ${forra.slut.n}` : '–'}</td>
+                      <td class="num siffra">{b.slut.n ? `${b.slut.traffar} av ${b.slut.n}` : '–'}</td>
+                    </tr>
+                    <tr>
+                      <td>Lärdomar</td>
+                      <td class="num siffra">{forra.lardomar.length}</td>
+                      <td class="num siffra">{b.lardomar.length}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <p class="meta portfolj-fot">
+            <PortfoljMarke portfolj={p.id} /> <a href="/skicklighet/">Skicklighet</a> mäter alla beslut över tid; <a href="/mojligheter/">Möjligheter</a> visar vad
+            innehaven förväntas ge framåt.
+          </p>
+        </section>
+      );
+    })
+  }
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  h1 .tagg {
+    font-size: 0.8rem;
+    vertical-align: middle;
+    margin-left: 6px;
+  }
+  .bladdra {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 0.9rem;
+    margin: 0.4rem 0 0.6rem;
+  }
+  .bladdra .hopp {
+    display: flex;
+    gap: 14px;
+  }
+  .portfolj h3 {
+    font-size: 1.1rem;
+    margin: 1.6rem 0 0.4rem;
+  }
+  .sammanfattning {
+    margin: 0.2rem 0 0.6rem;
+    max-width: var(--read);
+  }
+  .kallor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 40rem;
+  }
+  .kalla-rad {
+    display: grid;
+    grid-template-columns: minmax(8rem, 12rem) 1fr 5.5rem;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.88rem;
+  }
+  .kalla-rad.summa {
+    border-top: 1px solid var(--line-strong);
+    padding-top: 6px;
+    font-weight: 600;
+  }
+  .kalla-hjalp {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .kalla-stapel {
+    position: relative;
+    height: 16px;
+    background: var(--ground);
+    border-radius: 3px;
+  }
+  .kalla-stapel .mitt {
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    bottom: -2px;
+    width: 1px;
+    background: var(--line-strong);
+  }
+  .fyll {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    border-radius: 2px;
+  }
+  .fyll--pos {
+    background: var(--green);
+  }
+  .fyll--neg {
+    background: var(--red);
+  }
+  .kalla-tal {
+    text-align: right;
+  }
+  .kalla-fot {
+    max-width: var(--read);
+    margin-top: 0.5rem;
+  }
+  .num {
+    text-align: right;
+  }
+  .bast-samst {
+    font-size: 0.86rem;
+    margin-top: 0.6rem;
+  }
+  .bast-samst p {
+    margin: 0.2rem 0;
+  }
+  .etikett {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .tabeller {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+  .tabeller .tabell-ram {
+    flex: 1 1 21rem;
+  }
+  .grupper {
+    margin-bottom: 0.8rem;
+  }
+  .fynd {
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+    max-width: var(--read);
+  }
+  .fynd li {
+    margin: 0.35rem 0;
+  }
+  .affarslista summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-size: 0.9rem;
+  }
+  .lardomar {
+    list-style: none;
+    padding: 0;
+    font-size: 0.9rem;
+    max-width: var(--read);
+  }
+  .lardomar li {
+    margin: 0.35rem 0;
+  }
+  .jamfor {
+    max-width: 28rem;
+  }
+  .portfolj-fot {
+    margin-top: 1.2rem;
+  }
+  @media (max-width: 560px) {
+    .kalla-rad {
+      grid-template-columns: 7rem 1fr 4.6rem;
+    }
+    .bladdra {
+      flex-wrap: wrap;
+    }
+  }
+</style>

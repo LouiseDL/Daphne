@@ -1,0 +1,582 @@
+---
+// Lärdomar: lärdomsbanken – det jag tagit med mig från besluten, samlat och sorterat efter hur det gick och varför.
+// Lärdomarna kommer ur dagboken (uppföljningar och tankar märkta till lärdomsbanken), mina anteckningar (raderna som
+// börjar med "Lärdom:", sedan 17 november 2026) och Beslutsloggen (Claudes
+// lärdomar vid 3-månadersfacit); src/lib/lardomar.ts. Samma lärdomar visas i beslutsformuläret när ett beslut liknar
+// det de kom ur (src/lib/lardomsmatch.ts).
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import TextBilder from '../components/TextBilder.astro';
+import { url, kortAr, VARFOR, forfallnaUppfoljningar } from '../lib/data';
+import { storaUtfall, KATEGORI } from '../lib/skicklighet';
+import { konstruktion } from '../lib/konstruktion';
+import { lardomar, BEDOMNING, BEDOMNING_KORT, BEDOMNING_KLASS, type Bedomning, type Lardom } from '../lib/lardomar';
+
+const alla = await lardomar();
+const egna = alla.filter((l) => l.egen);
+const claudes = alla.filter((l) => !l.egen);
+const K = await konstruktion();
+const korgNamn = (k: string | null) => (k ? (K.namn.korgar.get(k) ?? k) : 'Utan korg');
+const stora = await storaUtfall();
+const forfallna = await forfallnaUppfoljningar();
+
+// Rutan: rätt eller fel, av rätt eller fel skäl – mina uppföljningar.
+const BED: Bedomning[] = ['ratt-ratt', 'ratt-fel', 'fel-ratt', 'fel-fel'];
+const antal = Object.fromEntries(BED.map((b) => [b, egna.filter((l) => l.bedomning === b).length])) as Record<Bedomning, number>;
+const bedomda = BED.reduce((s, b) => s + antal[b], 0);
+const tankar = egna.filter((l) => l.kalla === 'tanke').length;
+const urAnteckningar = egna.filter((l) => l.kalla === 'anteckning').length;
+
+// Mönstren: hur det gick per skäl till tidpunkten och per korg – när det finns något att jämföra.
+const medBeslut = egna.filter((l) => l.bedomning && l.beslut);
+const monsterVarfor = [...Object.keys(VARFOR), '']
+  .map((k) => ({ namn: k ? VARFOR[k] : 'Före Varför nu (till 30 okt 2026)', rader: medBeslut.filter((l) => (l.beslut!.varfor ?? '') === k) }))
+  .filter((g) => g.rader.length);
+const monsterKorg = [...new Set(medBeslut.map((l) => l.korg ?? ''))]
+  .map((k) => ({ namn: korgNamn(k || null), rader: medBeslut.filter((l) => (l.korg ?? '') === k) }))
+  .sort((a, b) => b.rader.length - a.rader.length);
+const visaMonster = medBeslut.length >= 5;
+
+const korgar = [...new Set(alla.map((l) => l.korg).filter((k): k is string => Boolean(k)))];
+const atgardText = (l: Lardom) => {
+  const b = l.beslut;
+  if (!b) return null;
+  const delar = [`${b.atgard || (b.typ === 'kop' ? 'Köp' : 'Försäljning')} ${kortAr(b.datum)}`];
+  if (b.kategori && !b.atgard) delar.push(KATEGORI[b.kategori]);
+  if (b.varfor) delar.push(`Varför nu: ${VARFOR[b.varfor] ?? b.varfor}`);
+  if (b.overtygelse) delar.push(`övertygelse ${b.overtygelse}`);
+  if (b.riskReward) delar.push(`risk/reward ${b.riskReward}`);
+  return delar.join(' · ');
+};
+const HORISONT: Record<string, string> = { '3m': '3 mån', '6m': '6 mån', '12m': '12 mån' };
+/** Procentenheter mot index: "+12,3 pe", med riktigt minustecken. */
+const peTal = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0pe`;
+const koHref = stora.length ? url.skriv({ typ: 'uppfoljning', utfall: stora[0].nyckel, ko: '1' }) : null;
+const forfallenHref = forfallna.length ? url.skriv({ typ: 'uppfoljning', avser: forfallna[0].id }) : null;
+---
+<Base titel="Lärdomar" aktiv="lardomar" bred>
+  <p class="sans tillbaka"><a href="/skicklighet/">Skicklighet</a></p>
+  <h1>Lärdomar</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Det jag tagit med mig från besluten. Varje uppföljning – ett beslut vars förväntan passerat sitt datum, eller ett stort utfall efter 3, 6 eller 12
+    månader – och varje tanke märkt <em>Till lärdomsbanken</em> hamnar här, med beslutets kännetecken. Samma lärdomar visas i beslutsformuläret när ett
+    nytt beslut liknar det de kom ur: samma bolag, samma skäl till tidpunkten, samma korg, värdedrivare eller bransch.
+  </p>
+  </SaRaknas>
+
+  {
+    (stora.length > 0 || forfallna.length > 0) && (
+      <section class="vantar sans">
+        <h2>Väntar på en lärdom</h2>
+        <ul>
+          {stora.length > 0 && (
+            <li>
+              <a href={koHref!}>
+                <strong>{stora.length}</strong> {stora.length === 1 ? 'stort utfall' : 'stora utfall'}
+              </a>{' '}
+              – beslut som gått mycket bättre eller sämre än index. Den viktigaste källan: hade du rätt, och av rätt skäl?
+            </li>
+          )}
+          {forfallna.length > 0 && (
+            <li>
+              <a href={forfallenHref!}>
+                <strong>{forfallna.length}</strong> {forfallna.length === 1 ? 'förväntan' : 'förväntningar'}
+              </a>{' '}
+              som passerat sitt datum utan uppföljning.
+            </li>
+          )}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Rätt eller fel – och av rätt skäl?</h2>
+      <span class="antal">
+        {egna.length} {egna.length === 1 ? 'lärdom' : 'lärdomar'} med mina ord{(tankar > 0 || urAnteckningar > 0) && ` (varav ${[tankar > 0 ? `${tankar} ur tankar` : '', urAnteckningar > 0 ? `${urAnteckningar} ur anteckningar` : ''].filter(Boolean).join(' och ')})`}{claudes.length > 0 && ` · ${claudes.length} ur facit`}
+      </span>
+    </div>
+    <div class="ruta-grid sans" role="group" aria-label="Uppföljningarna efter bedömning – tryck för att visa bara dem">
+      <span class="axel axel--topp">Av rätt skäl</span>
+      <span class="axel axel--topp2">Av fel skäl</span>
+      <span class="axel axel--sida">Rätt</span>
+      <button type="button" class="ruta ruta--ratt-ratt" data-filter="bed" data-varde="ratt-ratt" disabled={!antal['ratt-ratt']}>
+        <span class="tal">{antal['ratt-ratt']}</span>
+        <span class="namn">Rätt av rätt skäl</span>
+        <span class="hjalp">Skicklighet – gör om det</span>
+      </button>
+      <button type="button" class="ruta ruta--ratt-fel" data-filter="bed" data-varde="ratt-fel" disabled={!antal['ratt-fel']}>
+        <span class="tal">{antal['ratt-fel']}</span>
+        <span class="namn">Tur</span>
+        <span class="hjalp">Rätt utfall, fel skäl – lita inte på det</span>
+      </button>
+      <span class="axel axel--sida2">Fel</span>
+      <button type="button" class="ruta ruta--fel-ratt" data-filter="bed" data-varde="fel-ratt" disabled={!antal['fel-ratt']}>
+        <span class="tal">{antal['fel-ratt']}</span>
+        <span class="namn">Otur</span>
+        <span class="hjalp">Rätt resonemang, fel utfall – ändra inget i onödan</span>
+      </button>
+      <button type="button" class="ruta ruta--fel-fel" data-filter="bed" data-varde="fel-fel" disabled={!antal['fel-fel']}>
+        <span class="tal">{antal['fel-fel']}</span>
+        <span class="namn">Fel av fel skäl</span>
+        <span class="hjalp">Misstaget – här finns mest att lära</span>
+      </button>
+    </div>
+    {
+      bedomda === 0 && (
+        <p class="meta">
+          Inga uppföljningar ännu. Banken fylls när du följer upp ett stort utfall eller en förväntan som passerat sitt datum – och när du märker en tanke{' '}
+          <em>Till lärdomsbanken</em>. <a href={url.skriv({ typ: 'tanke' })}>Skriv en tanke →</a>
+        </p>
+      )
+    }
+  </section>
+
+  {
+    alla.length > 0 && (
+      <section class="sektion">
+        <div class="sektion-huvud">
+          <h2>Banken</h2>
+          <span class="antal" id="visas" />
+        </div>
+        <div class="filter sans" id="filter">
+          <div class="val-rad" role="group" aria-label="Källa">
+            <button type="button" class="chip" data-filter="kalla" data-varde="" aria-pressed="true">
+              Alla
+            </button>
+            <button type="button" class="chip" data-filter="kalla" data-varde="egen" aria-pressed="false">
+              Mina
+            </button>
+            {tankar > 0 && (
+              <button type="button" class="chip" data-filter="kalla" data-varde="tanke" aria-pressed="false">
+                Tankar
+              </button>
+            )}
+            {urAnteckningar > 0 && (
+              <button type="button" class="chip" data-filter="kalla" data-varde="anteckning" aria-pressed="false">
+                Anteckningar
+              </button>
+            )}
+            {claudes.length > 0 && (
+              <button type="button" class="chip" data-filter="kalla" data-varde="facit" aria-pressed="false">
+                Claudes vid facit
+              </button>
+            )}
+          </div>
+          <div class="val-rad" role="group" aria-label="Riktning">
+            <button type="button" class="chip" data-filter="typ" data-varde="" aria-pressed="true">
+              Köp och försäljningar
+            </button>
+            <button type="button" class="chip" data-filter="typ" data-varde="kop" aria-pressed="false">
+              Köp
+            </button>
+            <button type="button" class="chip" data-filter="typ" data-varde="salj" aria-pressed="false">
+              Försäljningar
+            </button>
+          </div>
+          {korgar.length > 1 && (
+            <div class="val-rad" role="group" aria-label="Korg">
+              <button type="button" class="chip" data-filter="korg" data-varde="" aria-pressed="true">
+                Alla korgar
+              </button>
+              {korgar.map((k) => (
+                <button type="button" class="chip" data-filter="korg" data-varde={k} aria-pressed="false">
+                  {korgNamn(k)}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" class="nollstall" id="nollstall" hidden>
+            Visa alla
+          </button>
+        </div>
+
+        <ol class="banken">
+          {alla.map((l) => (
+            <li
+              class="lardom"
+              id={l.id}
+              data-bed={l.bedomning ?? ''}
+              data-kalla={l.kalla === 'facit' ? 'facit' : l.kalla === 'tanke' ? 'tanke egen' : l.kalla === 'anteckning' ? 'anteckning egen' : 'egen'}
+              data-typ={l.beslut?.typ ?? ''}
+              data-korg={l.korg ?? ''}
+            >
+              <div class="lardom-huvud sans">
+                {l.bedomning ? (
+                  <span class:list={['tagg', BEDOMNING_KLASS[l.bedomning]]} title={BEDOMNING[l.bedomning]}>
+                    {BEDOMNING_KORT[l.bedomning]}
+                  </span>
+                ) : l.kalla === 'tanke' ? (
+                  <span class="tagg">Tanke</span>
+                ) : l.kalla === 'anteckning' ? (
+                  <span class="tagg">Anteckning</span>
+                ) : (
+                  <span class="tagg tagg--massing">Claude vid facit</span>
+                )}
+                {l.bolag.map((b, i) => (
+                  <a class="bolag" href={url.bolag(b)}>
+                    {l.bolagNamn[i]}
+                  </a>
+                ))}
+                <PortfoljMarke portfolj={l.portfolj} />
+                <span class="meta">{kortAr(l.datum)}</span>
+                {l.utfall !== null && (
+                  <span class:list={['siffra', l.utfall >= 0 ? 'pos' : 'neg']} title="Utfallet mot index i beslutets riktning – plus är rätt">
+                    {peTal(l.utfall)}{l.horisont && ` efter ${HORISONT[l.horisont]}`}
+                  </span>
+                )}
+              </div>
+              <p class:list={['mening', { citat: l.egen }]}>{l.mening}</p>
+              {atgardText(l) && <p class="beslut-rad sans">{atgardText(l)}</p>}
+              {(l.post && (l.egenMening || l.text.length > l.mening.length + 5)) || (!l.egen && l.text) ? (
+                <details class="hela sans">
+                  <summary>{l.kalla === 'facit' ? 'Facit vid 3 månader' : l.kalla === 'tanke' ? 'Hela tanken' : 'Hela uppföljningen'}</summary>
+                  <p class:list={['brodtext', { citat: l.egen }]}>{l.post ? <TextBilder text={l.post.body?.trim()} /> : l.text}</p>
+                </details>
+              ) : null}
+              <p class="lankar sans">
+                <a href={l.href}>{l.post ? 'I dagboken' : l.kalla === 'anteckning' ? 'I anteckningen' : 'I Beslutsloggen'}</a>
+                {l.beslut?.logg && l.post && <a href={url.beslut(l.beslut.logg)}>Beslutet</a>}
+                {l.beslut?.inlagg && !l.beslut?.logg && <a href={url.dagbok(l.beslut.inlagg)}>Beslutet</a>}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <p class="meta tom-filter" id="tom-filter" hidden>
+          Inga lärdomar med de valen.
+        </p>
+      </section>
+    )
+  }
+
+  {
+    visaMonster && (
+      <section class="sektion">
+        <h2>Mönster</h2>
+        <p class="meta">Mina uppföljningar efter vad som avgjorde tidpunkten och efter korg. Under fem i en rad är det mest brus.</p>
+        {[
+          { rubrik: 'Vad avgjorde tidpunkten', grupper: monsterVarfor },
+          { rubrik: 'Korg', grupper: monsterKorg },
+        ].map((t) => (
+          <div class="tabell-ram">
+            <table class="tabell monster">
+              <thead>
+                <tr>
+                  <th>{t.rubrik}</th>
+                  <th class="num">Antal</th>
+                  {BED.map((b) => (
+                    <th class="num">{BEDOMNING_KORT[b]}</th>
+                  ))}
+                  <th class="num">Fel</th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.grupper.map((g) => {
+                  const fel = g.rader.filter((l) => l.bedomning === 'fel-fel' || l.bedomning === 'fel-ratt').length;
+                  return (
+                    <tr>
+                      <td>{g.namn}</td>
+                      <td class="num siffra">{g.rader.length}</td>
+                      {BED.map((b) => (
+                        <td class="num siffra">{g.rader.filter((l) => l.bedomning === b).length || '–'}</td>
+                      ))}
+                      <td class="num siffra">{Math.round((fel / g.rader.length) * 100)} %</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </section>
+    )
+  }
+
+  <section class="sektion om sans">
+    <h2>Så fylls banken</h2>
+    <ul>
+      <li>
+        <strong>Uppföljningen</strong> (Skriv → Uppföljning, eller kön från Se över och startsidan): rutan rätt eller fel, av rätt eller fel skäl, och vad du tar med
+        dig. Skriv gärna <em>lärdomen i en mening</em> – det är den som visas i beslutsformuläret.
+      </li>
+      <li>
+        <strong>En tanke</strong> märkt <em>Till lärdomsbanken</em>: det du lärt dig utanför ett enskilt beslut. Lägg till bolaget när den gäller ett.
+      </li>
+      <li>
+        <strong>Claudes lärdom vid facit</strong>: veckobrevet skriver en mening i Beslutsloggen när ett beslut är tre månader gammalt och lärdomen är konkret.
+        Märkt som Claudes – aldrig dina ord.
+      </li>
+    </ul>
+  </section>
+</Base>
+
+<script>
+  // Filtren: bedömningen (rutan), källan, riktningen och korgen – ett val per grupp; ett nytt tryck på rutan tar bort valet.
+  const val: Record<string, string> = { bed: '', kalla: '', typ: '', korg: '' };
+  const kort = [...document.querySelectorAll<HTMLElement>('.lardom')];
+  const visas = document.getElementById('visas');
+  const tom = document.getElementById('tom-filter');
+  const nollstall = document.getElementById('nollstall');
+  function rita() {
+    let n = 0;
+    for (const el of kort) {
+      const d = el.dataset;
+      const ok =
+        (!val.bed || d.bed === val.bed) &&
+        (!val.kalla || (d.kalla ?? '').split(' ').includes(val.kalla)) &&
+        (!val.typ || d.typ === val.typ) &&
+        (!val.korg || d.korg === val.korg);
+      el.hidden = !ok;
+      if (ok) n++;
+    }
+    if (visas) visas.textContent = n === kort.length ? `${n} ${n === 1 ? 'lärdom' : 'lärdomar'}` : `${n} av ${kort.length} visas`;
+    if (tom) tom.hidden = n > 0 || kort.length === 0;
+    if (nollstall) nollstall.hidden = !Object.values(val).some(Boolean);
+    for (const b of document.querySelectorAll<HTMLElement>('[data-filter]')) {
+      const f = b.dataset.filter!;
+      b.setAttribute('aria-pressed', String(val[f] === (b.dataset.varde ?? '')));
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-filter]');
+    if (b) {
+      const f = b.dataset.filter!;
+      const v = b.dataset.varde ?? '';
+      val[f] = f === 'bed' && val[f] === v ? '' : v;
+      rita();
+      if (f === 'bed') document.getElementById('filter')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
+    }
+    if ((e.target as HTMLElement).closest('#nollstall')) {
+      for (const k of Object.keys(val)) val[k] = '';
+      rita();
+    }
+  });
+  rita();
+</script>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .inledning {
+    max-width: var(--read);
+  }
+  .vantar {
+    border-left: 3px solid var(--amber-fill);
+    padding: 2px 0 2px 14px;
+    margin-top: 1.6rem;
+    font-size: 0.92rem;
+  }
+  .vantar h2 {
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    margin: 0 0 0.3rem;
+  }
+  .vantar ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  /* Rutan: två gånger två – rätt/fel på höjden, rätt/fel skäl på bredden. */
+  .ruta-grid {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+    gap: 6px;
+    max-width: 34rem;
+    margin: 0.6rem 0 0.8rem;
+  }
+  .axel {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    align-self: end;
+  }
+  .axel--topp {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .axel--topp2 {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .axel--sida,
+  .axel--sida2 {
+    grid-column: 1;
+    align-self: center;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+  .axel--sida {
+    grid-row: 2;
+  }
+  .axel--sida2 {
+    grid-row: 3;
+  }
+  .ruta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-left-width: 4px;
+    border-radius: 4px;
+    background: var(--ground);
+    color: var(--ink);
+    cursor: pointer;
+    min-height: 5.5rem;
+  }
+  .ruta:disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+  .ruta[aria-pressed='true'] {
+    outline: 2px solid var(--gron);
+    outline-offset: 1px;
+  }
+  /* Rad: utfallet (rätt överst, fel under). Kolumn: skälet (rätt till vänster, fel till höger). */
+  .ruta--ratt-ratt {
+    grid-column: 2;
+    grid-row: 2;
+    border-left-color: var(--green);
+  }
+  .ruta--ratt-fel {
+    grid-column: 3;
+    grid-row: 2;
+    border-left-color: var(--amber-fill);
+  }
+  .ruta--fel-ratt {
+    grid-column: 2;
+    grid-row: 3;
+    border-left-color: var(--massing);
+  }
+  .ruta--fel-fel {
+    grid-column: 3;
+    grid-row: 3;
+    border-left-color: var(--red);
+  }
+  .ruta .tal {
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .ruta .namn {
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .ruta .hjalp {
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    line-height: 1.35;
+  }
+  .filter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0.4rem 0 1rem;
+  }
+  .filter .val-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .filter .chip {
+    font: inherit;
+    font-size: 0.82rem;
+    padding: 3px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .filter .chip[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .nollstall {
+    align-self: flex-start;
+    font: inherit;
+    font-size: 0.82rem;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--gron);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .banken {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .lardom {
+    padding: 0.9rem 0 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .lardom-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    font-size: 0.85rem;
+  }
+  .lardom-huvud .bolag {
+    font-weight: 600;
+  }
+  .mening {
+    font-size: 1.08rem;
+    margin: 0.35rem 0 0.2rem;
+    max-width: var(--read);
+  }
+  .beslut-rad {
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    margin: 0;
+  }
+  .hela {
+    font-size: 0.86rem;
+    margin-top: 0.35rem;
+    max-width: var(--read);
+  }
+  .hela summary {
+    cursor: pointer;
+    color: var(--gron);
+  }
+  .brodtext {
+    font-family: var(--serif);
+    font-size: 0.98rem;
+    margin: 0.4rem 0 0;
+    white-space: pre-line;
+  }
+  .lankar {
+    display: flex;
+    gap: 14px;
+    font-size: 0.82rem;
+    margin: 0.35rem 0 0;
+  }
+  .monster {
+    margin-top: 0.8rem;
+  }
+  .num {
+    text-align: right;
+  }
+  .om ul {
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+    max-width: var(--read);
+  }
+  .om li {
+    margin: 0.4rem 0;
+  }
+</style>

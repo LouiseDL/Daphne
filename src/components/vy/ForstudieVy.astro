@@ -1,0 +1,528 @@
+---
+// En förstudie (prompter/forstudie.md): Claudes fullständiga genomgång av ett bolag på analyslistan – slutsatsen och
+// knapparna för beslutet på listan överst, sedan innehållet och hela analysen.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ListSkal from '../ListSkal.astro';
+import Markeringar from '../Markeringar.astro';
+import { url, kortAr, STEG } from '../../lib/data';
+import { analyslista, paListan } from '../../lib/analyslista';
+import { forstudier, SLUTSATS, SLUTSATS_TAGG, SAKERHET } from '../../lib/forstudie';
+import BevakaKnapp from '../BevakaKnapp.astro';
+import BevakaRuta from '../BevakaRuta.astro';
+import { bevakadFor } from '../../lib/bevakningslista';
+import { dcfData } from '../../lib/dcfdata';
+import { scenarioFor } from '../../lib/dcfscenario';
+
+interface Props {
+  n: Awaited<ReturnType<typeof forstudier>>[number];
+}
+const { n } = Astro.props;
+const t = (x: string | null | undefined) => ((x ?? ''));
+const egenHref = `/forstudie/${n.id}/`;
+const fler = [];
+
+const { Content, headings } = await render(n);
+const allaPaListan = await analyslista();
+const x = allaPaListan.find((l) => l.id === n.data.bolag);
+// Djupanalys med ett klick: Ångra lägger tillbaka bolaget där det stod – prioriteten och raden under (fore).
+const listan = paListan(allaPaListan);
+const efterMig = x ? listan.slice(listan.indexOf(x) + 1).find((l) => l.prioritet === x.prioritet) : undefined;
+const andra = (await forstudier()).filter((m) => m.data.bolag === n.data.bolag && m.id !== n.id);
+const skriv = (steg: string) => url.skriv({ typ: 'pipeline', bolag: n.data.bolag, steg });
+// Bevakningslistan: en förstudie med slutsatsen bevaka föreslår rollen Väntar på läge – med mina ord om vad jag väntar på.
+const bev = await bevakadFor(n.data.bolag);
+// DCF:n: bolagets sida när Börsdatas siffror finns, annars sidan för ett nytt bolag – med basfallet ur studien
+// förifyllt när den har ett (fältet dcf i huvudet, eller tabellen Förslag till DCF-antaganden i texten).
+const scenario = scenarioFor('forstudie', n);
+const harDcf = (await dcfData()).bolag.some((b) => b.id === n.data.bolag);
+const dcfHref = scenario ? `${harDcf ? `/dcf/${n.data.bolag}/` : '/dcf/ny/'}?scenario=${encodeURIComponent(scenario.id)}` : harDcf ? `/dcf/${n.data.bolag}/` : `/dcf/ny/?namn=${encodeURIComponent(n.data.namn)}`;
+const rader: [string, string | undefined][] = [
+  ['Kurs', n.data.kurs],
+  ['Basfall', n.data.forvantad],
+  ['Uppsida', n.data.uppsida],
+  ['Nedsida', n.data.nedsida],
+  [n.data.slutsats === 'avfarda' ? 'Väcks om (förslag)' : 'Intressant om (förslag)', n.data.slutsats === 'djupanalys' ? undefined : n.data.vaknar],
+  ['Säkerhet', n.data.sakerhet && SAKERHET[n.data.sakerhet]],
+  ['Underlag', n.data.underlag],
+  ['Luckor', n.data.luckor],
+];
+// Innehållet: analysens rubriker (##), med underrubrikerna (###) under sin del – analysen är lång.
+type Rubrik = { slug: string; text: string; under: { slug: string; text: string }[] };
+const innehall: Rubrik[] = [];
+for (const h of headings) {
+  if (h.depth === 2) innehall.push({ slug: h.slug, text: h.text, under: [] });
+  else if (h.depth === 3 && innehall.length) innehall.at(-1)!.under.push({ slug: h.slug, text: h.text });
+}
+const ord = (n.body ?? '').split(/\s+/).filter(Boolean).length;
+const minuter = Math.max(1, Math.round(ord / 220));
+import DelaKnapp from '../DelaKnapp.astro';
+import DelatAv from '../DelatAv.astro';
+---
+<Base titel={`Förstudie: ${n.data.namn}`} aktiv={'forstudie'}>
+  <p class="sans tillbaka">{<><a href="/forstudie/">Förstudier</a> · <a href="/analyslista/#listan">Analyslistan</a></>}</p>
+  <h1>{n.data.namn}</h1>
+  <DelatAv fran={(n.data as any).fran} delat={(n.data as any).delat} text={(n.data as any).delat_text} />
+  <DelaKnapp typ="forstudie" id={n.id} titel={`Förstudie: ${n.data.namn}`} fran={(n.data as any).fran} />
+  <p class="meta">
+    Förstudie {kortAr(n.data.datum)} · prompt v{n.data.prompt} · {ord.toLocaleString('sv-SE')} ord, cirka {minuter} minuters läsning · Claudes analys{', inte mina ord'}.
+    {x && ` På analyslistan: ${STEG[x.steg]}${x.steg === 'lista' && x.prioritet ? `, prioritet ${x.prioritet}` : ''}.`}
+    {x && <> <a href={`${url.bolag(n.data.bolag)}#fragor`}>Bolagssidan med mina frågor och teser</a>.</>}
+  </p>
+
+  <section class="fs-huvud">
+    <p class="fs-slutsats">
+      <span class:list={['tagg', SLUTSATS_TAGG[n.data.slutsats]]}>{SLUTSATS[n.data.slutsats]}</span>
+      <span>{t(n.data.sammanfattning)}</span>
+      {<span class="fs-bevaka">
+        <BevakaKnapp bolag={n.data.bolag} namn={n.data.namn} bevakad={bev} stil="liten" text={bev ? 'På bevakningslistan – ändra' : '+ Bevaka'} forslag={{ roll: 'lage' }} />
+      </span>}
+    </p>
+    {null}
+    {x && (
+      <p class="fs-skal sans">
+        <span class="meta">Mitt skäl på listan:</span> <ListSkal x={x} max={240} />
+      </p>
+    )}
+    <dl class="fs-falt">
+      {rader
+        .map(([k, v]) => [k, t(v)] as const)
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </>
+        ))}
+    </dl>
+    {<p class="fs-dcf sans">
+      <a class="radknapp radknapp--ljus" href={dcfHref} title={scenario ? 'Öppnar DCF:n med basfallets antaganden ifyllda – Claudes förslag, ett utkast tills du sparar' : 'Öppnar DCF:n för bolaget'}>
+        {scenario ? 'DCF med basfallet →' : 'Öppna DCF:n →'}
+      </a>
+      <span class="meta">
+        {scenario
+          ? `antagandena i basfallet förifyllda${harDcf ? '' : ' – bolaget saknar Börsdatas siffror, så utgångsläget fylls i för hand'}${scenario.utgang && scenario.utgang.omsattning != null ? ' (utgångsläget ur studien)' : ''}`
+          : harDcf
+            ? 'förslaget ur historiken – studien har inget basfall att fylla i'
+            : 'ett nytt bolag utan Börsdatas siffror – studien har inget basfall att fylla i'}
+      </span>
+    </p>}
+    {n.data.fragor.length > 0 && (
+      <>
+        <h2 class="fs-rubrik">Till djupanalysen – frågorna som avgör</h2>
+        <ol class="fs-fragor">
+          {n.data.fragor.map((f) => t(f)).filter(Boolean).map((f) => (
+            <li>{f}</li>
+          ))}
+        </ol>
+      </>
+    )}
+    {null}
+    {x && x.steg === 'lista' && (
+      <p class="knappar sans">
+        <a
+          class="radknapp"
+          href={skriv('djup')}
+          data-tilldjup
+          data-id={x.id}
+          data-bolag={x.bolag}
+          data-namn={x.namn}
+          data-prio={String(x.prioritet ?? 3)}
+          data-fore={efterMig?.id ?? ''}
+          title="Tillräckligt intressant – till djupanalysen med ett klick. Djupdykningen utgår från dina markeringar och frågor i förstudien."
+        >
+          Djupanalys
+        </a>
+        <a class="radknapp radknapp--gra" href={skriv('avfardad')} title="Tillräckligt ointressant – avfärda med varför">
+          Avfärda
+        </a>
+        <a class="liten" href={skriv('lista')}>
+          ny rad eller prioritet
+        </a>
+      </p>
+    )}
+    {x && x.steg === 'lista' && (
+      <p class="liten meta fs-ettklick">
+        Djupanalys tar bolaget dit med ett klick, utan formulär – djupdykningen utgår från dina markeringar och kommentarer här och frågorna ovan. Markera gärna klart först: det som finns när djupdykningen körs kommer med.
+      </p>
+    )}
+    <p class="fs-djupstatus sans" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  {
+    innehall.length > 2 && (
+      <nav class="fs-innehall sans" aria-label="Innehåll">
+        <h2 class="fs-rubrik">Innehåll</h2>
+        <ol>
+          {innehall.map((r) => (
+            <li>
+              <a href={`#${r.slug}`}>{r.text}</a>
+              {r.under.length > 0 && (
+                <ol>
+                  {r.under.map((u) => (
+                    <li>
+                      <a href={`#${u.slug}`}>{u.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    )
+  }
+
+  {<Markeringar sida={`/forstudie/${n.id}/`} titel={`Förstudie: ${n.data.namn}`} bolag={[n.data.bolag]} />}
+
+  <div class="prosa fs-text" data-markera={""}>
+    {<Content />}
+  </div>
+
+  {
+    andra.length > 0 && (
+      <p class="sans meta andra">
+        Andra förstudier av bolaget:{' '}
+        {andra.map((m, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={`/forstudie/${m.id}/`}>{kortAr(m.data.datum)}</a> ({SLUTSATS[m.data.slutsats]})
+          </>
+        ))}
+        .
+      </p>
+    )
+  }
+  {null}
+  <p class="sans liten upp"><a href="#">Till början</a></p>
+  <script>
+    // Bilderna ur källorna med originalsida: sidan som i PDF:en, med texten att markera (src/lib/kallbilder.ts).
+    import { startaKallbilder } from '../../lib/kallbilder';
+    const text = document.querySelector<HTMLElement>('.fs-text');
+    if (text) startaKallbilder(text);
+
+    // Djupanalys med ett klick: ett pipeline-inlägg med steg: djup och snabb: true via
+    // /api/dagbok – inget formulär (länken till formuläret är reserven utan skript). Ångra lägger tillbaka bolaget på
+    // listan där det stod: steg: lista, snabb: true, prioriteten och fore. Kvittensen pipeline:<id> döljer bolaget i
+    // listorna tills sajten byggts om (Base.astro), som på Analyslistan.
+    const knapp = document.querySelector<HTMLAnchorElement>('[data-tilldjup]');
+    const status = document.querySelector<HTMLElement>('.fs-djupstatus');
+    const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    async function posta(inlagg: Record<string, unknown>): Promise<{ klockslag?: string; skriven?: string }> {
+      const svar = await fetch('/api/dagbok', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true, body: JSON.stringify(inlagg) });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      return j;
+    }
+    function kvittera(nyckel: string, klar: boolean, tid?: string) {
+      try {
+        const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}') as Record<string, string>;
+        // tid: commitens tid ur Workerns svar (skriven) – med webbläsarens klocka dolde kvittensen också bygget med inlägget.
+        if (klar) k[nyckel] = tid && Number.isFinite(Date.parse(tid)) ? new Date(Date.parse(tid)).toISOString() : new Date().toISOString();
+        else delete k[nyckel];
+        localStorage.setItem('noterat-klart', JSON.stringify(k));
+      } catch {
+        /* privat läge: det syns när sajten byggts om */
+      }
+    }
+    function visa(delar: (string | Node)[], fel = false) {
+      if (!status) return;
+      status.hidden = false;
+      status.replaceChildren(...delar);
+      status.classList.toggle('fel', fel);
+    }
+    if (knapp && status) {
+      const { id = '', bolag = id, namn = id, prio = '3', fore = '' } = knapp.dataset;
+      const knapparna = knapp.closest('.knappar') as HTMLElement | null;
+      knapp.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (knapp.classList.contains('sparar')) return;
+        knapp.classList.add('sparar');
+        visa([`Tar ${namn} till Djupanalys …`]);
+        try {
+          const j = await posta({ typ: 'pipeline', datum: idag(), bolag: [bolag], steg: 'djup', snabb: true });
+          kvittera(`pipeline:${id}`, true, j.skriven);
+          if (knapparna) knapparna.hidden = true;
+          const angra = document.createElement('button');
+          angra.type = 'button';
+          angra.className = 'lankknapp';
+          angra.textContent = 'Ångra';
+          const lank = document.createElement('a');
+          lank.href = '/analyslista/';
+          lank.textContent = 'Analyslistan';
+          visa([`Till Djupanalys kl. ${j.klockslag ?? ''} – djupdykningen utgår från dina markeringar och frågor här. Kortet syns på `, lank, ' när sajten byggts om. ', angra]);
+          angra.addEventListener('click', async () => {
+            angra.disabled = true;
+            try {
+              await posta({ typ: 'pipeline', datum: idag(), bolag: [bolag], steg: 'lista', snabb: true, prioritet: Number(prio) || 3, ...(fore ? { fore } : {}) });
+              kvittera(`pipeline:${id}`, false);
+              if (knapparna) knapparna.hidden = false;
+              visa([`${namn} är tillbaka på listan, där det stod.`]);
+            } catch (err) {
+              angra.disabled = false;
+              visa([`Gick inte att ångra: ${(err as Error).message} `, angra], true);
+            }
+          });
+        } catch (err) {
+          visa([`${namn} gick inte att ta till Djupanalys: ${(err as Error).message}`], true);
+        } finally {
+          knapp.classList.remove('sparar');
+        }
+      });
+    }
+  </script>
+  {<BevakaRuta />}
+</Base>
+
+<style>
+  .fs-huvud {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 14px 16px 12px;
+    margin: 14px 0 20px;
+  }
+  .fs-slutsats {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .fs-slutsats .tagg {
+    flex: none;
+  }
+  .fs-ettklick {
+    margin: 4px 0 0;
+  }
+  .fs-djupstatus {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+  }
+  .fs-djupstatus.fel {
+    color: var(--red);
+  }
+  .fs-skal {
+    margin: 10px 0 0;
+    font-size: 0.92rem;
+  }
+  .fs-dcf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0.7rem 0 0.2rem;
+    font-size: 0.86rem;
+  }
+  .fs-falt {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 4px 12px;
+    margin: 12px 0 0;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .fs-falt dt {
+    color: var(--ink-3);
+  }
+  .fs-falt dd {
+    margin: 0;
+  }
+  .fs-rubrik {
+    margin: 14px 0 4px;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .fs-fragor {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .knappar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0 0;
+  }
+  .radknapp--gra {
+    background: transparent;
+    color: var(--ink-2);
+    border: 1px solid var(--line-strong);
+  }
+  .liten {
+    font-size: 0.82rem;
+  }
+  /* Innehållet: analysen är lång – delarna som länkar, underrubrikerna under sin del. */
+  .fs-innehall {
+    margin: 0 0 24px;
+    padding: 10px 16px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 0.9rem;
+  }
+  .fs-innehall .fs-rubrik {
+    margin-top: 0;
+  }
+  .fs-innehall ol {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .fs-innehall ol ol {
+    list-style: none;
+    padding-left: 0.6em;
+    font-size: 0.84rem;
+  }
+  .fs-innehall li {
+    margin: 2px 0;
+  }
+  .fs-text :global(h2) {
+    scroll-margin-top: 16px;
+  }
+  .fs-text :global(h3) {
+    scroll-margin-top: 16px;
+  }
+  /* Tabellerna (src/lib/loader.ts, tabeller; prompten, "Läsflyt, tabeller och bilder"): en siffertabell rullar i sidled
+     i sin ram (.tabell-rull) i stället för att trycka ihop kolumnerna till ett ord per rad, och korta celler bryts inte.
+     En tabell med mycket text i cellerna (.tabell-text) visas som ett kort per rad: första cellen som rubrik och de
+     andra som fält med kolumnrubriken som etikett – de smala textkolumnerna är det som är svårläst. */
+  .fs-text :global(.tabell-rull) {
+    overflow-x: auto;
+    margin: 1rem 0 1.4rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fs-text :global(.tabell-rull table) {
+    display: table;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    overflow: visible;
+  }
+  .fs-text :global(th) {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--ink-2);
+    border-bottom: 2px solid var(--gron);
+  }
+  .fs-text :global(th),
+  .fs-text :global(td) {
+    overflow-wrap: normal;
+    word-break: normal;
+    min-width: 4.5em;
+  }
+  .fs-text :global(td.kort),
+  .fs-text :global(th.kort),
+  .fs-text :global(td:first-child) {
+    white-space: nowrap;
+  }
+  .fs-text :global(.tabell-text) {
+    overflow-x: visible;
+  }
+  .fs-text :global(.tabell-text table),
+  .fs-text :global(.tabell-text tbody) {
+    display: block;
+    width: 100%;
+  }
+  .fs-text :global(.tabell-text thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .fs-text :global(.tabell-text tr) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 22px;
+    border-top: 1px solid var(--line-strong);
+    padding: 8px 0 8px;
+  }
+  .fs-text :global(.tabell-text tr:last-child) {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .fs-text :global(.tabell-text td) {
+    display: block;
+    flex: 1 1 13rem;
+    max-width: 100%;
+    min-width: 0;
+    border: 0;
+    padding: 2px 0;
+    white-space: normal;
+    font-size: 0.86rem;
+  }
+  .fs-text :global(.tabell-text td[data-label])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 1px;
+  }
+  .fs-text :global(.tabell-text td:first-child) {
+    flex-basis: 100%;
+    font-family: var(--serif);
+    font-size: 1rem;
+    font-weight: 600;
+    padding-bottom: 2px;
+  }
+  .fs-text :global(.tabell-text td:first-child)::before {
+    display: none;
+  }
+  .fs-text :global(.tabell-text td.tom) {
+    display: none;
+  }
+  .fs-text :global(table + p > em:only-child) {
+    font-size: 0.82rem;
+    color: var(--ink-3);
+  }
+  /* Graferna och bilderna ur källorna (prompten, "Grafer" och "Bilder ur källorna"): hela bredden på vit botten,
+     bildtexten under i mindre stil; ett tryck förstorar en graf (Base.astro). En sida med originalsida står i en ram
+     (.kallbild, global.css) med texten att markera, och knappen ⤢ förstorar den (src/lib/kallbilder.ts). */
+  .fs-text :global(p:has(> img, > .kallbild)) {
+    margin: 1.5rem 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .fs-text :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 0.5rem;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+  .fs-text :global(.kallbild > img) {
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .fs-text :global(.kallbild--original > img) {
+    cursor: auto;
+  }
+  .andra {
+    margin-top: 24px;
+  }
+  .upp {
+    margin-top: 28px;
+  }
+  @media (max-width: 640px) {
+    .fs-falt {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .fs-falt dd {
+      margin-bottom: 6px;
+    }
+  }
+</style>

@@ -1,0 +1,5 @@
+# Tredjepartsmaterial på sajten
+
+Hela regel 6 i `CLAUDE.md`, som den stod där till och med 25 november 2026 (flyttad hit för att hålla kärnfilen kort):
+
+**Tredjepartsmaterial går bra – sajten är privat**. Externa aktieanalyser – analyshusens rapporter – och expertsamtal (Third Bridge, Tegus, AlphaSense m.fl.) får användas överallt på sajten: refereras, citeras och tas med som bilder – grafer, tabeller och hela sidor, också som originalsida (PDF) med texten att markera – alltid med källa. Bolagens egna rapporter och presentationer får finnas som text i `rapportdokument/`, som bilder i grenen `filer` och som originalsidor. Hela PDF-filerna stannar i Drive. **Vattenstämpeln tas alltid bort**: mottagarens namn, e-post, firma och tid som analyshuset stämplat på sidan syns aldrig på sajten – `scripts/vattenstampel.py` tar bort den ur PDF:en (`presentationsbilder.py` gör det själv), annars beskärs bilden; titta alltid på bilden innan den läggs upp. Undantag: det som lämnar sajten – mail till kollegorna och blogginlägg (`prompter/text.md`) – refererar tredjepartsmaterial med egna ord.

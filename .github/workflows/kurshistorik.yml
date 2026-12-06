@@ -1,0 +1,76 @@
+# Kurshistorik: kompletterar befintliga kursfiler i kurser/ med stängningskurser ur Yahoo Finance för bolag och
+# index som kursjobbet (Börsdata) inte hämtar – listan står i scripts/kurser_komplettera.yaml (de historiska
+# Körs bara för hand: Actions → Kurshistorik → Run workflow.
+name: Kurshistorik
+
+on:
+  workflow_dispatch:
+    inputs:
+      fran:
+        description: 'Från (ÅÅÅÅ-MM-DD). Tomt = fran i scripts/kurser_komplettera.yaml.'
+        required: false
+        default: ''
+      till:
+        description: 'Till (ÅÅÅÅ-MM-DD). Tomt = till i scripts/kurser_komplettera.yaml.'
+        required: false
+        default: ''
+      bara:
+        description: 'Bara de här (id eller indexnamn, kommaseparerat). Tomt = alla.'
+        required: false
+        default: ''
+      provkorning:
+        description: 'Provkörning: hämta och visa, men spara inget.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kurser
+  cancel-in-progress: false
+
+jobs:
+  kurshistorik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyYAML
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pyyaml
+
+      - name: Hämta ur Yahoo Finance
+        id: hist
+        working-directory: repo
+        env:
+          FRAN: ${{ inputs.fran }}
+          TILL: ${{ inputs.till }}
+          BARA: ${{ inputs.bara }}
+          PROVKORNING: ${{ inputs.provkorning }}
+        run: python3 scripts/kurser_komplettera.py
+
+      - name: Kontroll, commit och push
+        if: ${{ inputs.provkorning != true }}
+        working-directory: repo
+        env:
+          MEDDELANDE: ${{ steps.hist.outputs.meddelande }}
+        run: |
+          if [ -z "$(git status --porcelain -- kurser)" ]; then
+            echo "Inget nytt att spara."
+            exit 0
+          fi
+          python3 scripts/kontroll.py
+          git config user.name "Kursjobbet"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- kurser
+          git commit --quiet -m "${MEDDELANDE:-Kurshistorik}"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 10
+          done
+          echo "::error::Push till main misslyckades."
+          exit 1

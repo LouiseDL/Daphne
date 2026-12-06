@@ -1,0 +1,310 @@
+---
+// Alla bolag: varje bolag som har en egen sida – innehaven i båda portföljerna, analyslistan, de sålda och bolag jag
+// ställt frågor om eller mött – i en tabell med var bolaget står, nästa och senaste rapport och mina frågor. Ingången
+// till bolagssidorna; listan och raderna kommer ur src/lib/bolagsbild.ts, samma som bolagssidorna byggs ur.
+import Base from '../../layouts/Base.astro';
+import LageRad, { type Ruta } from '../../components/LageRad.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import MalkursKnapp from '../../components/MalkursKnapp.astro';
+import { bolagsrader } from '../../lib/bolagsbild';
+import { kort, kortAr, iso, STEG } from '../../lib/data';
+import { rapportUrl, periodText } from '../../lib/rapportlasning';
+import { rapportNamn, malkursLaget, malkursKalla, spannText } from '../../lib/oversyn';
+import { kursText, procent, teckenKlass } from '../../lib/kurser';
+import { linjeFor, STATUS_TEXT } from '../../lib/linje';
+
+const rader = await bolagsrader();
+// Målkursen per bolag – också för bolagen utanför portföljerna – med uppsidan mot senaste kursen; pennan ✎ sätter en
+// ny direkt (MalkursKnapp.astro).
+const mal = new Map(await Promise.all(rader.map(async (r) => [r.id, await malkursLaget(r.id)] as const)));
+// Linjen per bolag (src/lib/linje.ts): sju prickar under namnet – Idé, Förstudie, Djupdykning, Analys, Tes, Beslut och
+// Uppföljning – fyllda när steget är gjort, streckade när det hoppades över, med en ring kring steget bolaget står i.
+const linjer = new Map(await Promise.all(rader.map(async (r) => [r.id, await linjeFor(r.id)] as const)));
+const antal = (g: string) => rader.filter((r) => r.grupp === g).length;
+const oppna = rader.reduce((s, r) => s + r.oppnaFragor, 0);
+const GRUPPER: { id: string; namn: string }[] = [
+  { id: 'alla', namn: 'Alla' },
+  { id: 'innehav', namn: 'Innehav' },
+  { id: 'lista', namn: 'Analyslistan' },
+  { id: 'bevakning', namn: 'Bevakningslistan' },
+  { id: 'salt', namn: 'Sålda' },
+  { id: 'ovrigt', namn: 'Övriga' },
+];
+const ORDNING: Record<string, number> = { innehav: 0, lista: 1, bevakning: 2, salt: 3, ovrigt: 4 };
+const rutor: Ruta[] = [
+  { namn: 'Bolag', tal: rader.length, not: 'med en egen sida' },
+  { namn: 'Innehav', tal: antal('innehav'), not: 'i PA eller Globalfond', href: '/bolag/' },
+  { namn: 'Analyslistan', tal: antal('lista'), not: 'på listan eller i djupanalys', href: '/analyslista/' },
+  { namn: 'Öppna frågor', tal: oppna, not: 'väntar på svar eller öppet svar', href: '/sparring/' },
+];
+---
+<Base titel="Alla bolag" aktiv="allabolag" bred>
+  <h1>Alla bolag</h1>
+  <p class="meta">
+    Varje bolag med en egen sida. Bolagssidan samlar allt om bolaget – läget, tesen, värderingen, min bedömning, rapporterna, mötena, mina frågor och
+    besluten – och allt som handlar om ett bolag på sajten länkar dit.
+  </p>
+  <SaRaknas>
+    <p>
+      Ett bolag får en sida när det finns i en portfölj eller i Beslutsloggen, står på analyslistan, när jag kommenterat en markering eller skrivit en tanke
+      om det, mött det (Granola) eller när det har ett läge. Gruppen är innehav när bolaget ägs i någon portfölj, annars analyslistan (på listan eller i
+      djupanalys), annars sålt, annars övrigt. Nästa rapport kommer ur rapportkalendern, senaste rapporten ur rapportsidorna (bolagens egna rapporter
+      och Claudes läsning). Frågorna är mina kommenterade markeringar, tankar och frågorna kvar efter ett möte; öppna är de som väntar på svar eller
+      har ett öppet svar i Sparring.
+    </p>
+    <p>
+      Prickarna under namnet är linjen – Idé, Förstudie, Djupdykning, Analys, Tes, Beslut och Uppföljning: fylld när steget är gjort (mässing när det
+      pågår), streckad när det hoppades över och ringad där bolaget står. Håll över dem för stegen och dagarna; ett tryck öppnar linjen på bolagssidan. Ett bolag utanför
+      processen – bara bevakat, mött eller med frågor – har inga prickar.
+    </p>
+  </SaRaknas>
+  <LageRad rutor={rutor} etikett="Läget" />
+
+  <div class="alla-verktyg sans ej-utskrift">
+    <p class="valrad" role="group" aria-label="Visa">
+      {
+        GRUPPER.map((g) => (
+          <button type="button" data-grupp={g.id} aria-pressed={String(g.id === 'alla')}>
+            {g.namn} <span class="antal-liten">{g.id === 'alla' ? rader.length : antal(g.id)}</span>
+          </button>
+        ))
+      }
+    </p>
+    <label class="alla-sok">
+      <span class="dold">Sök bolag</span>
+      <input type="search" placeholder="Sök bolag …" autocomplete="off" data-sok />
+    </label>
+  </div>
+
+  <div class="tabell-ram">
+    <table class="tabell alla-tabell" data-sortera>
+      <thead>
+        <tr>
+          <th>Bolag</th>
+          <th>Var</th>
+          <th class="num" title="Målkursen och uppsidan mot senaste kursen – pennan sätter en ny direkt, utan översyn och utan DCF">Målkurs</th>
+          <th title="Nästa rapport i rapportkalendern">Nästa rapport</th>
+          <th data-fallande title="Den senaste rapporten på sajten – bolagets egen och Claudes läsning">Senaste rapport</th>
+          <th class="num" title="Mina frågor och teser om bolaget – öppna av alla">Frågor</th>
+          <th class="num">Möten</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rader.map((r) => {
+            const senaste = r.rapporter[0];
+            const aga = r.innehav.filter((x) => !x.salt);
+            return (
+              <tr data-grupp={r.grupp} data-namn={r.namn.toLowerCase()}>
+                <td data-v={r.namn}>
+                  <a href={r.href}>{r.namn}</a>
+                  {(() => {
+                    const l = linjer.get(r.id)!;
+                    if (l.tom) return null;
+                    const titel = l.steg.map((s) => `${s.namn}: ${STATUS_TEXT[s.status]}${s.dag ? ` ${kortAr(s.dag)}` : ''}${s.aktuellt ? ' (här)' : ''}`).join(' · ');
+                    return (
+                      <a class="alla-linje" href={`${r.href}#linjen`} title={titel} aria-label={`Linjen: ${titel}`}>
+                        {l.steg.map((s) => (
+                          <span class:list={['alla-prick', `alla-prick--${s.status}`, { 'alla-prick--nu': s.aktuellt }]} />
+                        ))}
+                      </a>
+                    );
+                  })()}
+                </td>
+                <td data-v={`${ORDNING[r.grupp]}${String(1000 - Math.round((aga[0]?.vikt ?? 0) * 10)).padStart(4, '0')}`}>
+                  {aga.map((x) => (
+                    <span class="alla-var">
+                      <PortfoljMarke portfolj={x.portfolj} /> <span class="siffra">{x.viktText}</span>
+                    </span>
+                  ))}
+                  {r.salt && (
+                    <span class="alla-var meta">
+                      sålt {kortAr(r.innehav.map((x) => x.salt!).sort((a, b) => b.getTime() - a.getTime())[0])}
+                    </span>
+                  )}
+                  {r.lista && (
+                    <a class="alla-var" href="/analyslista/#listan">
+                      <span class="tagg">{STEG[r.lista.steg] ?? r.lista.steg}</span>
+                    </a>
+                  )}
+                  {r.tes && (
+                    <a class="alla-var meta" href={`/tesbank/${r.tes}/`}>
+                      tes
+                    </a>
+                  )}
+                  {r.bevakad && (
+                    <a class="alla-var meta" href="/bevakningslista/" title={r.bevakad.varfor ?? undefined}>
+                      {r.bevakad.niva === 'noga' ? '◆ ' : ''}bevakas
+                    </a>
+                  )}
+                  {r.grupp === 'ovrigt' && <span class="alla-var meta">{r.fragor > 0 ? 'frågor' : r.moten > 0 ? 'möten' : r.anteckningar > 0 ? 'anteckningar' : 'följs'}</span>}
+                </td>
+                {(() => {
+                  const m = mal.get(r.id)!;
+                  const titel = m.malkurs ? `Satt ${kortAr(m.malkurs.datum)} (${malkursKalla(m.malkurs)})${spannText(m.malkurs) ? ` – ${spannText(m.malkurs)}` : ''}` : undefined;
+                  return (
+                    <td class="num alla-mal" data-v={m.kvar != null ? String(m.kvar) : ''}>
+                      {m.malkurs ? (
+                        <span class="siffra" data-mk-visa="mal" data-mk-bolag={r.id} title={titel}>
+                          {kursText(m.malkurs)}
+                        </span>
+                      ) : (
+                        <span class="meta" data-mk-visa="mal" data-mk-bolag={r.id}>
+                          –
+                        </span>
+                      )}
+                      <MalkursKnapp
+                        bolag={r.id}
+                        namn={r.namn}
+                        kurs={m.kurs?.kurs ?? null}
+                        malkurs={m.malkurs ? { kurs: m.malkurs.kurs, valuta: m.malkurs.valuta, lag: m.malkurs.lag, hog: m.malkurs.hog, metod: m.malkurs.metod } : null}
+                      />
+                      <span class="alla-upp" data-mk-visa="upp" data-mk-bolag={r.id} data-mk-kurs={m.kurs?.kurs.kurs} data-mk-kursvaluta={m.kurs?.kurs.valuta}>
+                        {m.kvar != null && <span class:list={['siffra', teckenKlass(m.kvar)]}>{procent(m.kvar)}</span>}
+                      </span>
+                    </td>
+                  );
+                })()}
+                <td data-v={r.nastaRapport ? iso(r.nastaRapport.datum) : ''}>
+                  {r.nastaRapport ? (
+                    <>
+                      {kort(r.nastaRapport.datum)} <span class="meta">{rapportNamn(r.nastaRapport.rapport)}</span>
+                    </>
+                  ) : (
+                    <span class="meta">–</span>
+                  )}
+                </td>
+                <td data-v={senaste ? iso(senaste.datum) : ''}>
+                  {senaste ? (
+                    <>
+                      <a href={rapportUrl(senaste.id)}>{senaste.period ? periodText(senaste.period) : kort(senaste.datum)}</a>{' '}
+                      <span class="meta">
+                        {kort(senaste.datum)}
+                        {senaste.lasning?.body?.trim() && ' · läsning'}
+                        {r.lasta.has(senaste.id) && ' · läst'}
+                      </span>
+                    </>
+                  ) : (
+                    <span class="meta">–</span>
+                  )}
+                </td>
+                <td class="num" data-v={r.fragor ? r.oppnaFragor * 1000 + r.fragor : ''}>
+                  {r.fragor > 0 ? (
+                    <a href={`${r.href}#fragor`}>
+                      {r.oppnaFragor > 0 ? <b>{r.oppnaFragor}</b> : 0}
+                      <span class="meta"> av {r.fragor}</span>
+                    </a>
+                  ) : (
+                    <span class="meta">–</span>
+                  )}
+                </td>
+                <td class="num" data-v={r.moten || ''}>
+                  {r.moten > 0 ? r.moten : <span class="meta">–</span>}
+                </td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="meta alla-tom" hidden data-tom>Inga bolag matchar.</p>
+</Base>
+
+<script>
+  // Grupperna och sökrutan: visar bara raderna som matchar båda. Valet sparas inte – sidan börjar alltid på Alla.
+  const knappar = [...document.querySelectorAll<HTMLButtonElement>('.valrad [data-grupp]')];
+  const sok = document.querySelector<HTMLInputElement>('[data-sok]');
+  const rader = [...document.querySelectorAll<HTMLTableRowElement>('.alla-tabell tbody tr')];
+  const tom = document.querySelector<HTMLElement>('[data-tom]');
+  let grupp = 'alla';
+  const visa = () => {
+    const q = (sok?.value ?? '').trim().toLowerCase();
+    let n = 0;
+    for (const r of rader) {
+      const syns = (grupp === 'alla' || r.dataset.grupp === grupp) && (!q || (r.dataset.namn ?? '').includes(q));
+      r.hidden = !syns;
+      if (syns) n++;
+    }
+    if (tom) tom.hidden = n > 0;
+  };
+  for (const k of knappar)
+    k.addEventListener('click', () => {
+      grupp = k.dataset.grupp ?? 'alla';
+      for (const x of knappar) x.setAttribute('aria-pressed', String(x === k));
+      visa();
+    });
+  sok?.addEventListener('input', visa);
+</script>
+
+<style>
+  /* Linjen under namnet: sju prickar, samma färger som linjen på bolagssidan (BolagsLinje.astro). */
+  .alla-linje {
+    display: flex;
+    gap: 3px;
+    margin-top: 3px;
+    width: max-content;
+    text-decoration: none;
+  }
+  .alla-prick {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    box-sizing: border-box;
+  }
+  .alla-prick--gjort {
+    background: var(--gron);
+    border-color: var(--gron);
+  }
+  .alla-prick--pagar {
+    background: var(--massing);
+    border-color: var(--massing);
+  }
+  .alla-prick--overhoppat {
+    border-style: dashed;
+  }
+  .alla-prick--nu {
+    outline: 1.5px solid var(--massing-text);
+    outline-offset: 1px;
+  }
+  .alla-mal {
+    white-space: nowrap;
+  }
+  .alla-upp {
+    display: block;
+    font-size: 0.78rem;
+  }
+  .alla-upp:empty {
+    display: none;
+  }
+  .alla-verktyg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 1.2rem 0 0.6rem;
+  }
+  .alla-sok input {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 6px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    min-width: 14rem;
+  }
+  .alla-var {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 10px;
+    white-space: nowrap;
+  }
+  .alla-tom {
+    margin-top: 1rem;
+  }
+</style>

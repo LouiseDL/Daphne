@@ -1,0 +1,492 @@
+---
+// En text (texter/ÅÅÅÅ/<id>.md, prompter/text.md): Claudes utkast till ett mail eller ett blogginlägg, med ämnesraden, vem
+// den är till, temat och bolagen – knapparna Kopiera (texten med rubriker och fetstil, och ämnesraden), Skickat eller
+// Publicerat (med den slutliga versionen när jag ändrat något – mina ord), Skickas inte (med skälet) och Ångra, som sparar
+// mitt besked i dagboken (typ text, /api/dagbok) – den slutliga versionen när jag lämnat den, och underlaget: det
+// sparade, besluten och dagboksinläggen texten bygger på. Beskedet jag sparat efter bygget gäller i den här webbläsaren
+// tills sajten byggts om (noterat-texter), och kvittensen text:<id> (noterat-klart) tar texten ur kön Texter.
+import Base from '../../layouts/Base.astro';
+import { texter, STATUS_NAMN, SLAG_NAMN, type Text } from '../../lib/texter';
+import { sparade, tankar, temaUrl } from '../../lib/sparat';
+import { data, url, kortAr, kortArStockholm, DAGBOK_TYP } from '../../lib/data';
+import { bolagskandidater } from '../../lib/markeringar';
+import { bolagsidor } from '../../lib/bolagsbild';
+
+export async function getStaticPaths() {
+  return (await texter()).map((t) => ({ params: { id: t.id }, props: { t } }));
+}
+const { t } = Astro.props as { t: Text };
+const d = await data();
+const kandidater = await bolagskandidater();
+const namnFor = new Map(kandidater.map((k) => [k.id, k.namn]));
+const bolagNamn = (id: string) => namnFor.get(id) ?? d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? id;
+const sidor = new Set(await bolagsidor());
+const PORTFOLJ: Record<string, string> = Object.fromEntries((await data()).portfoljer.map((p) => [p.id, p.data.namn]));
+// Underlaget: det sparade (sp-…) och tankarna (tanke-<inlägg>), besluten i Beslutsloggen och inläggen i dagboken.
+const material = new Map([...(await sparade()), ...(await tankar())].map((s) => [s.id, s]));
+const underlag = t.underlag.map((id) => ({ id, s: material.get(id) }));
+const beslut = t.beslut.map((id) => ({ id, b: d.beslut.find((x) => x.id === id) }));
+const inlagg = t.dagbok.map((id) => ({ id, p: d.dagbok.find((x) => x.id === id) }));
+const harUnderlag = underlag.length + beslut.length + inlagg.length > 0;
+const knapp = t.slag === 'mail' ? 'skickad' : 'publicerad';
+const statusKlass = t.status === 'utkast' ? 'tagg--massing' : t.status === 'struken' ? '' : 'tagg--ljus';
+---
+<Base titel={t.titel} aktiv="texter">
+  <p class="meta tx-tillbaka"><a href="/texter/">← Texter</a></p>
+  <p class="tx-topp sans">
+    <span class="tagg">{SLAG_NAMN[t.slag]}</span>
+    <span class:list={['tagg', statusKlass]} data-tx-statustagg>
+      {STATUS_NAMN[t.status]}
+      {t.nar && t.status !== 'utkast' && ` ${kortArStockholm(t.nar)}`}
+    </span>
+    {t.tema && (
+      <a class="tagg tagg--ljus tx-tema" href={temaUrl(t.tema)}>
+        {t.tema}
+      </a>
+    )}
+    <span class="meta">Skriven {kortAr(t.datum)}</span>
+  </p>
+  <h1>{t.titel}</h1>
+  <dl class="tx-falt sans">
+    {t.till && (
+      <>
+        <dt>Till</dt>
+        <dd>{t.till}</dd>
+      </>
+    )}
+    {t.amne && (
+      <>
+        <dt>Ämnesrad</dt>
+        <dd>
+          <span data-tx-amne>{t.amne}</span>{' '}
+          <button type="button" class="tx-knapp tx-knapp--liten ej-utskrift" data-kopiera-amne>
+            Kopiera
+          </button>
+        </dd>
+      </>
+    )}
+    {t.portfoljer.length > 0 && (
+      <>
+        <dt>Portfölj</dt>
+        <dd>{t.portfoljer.map((p) => PORTFOLJ[p] ?? p).join(' och ')}</dd>
+      </>
+    )}
+    {t.bolag.length > 0 && (
+      <>
+        <dt>Bolag</dt>
+        <dd>
+          {t.bolag.map((b, i) => (
+            <>
+              {i > 0 && ' · '}
+              {sidor.has(b) ? <a href={`/bolag/${b}/`}>{bolagNamn(b)}</a> : <span>{bolagNamn(b)}</span>}
+            </>
+          ))}
+        </dd>
+      </>
+    )}
+  </dl>
+
+  <section class="tx-besked sans ej-utskrift" data-tx data-id={t.id} data-titel={t.titel} data-slag={t.slag} data-status={t.status} aria-label="Mitt besked">
+    <p class="tx-besked-rad">
+      <button type="button" class="tx-knapp tx-knapp--fylld" data-kopiera-text>Kopiera texten</button>
+      <span class="tx-utkast-knappar" data-visa-utkast hidden={t.status !== 'utkast'}>
+        <button type="button" class="tx-knapp" data-besked={knapp}>{knapp === 'skickad' ? 'Skickat' : 'Publicerat'}</button>
+        <button type="button" class="tx-knapp tx-knapp--tyst" data-besked="struken">Skickas inte</button>
+      </span>
+      <span class="tx-klar" data-visa-klar hidden={t.status === 'utkast'}>
+        <span data-tx-klartext>
+          {t.status !== 'utkast' && `${STATUS_NAMN[t.status]}${t.nar ? ` ${kortArStockholm(t.nar)}` : ''}`}
+        </span>{' '}
+        <button type="button" class="tx-knapp tx-knapp--tyst" data-besked="utkast">Ångra</button>
+      </span>
+      <span class="tx-status liten" data-tx-status aria-live="polite"></span>
+    </p>
+    <form class="tx-form" data-tx-form hidden>
+      <label class="tx-etikett" for="tx-text" data-etikett-slutlig>
+        Den slutliga versionen – frivillig: klistra in det du {t.slag === 'mail' ? 'skickade' : 'publicerade'} om du ändrade något, så har arkivet det som gick ut.
+      </label>
+      <label class="tx-etikett" for="tx-text" data-etikett-skal hidden>Varför – frivilligt.</label>
+      <textarea id="tx-text" name="text" rows="8" maxlength="20000"></textarea>
+      <p class="tx-besked-rad">
+        <button type="submit" class="tx-knapp tx-knapp--fylld" data-spara>Spara</button>
+        <button type="button" class="tx-knapp tx-knapp--tyst" data-avbryt>Avbryt</button>
+      </p>
+    </form>
+  </section>
+
+  {t.status === 'struken' && t.skal && <p class="tx-skal"><span class="sans tx-etikett-inline">Skickas inte:</span> {t.skal}</p>}
+
+  {
+    t.slutlig && (
+      <section class="tx-slutlig">
+        <h2>Den slutliga versionen</h2>
+        <p class="meta">Mina ord – det som gick ut, sparat {kortArStockholm(t.slutlig.nar)} (<a href={url.dagbok(t.slutlig.inlagg)}>i dagboken</a>).</p>
+        <div class="prosa" set:html={t.slutlig.html} />
+      </section>
+    )
+  }
+
+  <section class="tx-utkastet">
+    {t.slutlig && <h2>Utkastet</h2>}
+    {t.ingress && <p class="tx-ingress">{t.ingress}</p>}
+    <div class="prosa tx-kropp" set:html={t.html} data-tx-kropp />
+    <p class="meta liten">Claudes utkast, {kortAr(t.datum)} – <code>{t.fil}</code>.</p>
+  </section>
+
+  {
+    harUnderlag && (
+      <section class="tx-underlag">
+        <h2>Underlaget</h2>
+        {underlag.length > 0 && (
+          <>
+            <h3 class="tx-underrubrik sans">Det sparade och tankarna</h3>
+            <ul>
+              {underlag.map(({ id, s }) =>
+                s ? (
+                  <li>
+                    <a href={s.slag === 'tanke' ? s.href : `/sparat/#${s.id}`}>{s.titel}</a>
+                    {s.kommentar && <span class="meta"> – ”{s.kommentar.length > 160 ? `${s.kommentar.slice(0, 159)}…` : s.kommentar}”</span>}
+                  </li>
+                ) : (
+                  <li class="meta">{id} – finns inte längre</li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
+        {beslut.length > 0 && (
+          <>
+            <h3 class="tx-underrubrik sans">Besluten</h3>
+            <ul>
+              {beslut.map(({ id, b }) =>
+                b ? (
+                  <li>
+                    <a href={url.beslut(id)}>
+                      {b.data.bolag} – {b.data.atgard}
+                    </a>
+                    <span class="meta">
+                      {' '}
+                      · {kortAr(b.data.datum)} · {PORTFOLJ[b.data.portfolj] ?? b.data.portfolj}
+                    </span>
+                  </li>
+                ) : (
+                  <li class="meta">{id} – finns inte i Beslutsloggen</li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
+        {inlagg.length > 0 && (
+          <>
+            <h3 class="tx-underrubrik sans">Dagboken</h3>
+            <ul>
+              {inlagg.map(({ id, p }) =>
+                p ? (
+                  <li>
+                    <a href={url.dagbok(id)}>
+                      {DAGBOK_TYP[p.data.typ]} {kortAr(p.data.datum)}
+                    </a>
+                    {p.data.bolag.length > 0 && <span class="meta"> · {p.data.bolag.map(bolagNamn).join(', ')}</span>}
+                  </li>
+                ) : (
+                  <li class="meta">{id} – finns inte i dagboken</li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
+      </section>
+    )
+  }
+</Base>
+
+<script>
+  // Kopiera, och mitt besked: Skickat/Publicerat (med den slutliga versionen), Skickas inte (med skälet) och Ångra.
+  type Lokal = { besked: string; tid: string; nar?: string };
+  const LAGRING = 'noterat-texter';
+  const NAMN: Record<string, string> = { utkast: 'Utkast', skickad: 'Skickat', publicerad: 'Publicerat', struken: 'Skickas inte' };
+  const KLASS: Record<string, string> = { utkast: 'tagg--massing', skickad: 'tagg--ljus', publicerad: 'tagg--ljus', struken: '' };
+  const MAN = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const las = (nyckel: string): Record<string, any> => {
+    try {
+      return JSON.parse(localStorage.getItem(nyckel) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const skriv = (nyckel: string, v: Record<string, any>) => {
+    try {
+      localStorage.setItem(nyckel, JSON.stringify(v));
+    } catch {
+      /* privat läge */
+    }
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const kortDag = (dag: string) => `${Number(dag.slice(8, 10))} ${MAN[Number(dag.slice(5, 7)) - 1]} ${dag.slice(0, 4)}`;
+
+  const ruta = document.querySelector<HTMLElement>('[data-tx]')!;
+  const id = ruta.dataset.id!;
+  const status = ruta.querySelector<HTMLElement>('[data-tx-status]')!;
+  const form = ruta.querySelector<HTMLFormElement>('[data-tx-form]')!;
+  const falt = form.elements.namedItem('text') as HTMLTextAreaElement;
+  let valt = '';
+
+  const rita = (besked: string, nar?: string) => {
+    ruta.dataset.status = besked;
+    ruta.querySelector<HTMLElement>('[data-visa-utkast]')!.hidden = besked !== 'utkast';
+    ruta.querySelector<HTMLElement>('[data-visa-klar]')!.hidden = besked === 'utkast';
+    ruta.querySelector<HTMLElement>('[data-tx-klartext]')!.textContent = besked === 'utkast' ? '' : `${NAMN[besked]}${nar ? ` ${nar}` : ''}`;
+    const tagg = document.querySelector<HTMLElement>('[data-tx-statustagg]');
+    if (tagg) {
+      tagg.className = `tagg ${KLASS[besked] ?? ''}`.trim();
+      tagg.textContent = `${NAMN[besked]}${besked !== 'utkast' && nar ? ` ${nar}` : ''}`;
+    }
+  };
+  // Beskedet jag sparat efter bygget gäller tills sajten byggts om.
+  const l = (las(LAGRING) as Record<string, Lokal>)[id];
+  if (l && (Date.parse(l.tid) || 0) > byggd) rita(l.besked, l.nar);
+
+  // Kopiera texten – med rubriker, listor och fetstil där mottagaren tar emot det, annars som ren text – och ämnesraden.
+  const kopiera = async (knapp: HTMLButtonElement, html: string, text: string) => {
+    const fore = knapp.textContent;
+    try {
+      if (html && 'ClipboardItem' in window) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      } else await navigator.clipboard.writeText(text);
+      knapp.textContent = 'Kopierat';
+    } catch {
+      knapp.textContent = 'Gick inte – markera och kopiera';
+    }
+    window.setTimeout(() => (knapp.textContent = fore), 2500);
+  };
+  document.querySelector<HTMLButtonElement>('[data-kopiera-text]')?.addEventListener('click', (e) => {
+    const k = document.querySelector<HTMLElement>('[data-tx-kropp]')!;
+    void kopiera(e.currentTarget as HTMLButtonElement, k.innerHTML, k.innerText.trim());
+  });
+  document.querySelector<HTMLButtonElement>('[data-kopiera-amne]')?.addEventListener('click', (e) => {
+    void kopiera(e.currentTarget as HTMLButtonElement, '', document.querySelector('[data-tx-amne]')?.textContent?.trim() ?? '');
+  });
+
+  const spara = async (besked: string, text: string) => {
+    status.textContent = 'Sparar …';
+    for (const b of ruta.querySelectorAll<HTMLButtonElement>('button')) b.disabled = true;
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ typ: 'text', datum: idag(), avser: id, besked, titel: ruta.dataset.titel, ...(text ? { text } : {}) }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const nu = new Date().toISOString();
+      const nar = kortDag(idag());
+      const lokal = las(LAGRING);
+      lokal[id] = { besked, tid: nu, nar };
+      skriv(LAGRING, lokal);
+      const klart = las('noterat-klart');
+      if (besked === 'utkast') delete klart[`text:${id}`];
+      else klart[`text:${id}`] = nu;
+      skriv('noterat-klart', klart);
+      form.hidden = true;
+      falt.value = '';
+      rita(besked, nar);
+      status.textContent = besked === 'utkast' ? 'Tillbaka till utkast.' : text && besked !== 'struken' ? 'Sparat, med den slutliga versionen.' : 'Sparat.';
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+    } finally {
+      for (const b of ruta.querySelectorAll<HTMLButtonElement>('button')) b.disabled = false;
+    }
+  };
+
+  ruta.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-besked]') : null;
+    if (!b) return;
+    if (b.dataset.besked === 'utkast') {
+      void spara('utkast', '');
+      return;
+    }
+    valt = b.dataset.besked!;
+    form.querySelector<HTMLElement>('[data-etikett-slutlig]')!.hidden = valt === 'struken';
+    form.querySelector<HTMLElement>('[data-etikett-skal]')!.hidden = valt !== 'struken';
+    falt.rows = valt === 'struken' ? 2 : 8;
+    form.querySelector<HTMLButtonElement>('[data-spara]')!.textContent = valt === 'struken' ? 'Skickas inte' : NAMN[valt];
+    form.hidden = false;
+    falt.focus();
+  });
+  form.querySelector('[data-avbryt]')!.addEventListener('click', () => {
+    form.hidden = true;
+    status.textContent = '';
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (valt) void spara(valt, falt.value.trim());
+  });
+</script>
+
+<style>
+  .tx-tillbaka {
+    margin: 0 0 0.2rem;
+    font-size: 0.85rem;
+  }
+  .tx-topp {
+    margin: 0 0 0.3rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    font-size: 0.8rem;
+  }
+  a.tx-tema {
+    text-decoration: none;
+  }
+  .tx-falt {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+    margin: 0.4rem 0 1rem;
+    font-size: 0.9rem;
+    max-width: 46rem;
+  }
+  .tx-falt dt {
+    color: var(--ink-3);
+  }
+  .tx-falt dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .tx-besked {
+    margin: 0 0 1.4rem;
+    padding: 10px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+    max-width: 46rem;
+  }
+  .tx-besked-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.86rem;
+  }
+  .tx-utkast-knappar,
+  .tx-klar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .tx-utkast-knappar[hidden],
+  .tx-klar[hidden] {
+    display: none;
+  }
+  .tx-knapp {
+    font: inherit;
+    font-size: 0.84rem;
+    padding: 4px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .tx-knapp:hover {
+    background: var(--line);
+  }
+  .tx-knapp--fylld {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .tx-knapp--fylld:hover {
+    background: var(--gron);
+    opacity: 0.9;
+  }
+  .tx-knapp--tyst {
+    border-color: transparent;
+    color: var(--ink-2);
+  }
+  .tx-knapp--liten {
+    font-size: 0.76rem;
+    padding: 1px 10px;
+  }
+  .tx-knapp:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .tx-status {
+    color: var(--ink-3);
+  }
+  .tx-form {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 0;
+  }
+  .tx-form[hidden] {
+    display: none;
+  }
+  .tx-etikett {
+    font-size: 0.84rem;
+    color: var(--ink-2);
+  }
+  .tx-form textarea {
+    font: inherit;
+    font-family: var(--serif, inherit);
+    font-size: 16px;
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--ink);
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    line-height: 1.45;
+  }
+  .tx-skal {
+    max-width: 46rem;
+    margin: 0 0 1.2rem;
+    padding: 6px 10px;
+    border-left: 3px solid var(--line-strong);
+    font-style: italic;
+  }
+  .tx-etikett-inline {
+    font-style: normal;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    margin-right: 4px;
+  }
+  .tx-slutlig {
+    max-width: 46rem;
+    margin: 0 0 1.6rem;
+    padding: 0 0 0 14px;
+    border-left: 3px solid var(--gron);
+  }
+  .tx-utkastet {
+    max-width: 46rem;
+  }
+  .tx-ingress {
+    font-size: 1.05rem;
+    color: var(--ink-2);
+    margin: 0 0 1rem;
+  }
+  .tx-underlag {
+    max-width: 46rem;
+    margin-top: 2rem;
+  }
+  .tx-underrubrik {
+    font-size: 0.86rem;
+    margin: 1rem 0 0.3rem;
+    color: var(--ink-2);
+  }
+  .tx-underlag ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  .tx-underlag li {
+    margin: 0 0 4px;
+  }
+</style>

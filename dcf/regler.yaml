@@ -1,0 +1,30 @@
+# Reglerna för DCF:n (sidorna /dcf/ och /dcf/<bolag>/). "ändra reglerna för DCF:n: …" → ändra här, kontrollen, commit
+# "DCF: <vad>" och push.
+# standard: utgångspunkten för ett bolag utan sparad DCF – avkastningskravet på eget kapital, låneräntan före skatt, den
+#   eviga tillväxten g, skattesatsen när historiken inte ger en rimlig (10–40 %), terminalmetoden (1 = FCFF år 15 växer
+#   med g, 2 = NOPAT år 15 × (1 − g/ROIC), där återinvesteringen följer av g och ROIC – standard sedan 1 november 2026;
+#   ROIC i terminalen föreslås som medianen de senaste fem åren), kassaflödena mitt i året och om förvärvsavskrivningarna
+#   (PPA) är avdragsgilla – false, standard sedan 1 november 2026: i ett aktieförvärv är de inte det, så skatten räknas på
+#   EBITA (true: på EBIT, som i ett inkråmsförvärv). Tillväxt, marginal, capex, förvärv, avskrivningar och rörelsekapital
+#   föreslås ur Börsdatas historik (bevakning/data/arsrapporter.yaml).
+# chocker: tornadons chocker i procentenheter, plus och minus – samma som Motor-bladet i Excel-modellen.
+# kanslighet: känslighetstabellens steg i procentenheter – avkastningskravet (rader) och g (kolumner).
+standard:
+  avkastningskrav: 9
+  laneranta: 5
+  g: 2
+  skatt: 22
+  terminal: 2
+  mitt_ar: true
+  ppa_avdrag: false
+chocker:
+  tillvaxt: 1
+  marginal: 1
+  capex: 0.5
+  rorelsekapital: 2
+  skatt: 2
+  wacc: 0.5
+  g: 0.5
+kanslighet:
+  krav: [-2, -1, 0, 1, 2]
+  g: [-1, -0.5, 0, 0.5, 1]

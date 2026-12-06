@@ -1,0 +1,194 @@
+---
+// Visar en brief (dag, vecka eller månad).
+// - Nya briefer och brev i Markdown: sajten sätter huvudet ur YAML-huvudet (rubrik, fönster, ingress,
+//   flaggkort och fem saker) och visar texten under i sajtens typografi.
+// - HTML-briefer (arkivet och oktobers första) visas i sin egen nyhetsbrevslayout på ett vitt blad.
+// - Arkivtext från Drive (utan original-HTML) visas som löptext under en rubrik från sajten.
+import { briefTitel, url, klockslag, kort } from '../lib/data';
+import { lankaPunkterHtml, lankaBolagHtml } from '../lib/md';
+import { bolagHittare } from '../lib/bolagsbild';
+import { punktKarta } from '../lib/punkter';
+import FlaggKort from './FlaggKort.astro';
+import FemSaker from './FemSaker.astro';
+import Markeringar from './Markeringar.astro';
+import IdeDom from './IdeDom.astro';
+import { domFor } from '../lib/idefacit';
+interface Props {
+  entry: any;
+  foregaende?: { href: string; namn: string } | null;
+  nasta?: { href: string; namn: string } | null;
+  tidigare?: any[];
+  /** För en tidigare version: den slutliga briefen samma dag. */
+  slutlig?: any | null;
+}
+const { entry, foregaende, nasta, tidigare = [], slutlig = null } = Astro.props;
+const sparad = (e: any) => klockslag(e.data.drive?.[0]?.skapad);
+const d = entry.data;
+const titel = briefTitel(entry);
+const html = d.format === 'html';
+const ny = d.format === 'md' && !d.migrerad;
+// Punkterna i Tes-banken skrivs ut med namn i stället för ID:n – i nya briefer, i arkivets HTML och i arkivtexten.
+// Innehavens gulmarkerade namn länkar till bolagssidan, där allt om bolaget finns.
+const kropp = lankaBolagHtml(lankaPunkterHtml(entry.rendered?.html ?? '', await punktKarta()), await bolagHittare());
+const t = (x: string | null | undefined) => ((x ?? ''));
+const flaggor: any[] = (d.flaggor ?? []).flatMap((f: any) => ([f]));
+// Markeringarna: sidans adress är nyckeln.
+const sida = d.typ === 'vecka' ? url.vecka(entry.id) : d.typ === 'manad' ? url.manad(entry.id) : url.dag(entry.id);
+// Dagens idé (morgonbriefen, blocket ::: ide): knapparna sätts in sist i blocket av skriptet nedan.
+const dagensIdeer: any[] = ny && d.ide ? d.ide : [];
+const ideDomar = await Promise.all(dagensIdeer.map((i) => domFor(i.ticker, i.namn)));
+const femRubrik =
+  d.typ === 'manad' ? 'Fem saker att minnas från månaden' : d.typ === 'vecka' ? 'Fem saker att veta om veckan' : 'Fem saker att veta';
+const kalla =
+  d.kalla === 'artefakt'
+    ? 'Arkiverad från dagens artefakt, med grafer.'
+    : d.kalla === 'google-drive'
+      ? 'Arkiverad från Google Drive som text, utan grafer.'
+      : d.prompt
+        ? `Skriven med ${d.prompt}.`
+        : '';
+---
+{
+  slutlig && (
+    <p class="sans notis">
+      Tidigare version{sparad(entry) && `, sparad i Drive kl. ${sparad(entry)}`}. Briefen skrevs om senare samma dag –{' '}
+      <a href={url.dag(slutlig.id)}>läs den slutliga briefen för {kort(slutlig.data.datum)}</a>.
+    </p>
+  )
+}
+<nav class="blad topp-blad" aria-label="Bläddra">
+  <span>{foregaende && <a href={foregaende.href} rel="prev">← {foregaende.namn}</a>}</span>
+  <span>{nasta && <a href={nasta.href} rel="next">{nasta.namn} →</a>}</span>
+</nav>
+
+{<Markeringar sida={sida} titel={titel} />}
+{
+  ny ? (
+    <article class="brief-md" data-markera={''}>
+      <header class="brief-huvud">
+        <h1>{titel}</h1>
+        {d.fonster && <p class="meta">{d.fonster}</p>}
+        {d.underlag && <p class="meta">Underlag: {d.underlag}</p>}
+        {t(d.ingress) && <p class="ingress">{t(d.ingress)}</p>}
+        {d.vantar && (
+          <p class="meta sans brief-vantar">
+            <a href="/folj-upp/">Väntar på mig</a> när briefen skrevs: {d.vantar}
+          </p>
+        )}
+      </header>
+      {flaggor.length > 0 && <FlaggKort flaggor={flaggor} />}
+      {d.fem_saker && d.fem_saker.length > 0 && (
+        <section class="fem-saker">
+          <h2>{femRubrik}</h2>
+          <FemSaker saker={d.fem_saker} />
+        </section>
+      )}
+      <div class="brief-kropp" set:html={kropp} />
+      {dagensIdeer.map((i, n) => (
+        <div class="brief-ide-dom" data-ide-plats={n}>
+          <IdeDom korning={i.korning} namn={i.namn} ticker={i.ticker} prio={i.prio ?? 1} dom={ideDomar[n]} mening={i.mening} avfarda />
+        </div>
+      ))}
+    </article>
+  ) : html ? (
+    <>
+      <h1 class="dold">{titel}</h1>
+      <div class="papper" set:html={kropp} data-markera data-arkiv />
+    </>
+  ) : (
+    <>
+      <h1>{titel}</h1>
+      <p class="meta">{kalla}</p>
+      <div class="prosa arkivtext" data-markera>
+        <Fragment set:html={kropp} />
+      </div>
+    </>
+  )
+}
+
+<footer class="brief-fot meta">
+  {(html || ny) && kalla && <p>{kalla}</p>}
+  {
+    tidigare.length > 0 && (
+      <p>
+        {tidigare.length === 1 ? 'Tidigare version samma dag' : 'Tidigare versioner samma dag'}:{' '}
+        {tidigare.map((t: any, i: number) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.dag(t.id)}>{sparad(t) ? `sparad kl. ${sparad(t)}` : t.id}</a>
+          </>
+        ))}
+      </p>
+    )
+  }
+  {
+    d.drive && d.drive.length > 0 && (
+      <p>
+        I Drive:{' '}
+        {d.drive.map((k: any, i: number) => (
+          <>
+            {i > 0 && ', '}
+            <a href={`https://docs.google.com/document/d/${k.id}/edit`}>{k.namn}</a>
+          </>
+        ))}
+        {d.artefakt && (
+          <>
+            {' · '}
+            <a href={d.artefakt}>artefakten i Claude</a>
+          </>
+        )}
+      </p>
+    )
+  }
+  {d.kallfil && <p>Fil i repot: <code>{d.kallfil}</code></p>}
+</footer>
+{null}
+
+{
+  (foregaende || nasta) && (
+    <nav class="blad" aria-label="Bläddra">
+      <span>{foregaende && <a href={foregaende.href} rel="prev">← {foregaende.namn}</a>}</span>
+      <span>{nasta && <a href={nasta.href} rel="next">{nasta.namn} →</a>}</span>
+    </nav>
+  )
+}
+
+<style>
+  .notis {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.8rem;
+    border-left: 3px solid var(--amber-fill);
+    background: var(--paper);
+    font-size: 0.92rem;
+  }
+  .topp-blad {
+    margin: 0 0 1rem;
+    padding: 0 0 0.6rem;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .arkivtext {
+    font-size: 1rem;
+  }
+  .arkivtext :global(h1) {
+    font-size: 1.6rem;
+  }
+  .arkivtext :global(h2) {
+    font-size: 1.3rem;
+  }
+  .brief-fot {
+    margin-top: 1.6rem;
+  }
+  .brief-fot p {
+    margin: 0.3em 0;
+  }
+  .brief-fot code {
+    font-size: 0.85em;
+  }
+</style>
+
+<script>
+  // Knapparna för dagens idéer hör hemma sist i var sitt block ::: ide i texten, i samma ordning som i huvudet.
+  const block = document.querySelectorAll<HTMLElement>('.brief-kropp .block--ide');
+  for (const plats of document.querySelectorAll<HTMLElement>('[data-ide-plats]')) block[Number(plats.dataset.idePlats)]?.append(plats);
+</script>

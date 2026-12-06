@@ -1,0 +1,14 @@
+# Sajtens uppgifter – fyll i när du satt upp domänen och Access (se Kom igång på sajten, handbok/kom-igang.md).
+# Sajten läser filen vid varje bygge; Claude läser den när en prompt säger "adressen i sajt.yaml".
+namn: Daphne                        # sajtens namn – i fliken, menyn och på PDF:erna
+agare: 'Louise'                     # ditt namn – står på one-pagers och i kalenderfilen
+adress: 'https://noterat.example.se'  # sajtens adress, utan / sist (din egen domän eller workers.dev-adressen)
+epost: ''                           # dit Claude skickar morgonbriefen och agenternas larm (Gmail-kopplingen)
+github: 'LouiseDL/Daphne'          # repot på GitHub, t.ex. 'dittkonto/noterat' – för länkarna till filerna på sidan Agenter
+hallbarhet_lista: ''                # adressen till fondbolagets publicerade uteslutningslista – agenten Hållbarhet läser den (frivilligt)
+motto: ['Gräv där du står.']   # raden bredvid märket överst – ändra eller töm
+drive:                              # Google Drive-mappar som prompterna sparar kopior i (frivilligt; tomt = ingen kopia)
+  dagsbriefer: ''                   # mappens id – det sista i adressen när du öppnar mappen i Drive
+  manadsbrev: ''
+  lasvart: ''                       # Annat läsvärt – det du vill att körningen Läsvärt sammanfattar
+  rapporter: ''                     # Rapporter – rapporter du följer och markerar i (Rapportläsningen)

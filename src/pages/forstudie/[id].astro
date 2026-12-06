@@ -1,0 +1,12 @@
+---
+// En förstudie (prompter/forstudie.md): Claudes fullständiga genomgång av ett bolag på analyslistan – slutsatsen och
+// knapparna för beslutet på listan överst, sedan innehållet och hela analysen. Sidan står i src/components/vy/ForstudieVy.astro,
+import ForstudieVy from '../../components/vy/ForstudieVy.astro';
+import { forstudier } from '../../lib/forstudie';
+
+export async function getStaticPaths() {
+  return (await forstudier()).map((n) => ({ params: { id: n.id }, props: { n } }));
+}
+const { n } = Astro.props;
+---
+<ForstudieVy n={n} />

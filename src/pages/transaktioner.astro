@@ -1,0 +1,576 @@
+---
+// Ladda upp transaktioner: en exportfil från depån (Avanza, Nordnet eller fondsystemet) eller celler kopierade ur
+// Excel. Sidan läser listan i webbläsaren, gissar kolumnerna, matchar bolagen mot innehaven och visar en
+// förhandsgranskning som jag rättar innan den sparas (/api/transaktioner → transaktioner/ i repot). Affärer som
+// inte står i Beslutsloggen hamnar i kön "Skriv motiveringarna" – direkt, utan att vänta på bygget.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import { data, bolagen, url, kort, kortAr, iso, idag, kortStockholm, uppladdadeAffarer, affarerUtanMotivering } from '../lib/data';
+
+const d = await data();
+const nu = idag();
+const bolag = [...(await bolagen()).values()]
+  .map((b) => ({
+    id: b.id,
+    namn: b.namn,
+    alias: [...new Set(b.innehav.flatMap((i) => [...i.data.alias, i.data.ticker].filter(Boolean)))],
+    portfoljer: b.innehav.filter((i) => !i.data.salt).map((i) => i.data.portfolj),
+  }))
+  .sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+for (const t of d.teser) {
+  const id = t.data.innehav_id ?? t.id;
+  if (!bolag.some((b) => b.id === id)) bolag.push({ id, namn: t.data.bolag, alias: [], portfoljer: [] });
+}
+// Uppladdningen väljer bland portföljerna som inte är avslutade (PA, PA-Mini, Globalfond).
+const portfoljer = d.portfoljer.filter((p) => !p.data.avslutad).map((p) => ({ id: p.id, namn: p.data.namn }));
+const iLoggen = new Set(d.beslut.map((b) => b.id));
+const motiverade = new Set(d.dagbok.filter((p) => p.data.typ === 'beslut').map((p) => p.data.avser_beslut).filter(Boolean));
+const uppladdade = await uppladdadeAffarer();
+// Väntar på motivering: uppladdade affärer som inte står i loggen än, och de som står där med '–' (t.ex. PA-Mini:s
+// affärer de senaste tre månaderna) – samma kö som skrivsidan. Äldre affärer utan begärd motivering står inte här.
+const uppladdadeId = new Set(uppladdade.map((a) => a.id));
+const vantar = (await affarerUtanMotivering()).filter((a) => a.kalla === 'transaktion' || uppladdadeId.has(a.id));
+const vantarId = new Set(vantar.map((a) => a.id));
+const status = (id: string) => (vantarId.has(id) ? 'vantar' : iLoggen.has(id) ? 'loggen' : motiverade.has(id) ? 'dagboken' : 'vantar');
+const STATUS = { loggen: 'i Beslutsloggen', dagboken: 'motiverad – förs in vid veckokörningen', vantar: 'väntar på motivering' };
+const json = JSON.stringify({ bolag, portfoljer, kanda: [...new Set([...iLoggen, ...uppladdade.map((a) => a.id)])], idag: iso(nu) }).replace(/</g, '\\u003c');
+---
+<Base titel="Transaktioner" aktiv="transaktioner" sokbar={false} bred>
+  <p class="sans tillbaka"><a href="/beslut/">Beslutslogg</a></p>
+  <h1>Ladda upp transaktioner</h1>
+  <SaRaknas rubrik="Så fungerar det">
+    <p>
+    Exportfilen från depån (Avanza, Nordnet) eller celler kopierade ur Excel. Sidan gissar kolumnerna och bolagen; du rättar och sparar. Affärer som
+    redan står i Beslutsloggen hoppas över, och de nya hamnar i kön <em>Skriv motiveringarna</em> – där skriver du varför, en i taget.
+  </p>
+  </SaRaknas>
+  <p id="behorighet" class="behorighet sans" hidden></p>
+
+  <section class="ladda sans" id="ladda">
+    <div class="ladda-rad">
+      <label class="fil">
+        <input type="file" id="fil" accept=".csv,.txt,.tsv,text/csv,text/plain" />
+        <span class="radknapp">Välj fil …</span>
+      </label>
+      <span class="meta">eller klistra in:</span>
+      <span class="portfolj-val">
+        <span class="meta">Portfölj för listan:</span>
+        {portfoljer.map((p, i) => <label class="chip"><input type="radio" name="portfolj" value={p.id} checked={i === 0} /> {p.namn}</label>)}
+      </span>
+    </div>
+    <textarea id="klistra" rows="6" placeholder="Klistra in raderna här – med rubrikraden (Datum, Värdepapper, Typ, Antal, Kurs …)."></textarea>
+    <div class="ladda-rad">
+      <button type="button" class="knapp" id="las">Läs listan</button>
+      <span id="las-status" class="meta"></span>
+    </div>
+  </section>
+
+  <section id="granska" hidden>
+    <h2 id="granska-rubrik">Förhandsgranskning</h2>
+    <p class="meta" id="granska-info"></p>
+    <div class="tabell-ram tabell-rull">
+      <table class="tabell" id="granska-tabell">
+        <thead>
+          <tr><th></th><th>Datum</th><th>Bolag</th><th>Portfölj</th><th>Köp/Sälj</th><th class="num">Antal</th><th class="num">Kurs</th><th>Valuta</th><th>Status</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="ladda-rad sans">
+      <button type="button" class="knapp" id="spara">Spara affärerna</button>
+      <span id="spara-status" class="status sans"></span>
+    </div>
+  </section>
+
+  <section id="klart" hidden>
+    <h2>Sparat</h2>
+    <p class="sans" id="klart-text"></p>
+    <p class="sans"><a class="radknapp" id="klart-lank" href="/dagbok/skriv/?ko=1">Skriv motiveringarna →</a></p>
+  </section>
+
+  <h2 id="uppladdade">Uppladdade affärer</h2>
+  {uppladdade.length === 0 ? (
+    <p class="meta">Inga uppladdade transaktioner än.</p>
+  ) : (
+    <>
+      <p class="sans">
+        {uppladdade.length} affärer i {d.transaktioner.length} uppladdningar.{' '}
+        {vantar.length > 0 ? (
+          <>
+            {vantar.length} väntar på motivering – <a href={url.skriv({ beslut: vantar[0].id, ko: '1' })}>skriv dem →</a>
+          </>
+        ) : (
+          'Alla har motivering eller står i Beslutsloggen.'
+        )}
+      </p>
+      <div class="tabell-ram tabell-rull">
+        <table class="tabell">
+          <thead>
+            <tr><th>Datum</th><th>Bolag</th><th>Portfölj</th><th>Köp/Sälj</th><th class="num">Antal</th><th class="num">Kurs</th><th>Status</th><th>Uppladdad</th></tr>
+          </thead>
+          <tbody>
+            {uppladdade.map((a) => {
+              const st = status(a.id);
+              return (
+                <tr data-klar={st === 'vantar' ? `motivering:${a.id}` : undefined}>
+                  <td>{kortAr(a.datum)}</td>
+                  <td><a href={`/bolag/${a.bolag}/`}>{a.namn}</a></td>
+                  <td><PortfoljMarke portfolj={a.portfolj} /></td>
+                  <td>{a.typ === 'kop' ? 'Köp' : 'Sälj'}</td>
+                  <td class="num">{a.antal.toLocaleString('sv-SE')}</td>
+                  <td class="num">{a.kurs.toLocaleString('sv-SE', { maximumFractionDigits: 2 })}{a.valuta ? ` ${a.valuta}` : ''}</td>
+                  <td>
+                    {st === 'loggen' ? <a href={`/beslut/#${a.id}`}>{STATUS[st]}</a> : st === 'vantar' ? <a href={url.skriv({ beslut: a.id, ko: '1' })}>{STATUS[st]} →</a> : STATUS[st]}
+                  </td>
+                  <td class="meta">{kortStockholm(d.transaktioner.find((t) => t.id === a.uppladdning)?.data.uppladdad ?? nu)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
+  <script type="application/json" id="trans-data" set:html={json} />
+</Base>
+
+<script>
+  type Bolag = { id: string; namn: string; alias: string[]; portfoljer: string[] };
+  const D = JSON.parse(document.getElementById('trans-data')!.textContent!) as { bolag: Bolag[]; portfoljer: { id: string; namn: string }[]; kanda: string[]; idag: string };
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const kanda = new Set(D.kanda);
+
+  // ---------- Läsa filen ----------
+  type Rad = { datum: string; namn: string; typ: 'kop' | 'salj' | null; antal: number | null; kurs: number | null; valuta: string; belopp: number | null; konto: string; isin: string; rad: number };
+  const norm = (s: string) => s.toLowerCase().replace(/[ \s]+/g, ' ').trim();
+  const KOLUMNER: Record<string, string[]> = {
+    datum: ['handelsdag', 'affärsdag', 'affarsdag', 'transaktionsdatum', 'trade date', 'datum', 'date'],
+    typ: ['typ av transaktion', 'transaktionstyp', 'köp/sälj', 'transaktion', 'typ', 'type', 'action', 'side'],
+    namn: ['värdepapper/beskrivning', 'värdepapper', 'vardepapper', 'instrument', 'bolag', 'aktie', 'security', 'name', 'namn', 'beskrivning', 'description'],
+    antal: ['antal', 'quantity', 'volym', 'qty', 'shares'],
+    kurs: ['kurs', 'pris', 'price', 'avslutskurs', 'snittkurs'],
+    belopp: ['belopp', 'amount', 'total', 'likvid'],
+    valuta: ['instrumentvaluta', 'valuta', 'currency'],
+    konto: ['konto', 'depå', 'depa', 'account', 'portfölj', 'portfolio'],
+    isin: ['isin'],
+  };
+  function gissaKolumner(huvud: string[]): Record<string, number> {
+    const h = huvud.map(norm);
+    const ut: Record<string, number> = {};
+    for (const [falt, namn] of Object.entries(KOLUMNER)) {
+      let i = h.findIndex((x) => namn.includes(x));
+      if (i < 0) i = h.findIndex((x) => namn.some((n) => x.includes(n)));
+      if (i >= 0 && !Object.values(ut).includes(i)) ut[falt] = i;
+    }
+    return ut;
+  }
+  const tal = (s: string): number | null => {
+    const t = s.replace(/[ \s]/g, '').replace(/[A-Za-z%]+$/, '');
+    if (!t) return null;
+    // "1 234,50" och "1,234.50": sista skiljetecknet är decimaltecknet.
+    const sista = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+    const n = Number(sista < 0 ? t : t.slice(0, sista).replace(/[.,]/g, '') + '.' + t.slice(sista + 1));
+    return Number.isFinite(n) ? n : null;
+  };
+  const datumIso = (s: string): string => {
+    const t = s.trim();
+    let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return '';
+  };
+  const typAv = (s: string): 'kop' | 'salj' | null => {
+    const t = norm(s);
+    if (/^(köp|kop|köpt|buy|bought|purchase|b)$/.test(t) || t.startsWith('köp') || t.startsWith('buy')) return 'kop';
+    if (/^(sälj|salj|sålt|sell|sold|sale|s)$/.test(t) || t.startsWith('sälj') || t.startsWith('sold') || t.startsWith('sell')) return 'salj';
+    return null;
+  };
+  function dela(text: string): string[][] {
+    const rader = text.replace(/^﻿/, '').split(/\r?\n/).filter((r) => r.trim());
+    if (!rader.length) return [];
+    const forsta = rader[0];
+    const skilj = (forsta.match(/\t/g)?.length ?? 0) > 0 ? '\t' : (forsta.match(/;/g)?.length ?? 0) >= (forsta.match(/,/g)?.length ?? 0) ? ';' : ',';
+    return rader.map((r) => {
+      const ut: string[] = [];
+      let cell = '';
+      let citat = false;
+      for (let i = 0; i < r.length; i++) {
+        const c = r[i];
+        if (c === '"') {
+          if (citat && r[i + 1] === '"') {
+            cell += '"';
+            i++;
+          } else citat = !citat;
+        } else if (c === skilj && !citat) {
+          ut.push(cell);
+          cell = '';
+        } else cell += c;
+      }
+      ut.push(cell);
+      return ut.map((x) => x.trim());
+    });
+  }
+  function tolka(text: string): { rader: Rad[]; kolumner: Record<string, number>; huvud: string[]; hoppade: number } {
+    period = null;
+    const tabell = dela(text);
+    if (tabell.length < 2) return { rader: [], kolumner: {}, huvud: [], hoppade: 0 };
+    const huvud = tabell[0];
+    const k = gissaKolumner(huvud);
+    const rader: Rad[] = [];
+    let hoppade = 0;
+    tabell.slice(1).forEach((c, i) => {
+      const cell = (f: string) => (k[f] !== undefined ? (c[k[f]] ?? '') : '');
+      const datum = datumIso(cell('datum'));
+      if (datum) period = { fran: period && period.fran < datum ? period.fran : datum, till: period && period.till > datum ? period.till : datum };
+      let typ = typAv(cell('typ'));
+      let antal = tal(cell('antal'));
+      const kurs = tal(cell('kurs'));
+      const belopp = tal(cell('belopp'));
+      // Utan typkolumn: negativt antal (eller positivt belopp) är en försäljning.
+      if (!typ && k.typ === undefined && antal !== null) typ = antal < 0 ? 'salj' : belopp !== null && belopp > 0 ? 'salj' : 'kop';
+      if (antal !== null) antal = Math.abs(antal);
+      if (!datum || !typ) {
+        hoppade++;
+        return;
+      }
+      rader.push({ datum, namn: cell('namn'), typ, antal, kurs, valuta: cell('valuta').toUpperCase().slice(0, 3), belopp, konto: cell('konto'), isin: cell('isin'), rad: i + 2 });
+    });
+    return { rader, kolumner: k, huvud, hoppade };
+  }
+
+  // ---------- Matcha bolagen ----------
+  const bolagNorm = (s: string) =>
+    norm(s)
+      .replace(/\b(ab|asa|oyj|plc|publ|inc|corp|co|ltd|sa|nv|ag|se|a\/s|ser\.?|serie|class|cl)\b/g, ' ')
+      .replace(/\b[ab]\b/g, ' ')
+      .replace(/[^a-z0-9åäö ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  function hittaBolag(namn: string): Bolag | undefined {
+    const n = bolagNorm(namn);
+    if (!n) return undefined;
+    let bast: { b: Bolag; p: number } | undefined;
+    for (const b of D.bolag) {
+      const kandidater = [b.namn, b.id, ...b.alias].map(bolagNorm).filter(Boolean);
+      let p = 0;
+      for (const kand of kandidater) {
+        if (kand === n) p = Math.max(p, 100);
+        // Korta namn (tickrar) bara vid exakt träff, annars matchar "BOL" allt med "bol" i sig.
+        else if (kand.length < 4 || n.length < 4) continue;
+        else if (n.startsWith(kand) || kand.startsWith(n)) p = Math.max(p, 80 - Math.abs(kand.length - n.length));
+        else if (kand.length >= 5 && (n.includes(kand) || kand.includes(n))) p = Math.max(p, 60 - Math.abs(kand.length - n.length));
+        else {
+          const ord = n.split(' ')[0];
+          if (ord.length >= 4 && kand.split(' ')[0] === ord) p = Math.max(p, 50);
+        }
+      }
+      if (p > 0 && (!bast || p > bast.p)) bast = { b, p };
+    }
+    return bast && bast.p >= 40 ? bast.b : undefined;
+  }
+
+  // ---------- Förhandsgranskningen ----------
+  type Affar = { datum: string; bolag: string; namn: string; portfolj: string; typ: 'kop' | 'salj'; antal: number; kurs: number; valuta: string; belopp: number | null; konto: string; not: string; rader: number[] };
+  let affarer: Affar[] = [];
+  let kallaNamn = 'inklistrat';
+  // Perioden listan täcker (första och sista datum i listan, också utdelningar o.d.; ur filnamnet när det har två
+  // datum, som Avanzas transaktioner_ÅÅÅÅ-MM-DD_ÅÅÅÅ-MM-DD.csv). Sparas med uppladdningen, så att
+  // Transaktionspåminnelsen vet hur långt depån är avstämd – också när inget i listan var nytt.
+  let period: { fran: string; till: string } | null = null;
+  const portfoljVald = () => (document.querySelector<HTMLInputElement>('input[name=portfolj]:checked')?.value ?? D.portfoljer[0]?.id ?? 'pa');
+  const idFor = (a: Affar) => `${a.datum}-${a.bolag}${a.portfolj === 'pa' ? '' : `-${a.portfolj}`}`;
+
+  function bygg(rader: Rad[]) {
+    const portfolj = portfoljVald();
+    const m = new Map<string, Affar>();
+    for (const r of rader) {
+      const b = hittaBolag(r.namn);
+      const bolagId = b?.id ?? '';
+      const nyckel = `${r.datum}|${bolagId || r.namn}|${portfolj}|${r.typ}`;
+      const a = m.get(nyckel);
+      if (a && r.antal !== null && r.kurs !== null && a.antal > 0) {
+        // Flera avslut samma dag: en affär med snittkurs.
+        a.kurs = (a.kurs * a.antal + r.kurs * r.antal) / (a.antal + r.antal);
+        a.antal += r.antal;
+        if (r.belopp !== null) a.belopp = (a.belopp ?? 0) + Math.abs(r.belopp);
+        a.rader.push(r.rad);
+        a.not = `${a.rader.length} avslut sammanslagna till en affär`;
+      } else if (!a) {
+        m.set(nyckel, { datum: r.datum, bolag: bolagId, namn: b?.namn ?? r.namn, portfolj, typ: r.typ!, antal: r.antal ?? 0, kurs: r.kurs ?? 0, valuta: r.valuta, belopp: r.belopp !== null ? Math.abs(r.belopp) : null, konto: r.konto, not: '', rader: [r.rad] });
+      }
+    }
+    affarer = [...m.values()].sort((a, b) => b.datum.localeCompare(a.datum) || a.namn.localeCompare(b.namn, 'sv'));
+    rita();
+  }
+
+  function rita() {
+    const tb = $('granska-tabell').querySelector('tbody')!;
+    const bolagVal = (valt: string) =>
+      `<select data-falt="bolag"><option value="">– välj bolag –</option>${D.bolag.map((b) => `<option value="${esc(b.id)}"${b.id === valt ? ' selected' : ''}>${esc(b.namn)}</option>`).join('')}</select>`;
+    const portfoljVal = (valt: string) => `<select data-falt="portfolj">${D.portfoljer.map((p) => `<option value="${esc(p.id)}"${p.id === valt ? ' selected' : ''}>${esc(p.namn)}</option>`).join('')}</select>`;
+    tb.innerHTML = affarer
+      .map((a, i) => {
+        const id = a.bolag ? idFor(a) : '';
+        const finns = id && kanda.has(id);
+        const fel = !a.bolag ? 'Bolaget hittades inte – välj i listan' : a.antal <= 0 ? 'Antal saknas' : a.kurs <= 0 ? 'Kurs saknas' : '';
+        const status = finns ? '<span class="tagg tagg--massing">finns redan</span> <span class="meta">sparas i listan, inte i kön</span>' : fel ? `<span class="tagg tagg--varning">${esc(fel)}</span>` : `<span class="tagg tagg--ljus">ny</span>${a.not ? ` <span class="meta">${esc(a.not)}</span>` : ''}`;
+        return `<tr data-i="${i}"${finns ? ' class="inaktiv"' : ''}>
+          <td><input type="checkbox" data-falt="med"${fel ? '' : ' checked'} /></td>
+          <td>${esc(a.datum)}</td>
+          <td>${bolagVal(a.bolag)}${!a.bolag ? `<div class="meta">${esc(a.namn)}</div>` : ''}</td>
+          <td>${portfoljVal(a.portfolj)}</td>
+          <td>${a.typ === 'kop' ? 'Köp' : 'Sälj'}</td>
+          <td class="num">${a.antal.toLocaleString('sv-SE')}</td>
+          <td class="num">${a.kurs.toLocaleString('sv-SE', { maximumFractionDigits: 2 })}</td>
+          <td>${esc(a.valuta)}</td>
+          <td>${status}</td>
+        </tr>`;
+      })
+      .join('');
+    const nya = affarer.filter((a) => a.bolag && !kanda.has(idFor(a)) && a.antal > 0 && a.kurs > 0).length;
+    const utan = affarer.filter((a) => !a.bolag).length;
+    $('granska-info').textContent = `${affarer.length} affärer i listan: ${nya} nya, ${affarer.length - nya - utan} som redan finns${utan ? `, ${utan} där bolaget inte hittades` : ''}. Hela listan sparas (sidan visar depåns historik); bara de nya hamnar i kön. Rätta bolag och portfölj i tabellen; bocka ur det som inte ska sparas.${nya ? '' : ` Spara ändå, så räknas depån som avstämd till och med ${period?.till ?? 'listans sista dag'}.`}`;
+    $('granska').hidden = false;
+  }
+  $('granska-tabell').addEventListener('change', (e) => {
+    const el = e.target as HTMLSelectElement;
+    const tr = el.closest('tr');
+    if (!tr || el.dataset.falt === 'med') return;
+    const a = affarer[Number(tr.dataset.i)];
+    if (el.dataset.falt === 'bolag') {
+      a.bolag = el.value;
+      a.namn = D.bolag.find((b) => b.id === el.value)?.namn ?? a.namn;
+    }
+    if (el.dataset.falt === 'portfolj') a.portfolj = el.value;
+    rita();
+  });
+
+  async function lasText(text: string) {
+    const { rader, kolumner, hoppade } = tolka(text);
+    const iNamnet = kallaNamn.match(/(\d{4}-\d{2}-\d{2})[_–-](\d{4}-\d{2}-\d{2})/);
+    if (iNamnet && iNamnet[1] <= iNamnet[2]) period = { fran: iNamnet[1], till: iNamnet[2] };
+    const saknas = ['datum', 'namn', 'antal', 'kurs'].filter((f) => kolumner[f] === undefined);
+    if (!rader.length) {
+      $('las-status').textContent = saknas.length ? `Hittade inte kolumnerna ${saknas.join(', ')} – kontrollera att rubrikraden följer med.` : 'Inga köp eller sälj i listan.';
+      return;
+    }
+    $('las-status').textContent = `${rader.length} köp/sälj lästa${hoppade ? `, ${hoppade} andra rader (utdelningar, insättningar …) hoppade över` : ''}${saknas.length ? ` – kolumnerna ${saknas.join(', ')} hittades inte` : ''}.`;
+    bygg(rader);
+  }
+  $<HTMLInputElement>('fil').addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    kallaNamn = f.name.slice(0, 120);
+    const buf = new Uint8Array(await f.arrayBuffer());
+    // Nordnet exporterar UTF-16; Avanza UTF-8 med BOM.
+    const kodning = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
+    let text = new TextDecoder(kodning).decode(buf);
+    if (kodning === 'utf-8' && /�/.test(text)) text = new TextDecoder('windows-1252').decode(buf);
+    $<HTMLTextAreaElement>('klistra').value = text.length < 50000 ? text : '';
+    await lasText(text);
+  });
+  $('las').addEventListener('click', () => {
+    kallaNamn = 'inklistrat';
+    lasText($<HTMLTextAreaElement>('klistra').value);
+  });
+  document.querySelectorAll<HTMLInputElement>('input[name=portfolj]').forEach((r) =>
+    r.addEventListener('change', () => {
+      for (const a of affarer) a.portfolj = r.value;
+      if (affarer.length) rita();
+    }),
+  );
+
+  // ---------- Spara ----------
+  $('spara').addEventListener('click', async () => {
+    const valda = affarer.filter((a, i) => $('granska-tabell').querySelector<HTMLInputElement>(`tr[data-i="${i}"] input[data-falt=med]`)?.checked);
+    const st = $('spara-status');
+    if (!valda.length && !period) {
+      st.textContent = 'Inget att spara.';
+      return;
+    }
+    const utan = valda.find((a) => !a.bolag || a.antal <= 0 || a.kurs <= 0);
+    if (utan) {
+      st.textContent = `${utan.namn} ${utan.datum}: välj bolag, och antal och kurs måste finnas.`;
+      return;
+    }
+    const dubbla = new Set<string>();
+    for (const a of valda) {
+      const id = idFor(a);
+      if (dubbla.has(id)) {
+        st.textContent = `${a.namn} ${a.datum} står två gånger i samma portfölj – bocka ur den ena.`;
+        return;
+      }
+      dubbla.add(id);
+    }
+    $<HTMLButtonElement>('spara').disabled = true;
+    st.className = 'status sans';
+    st.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/transaktioner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ kalla: kallaNamn, period: period ?? undefined, affarer: valda.map((a) => ({ datum: a.datum, bolag: a.bolag, namn: a.namn, portfolj: a.portfolj, typ: a.typ, antal: a.antal, kurs: Math.round(a.kurs * 10000) / 10000, valuta: a.valuta || undefined, belopp: a.belopp ?? undefined, konto: a.konto || undefined, not: a.not || undefined })) }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      // Kön på skrivsidan får affärerna direkt, utan att vänta på bygget.
+      const tid = new Date().toISOString();
+      const nya = valda.filter((a) => !kanda.has(idFor(a))).map((a) => ({
+        id: idFor(a),
+        datum: a.datum,
+        datumText: new Date(a.datum + 'T00:00:00Z').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(/\.$/, ''),
+        bolag: a.namn,
+        bolagId: a.bolag,
+        portfolj: a.portfolj,
+        atgard: a.typ === 'kop' ? 'Köp' : 'Sälj',
+        storlek: `${a.antal.toLocaleString('sv-SE')} st`,
+        kurs: `${a.kurs.toLocaleString('sv-SE', { maximumFractionDigits: 2 })}${a.valuta ? ` ${a.valuta}` : ''}`,
+        typ: a.typ,
+        kalla: 'transaktion',
+        uppladdad: tid,
+      }));
+      try {
+        const gamla = JSON.parse(localStorage.getItem('noterat-nya-affarer') ?? '[]') as { id: string }[];
+        localStorage.setItem('noterat-nya-affarer', JSON.stringify([...gamla.filter((g) => !nya.some((n) => n.id === g.id)), ...nya].slice(-200)));
+      } catch {
+        /* privat läge */
+      }
+      for (const n of nya) kanda.add(n.id);
+      $('granska').hidden = true;
+      $('klart').hidden = false;
+      $('klart-text').textContent = nya.length
+        ? `${j.antal} affärer sparade (${j.sokvag}), ${nya.length} nya. Sajten byggs om på några minuter; motiveringarna kan du skriva redan nu.`
+        : `${j.antal ? `${j.antal} affärer sparade (${j.sokvag}), inga nya` : `Inget nytt i listan – uppladdningen är sparad (${j.sokvag})`} – depån räknas som avstämd till och med ${period?.till ?? 'listans sista dag'}.`;
+      // Kön går äldst först: börja med den äldsta nya affären.
+      const forsta = [...nya].sort((a, b) => a.datum.localeCompare(b.datum) || a.id.localeCompare(b.id))[0];
+      $<HTMLAnchorElement>('klart-lank').href = forsta ? `/dagbok/skriv/?beslut=${encodeURIComponent(forsta.id)}&ko=1` : '/folj-upp/';
+      $('klart-lank').textContent = nya.length ? 'Skriv motiveringarna →' : 'Till Att göra →';
+      $('klart').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      st.className = 'status sans status--fel';
+      st.textContent = `Gick inte att spara: ${(e as Error).message}`;
+    } finally {
+      $<HTMLButtonElement>('spara').disabled = false;
+    }
+  });
+
+  // ---------- Behörighet ----------
+  (async () => {
+    const ruta = $('behorighet');
+    try {
+      const svar = await fetch('/api/vem', { credentials: 'same-origin' });
+      const j = svar.ok ? await svar.json() : {};
+      if (!j.kanSkriva) {
+        ruta.hidden = false;
+        ruta.textContent = j.inloggad ? `Inloggad som ${j.inloggad} – bara sajtens ägare kan ladda upp.` : 'Inte inloggad – ladda om sidan.';
+        $('ladda').hidden = true;
+      } else if (!j.nyckel) {
+        ruta.hidden = false;
+        ruta.textContent = 'Uppladdningen saknar sin GitHub-nyckel – listor kan inte sparas ännu.';
+      }
+    } catch {
+      /* visas ändå; sparandet säger ifrån */
+    }
+  })();
+</script>
+
+<style>
+  .ladda {
+    margin: 1.2rem 0 2rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: #ffffff;
+  }
+  .ladda-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    margin: 0.4rem 0;
+  }
+  .fil input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .fil {
+    cursor: pointer;
+  }
+  .portfolj-val {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    margin-left: auto;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    border: 1px solid rgba(85, 65, 42, 0.35);
+    border-radius: 999px;
+    padding: 5px 11px;
+    cursor: pointer;
+  }
+  .chip:has(input:checked) {
+    border-color: var(--gron);
+    background: rgba(31, 61, 49, 0.08);
+    color: var(--gron);
+    font-weight: 600;
+  }
+  .chip input {
+    accent-color: var(--gron);
+    margin: 0;
+    width: auto;
+  }
+  textarea {
+    width: 100%;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.82rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 8px 10px;
+    margin: 0.6rem 0;
+    background: #ffffff;
+  }
+  .knapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    padding: 9px 18px;
+    border-radius: 4px;
+    border: 1px solid var(--gron);
+    background: var(--gron);
+    color: var(--benvit);
+    cursor: pointer;
+  }
+  .knapp:disabled {
+    opacity: 0.6;
+  }
+  table.tabell td:nth-child(2) {
+    white-space: nowrap;
+  }
+  #granska-tabell select {
+    font: inherit;
+    font-size: 0.86rem;
+    max-width: 14rem;
+    padding: 3px 4px;
+  }
+  tr.inaktiv td {
+    color: var(--dov, #777);
+  }
+  .status--fel {
+    color: var(--red);
+  }
+  .behorighet {
+    color: var(--red);
+  }
+</style>

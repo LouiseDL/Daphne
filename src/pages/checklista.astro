@@ -1,0 +1,576 @@
+---
+// Min checklista: det jag konsekvent markerar grönt och rött i alla bolag, sorterat under en fast lista egenskaper
+// (checklista/kategorier.yaml) och ställt mot hur köpbesluten sedan gick (Skicklighetens räkning). Överst checklistan –
+// det jag konsekvent gillar och undviker, som frågor – och under den kategorierna med talen, bolagen, utfallen och de
+// tydligaste exemplen med mina kommentarer ordagrant. Allt räknas vid bygget i src/lib/checklista.ts; ingen bedömning
+// av om mönstret är rätt. Fälten i checklista/_om-checklistan.md.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import { checklista, type Kategori, type Utfallssida, type CMarkering } from '../lib/checklista';
+import { bolagsidor } from '../lib/bolagsbild';
+import { sidText } from '../lib/fragor';
+import { markeringHref } from '../lib/markeringar';
+import { kortAr } from '../lib/data';
+
+const C = await checklista();
+const R = C.regler;
+const sidor = new Set(await bolagsidor());
+const alla = C.markeringar.length;
+const grona = C.markeringar.filter((m) => m.farg === 'gron').length;
+const roda = alla - grona;
+const tackning = alla ? Math.round(((alla - C.utan.length) / alla) * 100) : 0;
+const procent = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)} %`);
+/** Procentenheter mot index: "+12,3 pe", med riktigt minustecken. */
+const peTal = (x: number) =>
+  `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} pe`;
+const antal = (n: number, en: string, flera: string) => `${n} ${n === 1 ? en : flera}`;
+const stapel = (k: Kategori) => (k.gron + k.rod ? { g: (k.gron / (k.gron + k.rod)) * 100, r: (k.rod / (k.gron + k.rod)) * 100 } : null);
+const bolagHref = (id: string) => (sidor.has(id) ? `/bolag/${id}/#gillar` : null);
+const LAGE: Record<Kategori['lage'], string> = {
+  gillar: 'Konsekvent grönt',
+  undviker: 'Konsekvent rött',
+  blandat: 'Åt båda hållen',
+  lite: 'För lite markerat än',
+};
+const utfallText = (u: Utfallssida) =>
+  u.forFa
+    ? `för få beslut än${u.n ? ` (${u.n})` : ''}`
+    : `${peTal(u.snitt!)} i snitt mot index, ${antal(u.n, 'beslut', 'beslut')}`;
+const namnFor = new Map(C.kategorier.map((k) => [k.def.id, k.def.namn]));
+const fargOrd = (f: 'gron' | 'rod', n: number) => (f === 'gron' ? (n === 1 ? 'grön' : 'gröna') : n === 1 ? 'röd' : 'röda');
+---
+<Base titel="Min checklista" aktiv="checklista" bred>
+  <p class="sans tillbaka"><a href="/skicklighet/">Skicklighet</a> · <a href="/markeringar/">Markeringar</a></p>
+  <h1>Min checklista</h1>
+  <p class="sans ingress">
+    Det jag konsekvent markerar grönt och rött, i alla bolag – byggd på {antal(alla, 'röd eller grön markering', 'röda och gröna markeringar')} i {C.bolag} bolag
+    {C.forsta && <> sedan {kortAr(new Date(C.forsta))}</>}, inte på en mall. {tackning} % av dem hör till minst en egenskap på listan.
+  </p>
+  <SaRaknas>
+    <p>
+      Underlaget är mina röda och gröna markeringar som hör till ett bolag – i förstudierna, djupdykningarna, analyserna, briefer och brev, mötena och
+      rapporternas PDF:er – och raderna i Gillar · Gillar inte som pekar på dem. Gula räknas inte, och inte heller {antal(C.utanBolag, 'röd eller grön markering', 'röda och gröna markeringar')}{' '}
+      utan bolag. Varje markering sorteras under de egenskaper vars sökord står i citatet, i min kommentar eller i raden i Gillar · Gillar inte (och under
+      Porters krafter och temana där) – samma regler varje bygge, en markering kan höra till flera, och listan och sökorden står i
+      <code>checklista/kategorier.yaml</code>.
+    </p>
+    <p>
+      En egenskap står på checklistan när jag markerat den minst {R.minMarkeringar} gånger i minst {R.minBolag} bolag och minst {procent(R.gillar)} är grönt
+      (det jag konsekvent gillar) eller högst {procent(R.undviker)} (det jag konsekvent undviker). I alla markeringar är {procent(alla ? grona / alla : null)} grönt.
+      Ordningen är hur ofta jag markerat: flest gröna överst bland det jag gillar, flest röda bland det jag undviker.
+    </p>
+    <p>
+      Utfallet är Skicklighetens räkning: köpbesluten i alla portföljer, där tillköp i samma bolag inom 45 dagar i vilken portfölj som helst är ett beslut,
+      med aktiens utveckling mot portföljens index {C.horisontNamn} (snittet av affärerna i beslutet). Ett beslut räknas för en egenskap när jag hade
+      markerat den för bolaget före beslutet eller högst {R.fonsterDagar} dagar efter; övervägande grönt gör beslutet grönt, övervägande rött rött och lika
+      många räknas inte. Med färre än {R.minBeslut} beslut står <em>för få beslut än</em> i stället för ett tal. Av {C.kopbeslut} köpbeslut hade
+      {' '}{C.kopbeslutMedMarkering} markeringar att jämföra med – markeringarna är nya, så utfallen fylls på med tiden.
+    </p>
+    <p>Inget här är en bedömning av om mönstret är rätt – bara mitt mönster och hur besluten gick.</p>
+  </SaRaknas>
+
+  <section class="ck-lista" aria-labelledby="ck-listan">
+    <h2 id="ck-listan">Checklistan</h2>
+    <div class="ck-kol">
+      {
+        [
+          { slag: 'gron' as const, rubrik: 'Det jag konsekvent gillar', rader: C.gillar, tomt: 'Ingen egenskap är konsekvent grön än.' },
+          { slag: 'rod' as const, rubrik: 'Det jag konsekvent undviker', rader: C.undviker, tomt: 'Ingen egenskap är konsekvent röd än.' },
+        ].map((s) => (
+          <div class={`ck-sida ck-sida--${s.slag}`}>
+            <h3 class="sans">{s.rubrik}</h3>
+            {s.rader.length ? (
+              <ol>
+                {s.rader.map((k) => {
+                  const u = s.slag === 'gron' ? k.utfall.gron : k.utfall.rod;
+                  return (
+                    <li>
+                      <a class="ck-fraga" href={`#${k.def.id}`}>
+                        {s.slag === 'gron' ? k.def.gillarFraga : k.def.undvikerFraga}
+                      </a>
+                      <span class="ck-rad-meta sans">
+                        {k.def.namn} · {antal(k.gron, 'grön', 'gröna')}, {antal(k.rod, 'röd', 'röda')} i {antal(k.bolag.length, 'bolag', 'bolag')} ({procent(k.andel)} grönt)
+                      </span>
+                      <span class="ck-rad-meta sans">
+                        Besluten när den var {s.slag === 'gron' ? 'grön' : 'röd'}: <span class={u.forFa ? 'meta' : u.snitt! > 0 ? 'pos' : u.snitt! < 0 ? 'neg' : ''}>{utfallText(u)}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p class="meta sans">{s.tomt}</p>
+            )}
+          </div>
+        ))
+      }
+    </div>
+    {
+      C.blandat.length > 0 && (
+        <p class="ck-blandat sans">
+          <span class="ck-etikett">Åt båda hållen</span>
+          {C.blandat.map((k, i) => (
+            <>
+              {i > 0 && ' · '}
+              <a href={`#${k.def.id}`}>{k.def.namn}</a> <span class="meta">({procent(k.andel)} grönt)</span>
+            </>
+          ))}
+        </p>
+      )
+    }
+  </section>
+
+  <section class="ck-kategorier" aria-labelledby="ck-kat">
+    <div class="sektion-huvud">
+      <h2 id="ck-kat">Egenskaperna</h2>
+      <button type="button" class="ck-alla sans" data-ck-alla>Öppna alla</button>
+    </div>
+    <p class="meta sans ck-forklaring">
+      <span class="prick prick--gron" aria-hidden="true"></span>gröna · <span class="prick prick--rod" aria-hidden="true"></span>röda, i ordningen i
+      <code>kategorier.yaml</code>. Ett tryck visar bolagen, utfallen och de tydligaste exemplen.
+    </p>
+    {
+      C.kategorier.map((k) => {
+        const s = stapel(k);
+        return (
+          <details class="ck-kat" id={k.def.id}>
+            <summary class="sans">
+              <span class="ck-kat-namn">
+                {k.def.namn}
+                <span class={`ck-lage ck-lage--${k.lage}`}>{LAGE[k.lage]}</span>
+              </span>
+              <span class="ck-stapel" aria-hidden="true">
+                {s && (
+                  <>
+                    <span class="s-gron" style={`width:${s.g.toFixed(1)}%`} />
+                    <span class="s-rod" style={`width:${s.r.toFixed(1)}%`} />
+                  </>
+                )}
+              </span>
+              <span class="ck-tal" title={`${k.gron} ${fargOrd('gron', k.gron)}, ${k.rod} ${fargOrd('rod', k.rod)} i ${k.bolag.length} bolag`}>
+                <span class="t-gron">{k.gron}</span>
+                <span class="t-sep">·</span>
+                <span class="t-rod">{k.rod}</span>
+              </span>
+            </summary>
+            <div class="ck-kropp">
+              <p class="meta sans ck-om">
+                {k.def.om && <>{k.def.om[0].toUpperCase() + k.def.om.slice(1)}. </>}
+                {procent(k.andel)} grönt i {antal(k.bolag.length, 'bolag', 'bolag')}.
+              </p>
+              {k.bolag.length > 0 && (
+                <ul class="ck-bolag sans" aria-label="Bolagen">
+                  {k.bolag.map((b) => {
+                    const href = bolagHref(b.id);
+                    const inre = (
+                      <>
+                        {b.namn} <span class="t-gron">{b.gron}</span>
+                        <span class="t-sep">·</span>
+                        <span class="t-rod">{b.rod}</span>
+                      </>
+                    );
+                    return <li>{href ? <a href={href}>{inre}</a> : inre}</li>;
+                  })}
+                </ul>
+              )}
+              <div class="ck-utfall sans">
+                {(['gron', 'rod'] as const).map((f) => {
+                  const u = k.utfall[f];
+                  return (
+                    <div class={`ck-utfall-sida ck-utfall-sida--${f}`}>
+                      <h3>Köpbeslut när den var {f === 'gron' ? 'grön' : 'röd'}</h3>
+                      <p class={u.forFa ? 'meta' : u.snitt! > 0 ? 'pos' : u.snitt! < 0 ? 'neg' : ''}>{utfallText(u)}</p>
+                      {u.beslut.length > 0 && (
+                        <ul class="ck-beslut">
+                          {u.beslut.map((b) => (
+                            <li>
+                              {b.bolag} {kortAr(b.datum)}
+                              {b.affarer > 1 && <span class="meta"> ({b.affarer} affärer)</span>}:{' '}
+                              <span class={b.utfall! > 0 ? 'pos' : b.utfall! < 0 ? 'neg' : ''}>{peTal(b.utfall!)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {u.utanUtfall > 0 && <p class="meta">{antal(u.utanUtfall, 'beslut till har', 'beslut till har')} inte nått horisonten.</p>}
+                    </div>
+                  );
+                })}
+              </div>
+              <div class="ck-exempel">
+                {(['gron', 'rod'] as const).map((f) => (
+                  <div class={`ck-ex-sida ck-ex-sida--${f}`}>
+                    <h3 class="sans">{f === 'gron' ? 'Grönt' : 'Rött'} – de tydligaste</h3>
+                    {k.exempel[f].length ? (
+                      <ul>
+                        {k.exempel[f].map((m: CMarkering) => (
+                          <li>
+                            <a class="ck-citat" href={markeringHref(m)}>
+                              ”{m.citat}”
+                            </a>
+                            {m.kommentar && <span class="ck-kommentar sans">{m.kommentar}</span>}
+                            <span class="ck-kalla meta sans">
+                              {m.bolag.map((b) => k.bolag.find((x) => x.id === b)?.namn ?? b).join(', ')} · {sidText(m.sida, m.titel)} ·{' '}
+                              {kortAr(new Date(m.skapad))}
+                              {m.kategorier.length > 1 && <> · också {m.kategorier.filter((x) => x !== k.def.id).map((x) => namnFor.get(x)).join(', ')}</>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p class="meta sans">Inget {f === 'gron' ? 'grönt' : 'rött'}.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p class="meta sans">
+                Sökorden: {k.def.sokord.join(', ')}
+                {k.def.krafter.length > 0 && <> · krafterna {k.def.krafter.join(', ')}</>}
+                {k.def.teman.length > 0 && <> · temat {k.def.teman.join(', ')}</>}
+              </p>
+            </div>
+          </details>
+        );
+      })
+    }
+    <details class="ck-kat" id="utan-kategori">
+      <summary class="sans">
+        <span class="ck-kat-namn">
+          Utan kategori
+          <span class="ck-lage ck-lage--lite">{alla ? Math.round((C.utan.length / alla) * 100) : 0} % av markeringarna</span>
+        </span>
+        <span class="ck-tal">
+          <span class="t-gron">{C.utan.filter((m) => m.farg === 'gron').length}</span>
+          <span class="t-sep">·</span>
+          <span class="t-rod">{C.utan.filter((m) => m.farg === 'rod').length}</span>
+        </span>
+      </summary>
+      <div class="ck-kropp">
+        <p class="meta sans ck-om">Markeringarna som inte hör till någon egenskap – det listan inte täcker. Ett nytt sökord eller en ny egenskap i <code>kategorier.yaml</code> fångar dem.</p>
+        {
+          C.utan.length ? (
+            <ul class="ck-utan">
+              {C.utan.map((m) => (
+                <li>
+                  <span class={`prick prick--${m.farg}`} aria-hidden="true" />
+                  <a class="ck-citat" href={markeringHref(m)}>
+                    ”{m.citat}”
+                  </a>
+                  {m.kommentar && <span class="ck-kommentar sans">{m.kommentar}</span>}
+                  <span class="ck-kalla meta sans">{sidText(m.sida, m.titel)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="meta sans">Alla markeringar hör till minst en egenskap.</p>
+          )
+        }
+      </div>
+    </details>
+  </section>
+</Base>
+
+<script>
+  // Öppna alla / Stäng alla, och en länk till en egenskap (/checklista/#kunder) öppnar den.
+  const knapp = document.querySelector<HTMLButtonElement>('[data-ck-alla]');
+  const kat = () => [...document.querySelectorAll<HTMLDetailsElement>('details.ck-kat')];
+  const visa = () => {
+    if (knapp) knapp.textContent = kat().every((d) => d.open) ? 'Stäng alla' : 'Öppna alla';
+  };
+  knapp?.addEventListener('click', () => {
+    const oppna = !kat().every((d) => d.open);
+    for (const d of kat()) d.open = oppna;
+    visa();
+  });
+  for (const d of kat()) d.addEventListener('toggle', visa);
+  const oppnaHash = () => {
+    const d = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (d instanceof HTMLDetailsElement) d.open = true;
+  };
+  oppnaHash();
+  addEventListener('hashchange', oppnaHash);
+</script>
+
+<style>
+  .ck-lista {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 16px 10px;
+    margin: 1rem 0 1.4rem;
+  }
+  .ck-lista h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+  }
+  .ck-kol {
+    display: grid;
+    gap: 14px;
+  }
+  @media (min-width: 760px) {
+    .ck-kol {
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+  }
+  .ck-sida {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line-strong);
+    padding: 8px 12px 6px;
+  }
+  .ck-sida--gron {
+    border-top-color: #4aa762;
+  }
+  .ck-sida--rod {
+    border-top-color: #dc4a3a;
+  }
+  .ck-sida h3,
+  .ck-utfall h3,
+  .ck-ex-sida h3 {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    margin: 0 0 4px;
+  }
+  .ck-sida ol {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .ck-sida li {
+    margin: 0 0 0.6rem;
+    line-height: 1.4;
+  }
+  .ck-fraga {
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration-color: var(--line-strong);
+  }
+  .ck-rad-meta {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .ck-blandat {
+    margin: 0.7rem 0 0;
+    font-size: 0.86rem;
+  }
+  .ck-etikett {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 2px;
+  }
+  .ck-kategorier .sektion-huvud {
+    align-items: center;
+  }
+  .ck-alla {
+    font: inherit;
+    font-size: 0.82rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .ck-forklaring {
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+  }
+  .prick {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin: 0 4px 0 2px;
+  }
+  .prick--gron {
+    background: #4aa762;
+  }
+  .prick--rod {
+    background: #dc4a3a;
+  }
+  .ck-kat {
+    border-bottom: 1px solid var(--line);
+  }
+  .ck-kat:first-of-type {
+    border-top: 1px solid var(--line);
+  }
+  .ck-kat summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 0.9rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  .ck-kat summary::-webkit-details-marker {
+    display: none;
+  }
+  .ck-kat summary::before {
+    content: '▸';
+    flex: 0 0 0.8em;
+    color: var(--ink-3);
+    font-size: 0.72rem;
+  }
+  .ck-kat[open] summary::before {
+    content: '▾';
+  }
+  .ck-kat-namn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ck-lage {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.72rem;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .ck-lage--gillar {
+    color: var(--green);
+  }
+  .ck-lage--undviker {
+    color: var(--red);
+  }
+  .ck-stapel {
+    display: flex;
+    flex: 0 0 110px;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--line);
+  }
+  @media (max-width: 480px) {
+    .ck-stapel {
+      flex-basis: 56px;
+    }
+    .ck-lage {
+      display: block;
+      margin-left: 0;
+    }
+  }
+  .s-gron {
+    background: #4aa762;
+  }
+  .s-rod {
+    background: #dc4a3a;
+  }
+  .ck-tal {
+    flex: 0 0 auto;
+    min-width: 3.4em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-gron {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .t-rod {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .t-sep {
+    color: var(--ink-3);
+    margin: 0 3px;
+  }
+  .ck-kropp {
+    padding: 0 0 12px 1.3em;
+  }
+  .ck-om {
+    margin: 0 0 0.5rem;
+    font-size: 0.84rem;
+  }
+  .ck-bolag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.8rem;
+    font-size: 0.8rem;
+  }
+  .ck-bolag li {
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+  .ck-bolag a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ck-utfall,
+  .ck-exempel {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 0.8rem;
+  }
+  @media (min-width: 640px) {
+    .ck-utfall,
+    .ck-exempel {
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+  }
+  .ck-utfall-sida {
+    font-size: 0.86rem;
+  }
+  .ck-utfall-sida p {
+    margin: 0 0 0.2rem;
+  }
+  .ck-beslut {
+    margin: 0;
+    padding-left: 1.1em;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ck-ex-sida ul,
+  .ck-utan {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ck-ex-sida li,
+  .ck-utan li {
+    margin: 0 0 0.7rem;
+    padding-left: 10px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .ck-ex-sida--gron li {
+    border-left-color: #4aa762;
+  }
+  .ck-ex-sida--rod li {
+    border-left-color: #dc4a3a;
+  }
+  .ck-utan li {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .ck-citat {
+    color: var(--ink);
+    text-decoration-color: var(--line-strong);
+    font-size: 0.93rem;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+  }
+  .ck-kommentar {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.84rem;
+    font-style: italic;
+    color: var(--ink-2);
+  }
+  .ck-kommentar::before {
+    content: 'Min kommentar: ';
+    font-style: normal;
+    color: var(--ink-3);
+  }
+  .ck-kalla {
+    display: block;
+    font-size: 0.76rem;
+  }
+</style>

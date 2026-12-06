@@ -1,0 +1,61 @@
+---
+// Skälet för ett bolag på analyslistan: mina ord ur det senaste inlägget som citat – eller etiketten Holt-screen när
+// skälet är en skärmdump ur HOLT (src/lib/analyslista.ts, skalet) – och den senaste bilden ur inläggen om bolaget
+// som en liten tumnagel. Ett tryck på tumnageln visar bilden stor (bildvisaren i Base.astro, data-bild).
+import { skalet, bildRubrik, type ListPost } from '../lib/analyslista';
+
+interface Props {
+  x: ListPost;
+  /** Högst så många tecken av mina ord. */
+  max?: number;
+}
+const { x, max = 180 } = Astro.props;
+const s = skalet(x, max);
+const bild = x.bilder[0];
+const rubrik = bildRubrik(x, bild);
+---
+
+{s.holt ? <span class="holt">{s.text}</span> : s.text && <span class="citat">{s.text}</span>}
+{
+  bild && (
+    <button type="button" class="tumme" data-bild={bild.src} data-bild-text={rubrik} title="Visa bilden" aria-label={`Visa bilden – ${rubrik}`}>
+      <img src={bild.src} alt="" loading="lazy" decoding="async" />
+    </button>
+  )
+}
+
+<style>
+  .holt {
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-style: normal;
+    letter-spacing: 0.01em;
+    color: var(--gron);
+  }
+  .tumme {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0 0 0 8px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: #ffffff;
+    line-height: 0;
+    overflow: hidden;
+    cursor: zoom-in;
+  }
+  .tumme:hover,
+  .tumme:focus-visible {
+    border-color: var(--gron);
+  }
+  .tumme img {
+    display: block;
+    height: 30px;
+    width: auto;
+    min-width: 2.75rem;
+    max-width: 7.5rem;
+    object-fit: cover;
+    object-position: left top;
+  }
+</style>

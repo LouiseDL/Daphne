@@ -1,0 +1,639 @@
+---
+// Sparat: materialet jag vill gå tillbaka till, tänka vidare på och skriva om – svar i sparringen, markerade texter, hela
+// sidor, länkar utanför sajten och egna anteckningar, med varför (mina ord), tema och märket Att skriva om – och tankarna
+// i dagboken märkta Att skriva om. Sparas med knappen Spara på sidorna (src/lib/spara.ts) eller i formuläret här; varje
+// sparad post är inlägg i dagboken (typ sparat) och läses vid bygget (src/lib/sparat.ts). Materialet förbrukas inte:
+// kortet visar var det använts (ett månadsbrev, ett mail, ett blogginlägg), och det som väntar är det märkta som inte
+// använts än. Temana har egna sidor (/sparat/tema/<slug>/) – listan i skenan och taggen på kortet leder dit.
+// På bred skärm står filtret i en skena till höger som följer med när man rullar (global.css, .spalter-sida--marginal);
+// på mobilen står filtret ovanför listan.
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import SparadKort from '../../components/SparadKort.astro';
+import { sparade, temaLista, SLAG_NAMN, manadRubrik, type Sparad, type Slag } from '../../lib/sparat';
+import { bolagskandidater } from '../../lib/markeringar';
+import { bolagsidor } from '../../lib/bolagsbild';
+
+const alla = await sparade();
+const teman = await temaLista();
+const kandidater = await bolagskandidater();
+const namnFor = new Map(kandidater.map((k) => [k.id, k.namn]));
+const bolagNamn = (id: string) => namnFor.get(id) ?? id;
+const sidor = new Set(await bolagsidor());
+const vantar = alla.filter((s) => s.skriva && !s.anvant.length);
+const anvanda = alla.filter((s) => s.anvant.length);
+const perSlag = (Object.keys(SLAG_NAMN) as Slag[]).map((k) => [k, alla.filter((s) => s.slag === k).length] as const).filter(([, n]) => n > 0);
+const perBolag = new Map<string, number>();
+for (const s of alla) for (const b of s.bolag) perBolag.set(b, (perBolag.get(b) ?? 0) + 1);
+const bolagen = [...perBolag].sort((a, b) => bolagNamn(a[0]).localeCompare(bolagNamn(b[0]), 'sv'));
+// Grupperade efter månaden de sparades, senast först.
+const manader: { rubrik: string; id: string; poster: Sparad[] }[] = [];
+for (const s of alla) {
+  const rubrik = manadRubrik(s.sparad);
+  const sist = manader.at(-1);
+  if (sist && sist.rubrik === rubrik) sist.poster.push(s);
+  else manader.push({ rubrik, id: `m-${s.sparad.toISOString().slice(0, 7)}`, poster: [s] });
+}
+// Körningen Månadsbrevet: när nästa brev skrivs av sig självt.
+const manadsbrevet = (await getCollection('korningar')).find((k) => k.data.namn === 'Månadsbrevet');
+const nastaBrev = manadsbrevet && manadsbrevet.data.aktiv && !manadsbrevet.data.borttagen ? manadsbrevet.data.schema : '';
+// Fälten för Ändra (rutan sparar alla fält igen), temana för förslagen och bolagen för formuläret.
+const json = JSON.stringify({
+  sparade: Object.fromEntries(alla.filter((s) => s.falt).map((s) => [s.id, s.falt])),
+  teman: teman.map((t) => t.namn),
+  bolagslista: kandidater.map(({ id, namn }) => ({ id, namn })),
+}).replace(/</g, '\\u003c');
+---
+<Base titel="Sparat" aktiv="sparat" bred>
+  <h1>Sparat</h1>
+  <p class="meta sv-ingress">
+    Materialet jag vill gå tillbaka till, tänka vidare på och skriva om – svar från Sparringpartnern, text jag markerat, hela sidor, länkar och egna
+    anteckningar – med varför jag sparade det. Det som är märkt <strong>Att skriva om</strong> tar nästa månadsbrev med{nastaBrev && <> ({nastaBrev})</>}, om det inte redan
+    använts i ett mail eller ett blogginlägg; ingenting förbrukas – kortet visar var det använts. Varje tema har en egen sida, en tråd att resonera i.
+  </p>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+      Spara med <strong>☆ Spara</strong>: under ett svar på <a href="/sparring/">Sparring</a> (hela svaret), i raden som kommer upp när jag markerat text
+      i en förstudie, en analys, en brief eller ett brev, en rapport eller ett möte (den markerade texten – den blir samtidigt en gul markering), i rutan
+      för en överstrykning, och bredvid knappen PDF (hela sidan). En länk utanför sajten eller en egen anteckning sparar jag i formuläret här. Rutan
+      frågar varför – mina ord, gärna vad jag vill skriva om det –, ett tema och om det är något <em>att skriva om</em>. Allt sparas i dagboken
+      (<code>typ: sparat</code>); <strong>Ändra</strong> sparar ett nytt inlägg och <strong>Ta bort</strong> ett som tar bort posten, det senaste gäller.
+      Det jag sparat syns direkt i den här webbläsaren och för alla när sajten byggts om, efter några minuter.
+    </p>
+    <p>
+      Månadsbrevet (<a href="/prompter/manadsbrev/">prompten</a>, avsnittet <em>Det jag sparat</em>) läser allt som väntar under <em>Att skriva om</em> och inte använts än: min kommentar styr – det jag vill få utrett blir en fördjupning med kontrollerade siffror och källor, resten en rad
+      med länk. Ett mail till kollegorna eller ett blogginlägg skriver Claude när jag ber om det – ”skriv ett mail till kollegorna om …” – ur temats tråd
+      (<a href="/texter/">Logg → Texter</a>, <a href="/prompter/text/">prompten</a>). Brevet och texterna skriver vilka poster de använt, så kortet visar det och nästa
+      brev tar dem inte igen – men materialet står kvar och kan användas igen. Tankar i dagboken märkta <em>Att skriva om</em> står också här, och alla
+      tankar med ett tema står på temats sida. Sparringpartnern svarar inte på det sparade – en kommentar här är ett bokmärke, inte en fråga; vill jag ha ett svar
+      kommenterar jag markeringen i stället. En länk sparas med en kort mening ur texten som mest; resten skriver jag med egna ord.
+    </p>
+  </SaRaknas>
+
+  <details class="sv-ny ej-utskrift" data-sv-ny open={alla.length === 0}>
+    <summary>Lägg till en länk eller en anteckning</summary>
+    <form class="sv-form sans" data-sv-form>
+      <label class="sv-falt">
+        <span>Länk <span class="meta">– frivillig; utan länk blir det en anteckning</span></span>
+        <input type="url" name="url" inputmode="url" placeholder="https://…" maxlength="1000" />
+      </label>
+      <label class="sv-falt">
+        <span>Titel <span class="meta">– frivillig för en länk (annars adressens namn)</span></span>
+        <input type="text" name="titel" maxlength="200" placeholder="t.ex. Vad AI-utbyggnaden kräver i kapital" />
+      </label>
+      <label class="sv-falt">
+        <span>Varför – eller anteckningen</span>
+        <textarea name="kommentar" rows="4" maxlength="4000" placeholder="Vad du vill ta med dig, eller vad du vill skriva om det"></textarea>
+      </label>
+      <label class="sv-falt" data-bara-lank hidden>
+        <span>En mening ur texten <span class="meta">– frivillig, högst 600 tecken; resten med egna ord ovan</span></span>
+        <textarea name="utdrag" rows="2" maxlength="600"></textarea>
+      </label>
+      <div class="sv-rad">
+        <label class="sv-falt sv-falt--halv">
+          <span>Tema</span>
+          <input type="text" name="tema" maxlength="120" list="sv-teman" placeholder="t.ex. AI-investeringarna" />
+        </label>
+        <label class="sv-falt sv-falt--halv">
+          <span>Bolag</span>
+          <select name="bolag">
+            <option value="">Inget bolag</option>
+            {kandidater.map((k) => <option value={k.id}>{k.namn}</option>)}
+          </select>
+        </label>
+      </div>
+      <label class="sv-kryss"><input type="checkbox" name="skriva" checked /> Att skriva om – i ett månadsbrev, ett mail eller ett blogginlägg</label>
+      <p class="sv-form-knappar">
+        <button type="submit" class="mk-knapp mk-knapp--fylld">Spara</button>
+        <span class="sv-form-status liten" data-sv-form-status aria-live="polite"></span>
+      </p>
+    </form>
+    <datalist id="sv-teman">{teman.map((t) => <option value={t.namn} />)}</datalist>
+  </details>
+
+  <div class="spalter">
+    <aside class="spalter-sida spalter-sida--marginal" aria-label="Filter">
+      <p class="spalt-etikett ej-utskrift">Visa</p>
+      <p class="sv-filter sans ej-utskrift" role="group" aria-label="Visa">
+        <button type="button" data-filter="alla" aria-pressed="true">Allt <span class="antal-liten" data-antal-alla>{alla.length}</span></button>
+        <button type="button" data-filter="lage:vantar" aria-pressed="false" title="Märkt Att skriva om och inte använt i något månadsbrev, mail eller blogginlägg än – det nästa månadsbrev tar med">
+          Att skriva om <span class="antal-liten" data-antal-vantar>{vantar.length}</span>
+        </button>
+        {anvanda.length > 0 && (
+          <button type="button" data-filter="lage:anvant" aria-pressed="false" title="Använt i ett månadsbrev, ett mail eller ett blogginlägg">
+            Använt <span class="antal-liten">{anvanda.length}</span>
+          </button>
+        )}
+        {perSlag.length > 1 && perSlag.map(([k, n]) => (
+          <button type="button" data-filter={`slag:${k}`} aria-pressed="false">
+            {SLAG_NAMN[k]} <span class="antal-liten">{n}</span>
+          </button>
+        ))}
+      </p>
+      {teman.length > 0 && (
+        <>
+          <p class="spalt-etikett ej-utskrift sv-teman-etikett">Teman</p>
+          <ul class="sv-teman sans ej-utskrift">
+            {teman.map((t) => (
+              <li>
+                <a href={t.href}>{t.namn}</a>{' '}
+                <span class="antal-liten" title="Det sparade och tankarna på temat, och texterna">
+                  {t.antal}
+                  {t.texter > 0 && ` · ${t.texter} ${t.texter === 1 ? 'text' : 'texter'}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <label class="sv-val sans ej-utskrift">
+            <span class="meta">Visa bara ett tema här</span>
+            <select data-temafilter aria-label="Visa bara ett tema">
+              <option value="">Alla teman</option>
+              {teman.map((t) => <option value={t.slug}>{t.namn}</option>)}
+            </select>
+          </label>
+        </>
+      )}
+      {bolagen.length > 0 && (
+        <label class="sv-val sans ej-utskrift">
+          <span class="meta">Bolag</span>
+          <select data-bolagsfilter aria-label="Visa bara det som gäller ett bolag">
+            <option value="">Alla bolag</option>
+            {bolagen.map(([id, n]) => <option value={id}>{bolagNamn(id)} ({n})</option>)}
+          </select>
+        </label>
+      )}
+      <label class="sv-val sans ej-utskrift">
+        <span class="meta">Sök</span>
+        <input type="search" data-sok placeholder="Ord i titeln, texten eller kommentaren" />
+      </label>
+      <nav class="pa-sidan ej-utskrift" aria-label="På sidan" hidden data-pagefind-ignore data-pa-sidan></nav>
+    </aside>
+
+    <div class="spalter-huvud">
+      <section class="sv-nyss" data-sv-nyss hidden>
+        <h2 class="sv-manad sans">Nyss sparat</h2>
+        <p class="meta liten">Syns fullt ut – med texten ur källan – när sajten byggts om, efter några minuter.</p>
+        <ul class="sv-nyss-lista" data-sv-nyss-lista></ul>
+      </section>
+      {alla.length === 0 && (
+        <p class="tom" data-sv-tom-start>
+          Inget sparat än. Tryck <strong>☆ Spara</strong> under ett svar på <a href="/sparring/">Sparring</a>, markera text på en sida och tryck <strong>☆ Spara</strong> i raden som kommer upp – eller lägg till en länk eller en anteckning ovan.
+        </p>
+      )}
+      <p class="sv-tomt sans" data-sv-tomt hidden>Inget sparat med det här filtret.</p>
+      {manader.map((m) => (
+        <section class="sv-manadsdel" id={m.id}>
+          <h2 class="sv-manad sans">{m.rubrik} <span class="meta">· <span data-manad-antal>{m.poster.length}</span></span></h2>
+          {m.poster.map((s) => <SparadKort s={s} bolagNamn={bolagNamn} sidor={sidor} filter knappar />)}
+        </section>
+      ))}
+    </div>
+  </div>
+  <script type="application/json" id="sv-data" set:html={json} />
+</Base>
+
+<script>
+  import { oppnaRuta, skicka, kvitton, idFor, type Post } from '../../lib/spara';
+
+  type Data = { sparade: Record<string, Post>; teman: string[]; bolagslista: { id: string; namn: string }[] };
+  const data = JSON.parse(document.getElementById('sv-data')?.textContent ?? '{}') as Data;
+  const SLAG_NAMN: Record<string, string> = { sparring: 'Sparringsvar', markering: 'Markerad text', sida: 'Sida', lank: 'Länk', anteckning: 'Anteckning' };
+
+  // ---- Filtret: allt, att skriva om, använt, slaget – och tema, bolag och sökord (?visa=, ?tema=, ?bolag=, ?q=).
+  // Temat jämförs som på temasidorna (src/lib/sparat.ts, temaSlug): små bokstäver, å/ä/ö utan prickar, bindestreck.
+  const temaSlug = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/[åä]/g, 'a')
+      .replace(/ö/g, 'o')
+      .replace(/é/g, 'e')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'tema';
+  const knappar = document.querySelectorAll<HTMLButtonElement>('.sv-filter button[data-filter]');
+  const temaVal = document.querySelector<HTMLSelectElement>('[data-temafilter]');
+  const bolagVal = document.querySelector<HTMLSelectElement>('[data-bolagsfilter]');
+  const sok = document.querySelector<HTMLInputElement>('[data-sok]');
+  const tomt = document.querySelector<HTMLElement>('[data-sv-tomt]');
+  const nyssLista = document.querySelector<HTMLElement>('[data-sv-nyss-lista]');
+  const nyssDel = document.querySelector<HTMLElement>('[data-sv-nyss]');
+  const start = new URLSearchParams(location.search);
+  let filter = start.get('visa') ?? 'alla';
+  // Äldre adresser (3 november 2026): brev:vantar och brev:brev.
+  if (['vantar', 'manadsbrev', 'skriva', 'brev:vantar'].includes(filter)) filter = 'lage:vantar';
+  if (filter === 'brev:brev') filter = 'lage:anvant';
+  if (![...knappar].some((k) => k.dataset.filter === filter)) filter = 'alla';
+  if (temaVal && start.get('tema') && [...temaVal.options].some((o) => o.value === temaSlug(start.get('tema')!))) temaVal.value = temaSlug(start.get('tema')!);
+  if (bolagVal && start.get('bolag') && [...bolagVal.options].some((o) => o.value === start.get('bolag'))) bolagVal.value = start.get('bolag')!;
+  if (sok && start.get('q')) sok.value = start.get('q')!;
+  const visa = () => {
+    const [typ, varde] = filter.split(':');
+    const tema = temaVal?.value ?? '';
+    const bolag = bolagVal?.value ?? '';
+    const ord = (sok?.value ?? '').trim().toLowerCase();
+    let synliga = 0;
+    for (const a of document.querySelectorAll<HTMLElement>('.sv-post, .sv-nyss-post')) {
+      if (a.dataset.borttagen) {
+        a.hidden = true;
+        continue;
+      }
+      const ok =
+        (filter === 'alla' || (typ === 'slag' ? a.dataset.slag === varde : a.dataset.lage === varde)) &&
+        (!tema || temaSlug(a.dataset.tema ?? '') === tema) &&
+        (!bolag || (a.dataset.bolag ?? '').split(' ').includes(bolag)) &&
+        (!ord || (a.textContent ?? '').toLowerCase().includes(ord));
+      a.hidden = !ok;
+      if (ok) synliga++;
+    }
+    for (const s of document.querySelectorAll<HTMLElement>('.sv-manadsdel')) {
+      const n = [...s.querySelectorAll<HTMLElement>('.sv-post')].filter((a) => !a.hidden).length;
+      s.hidden = n === 0;
+      const antal = s.querySelector('[data-manad-antal]');
+      if (antal) antal.textContent = String(n);
+    }
+    if (nyssDel) nyssDel.hidden = ![...document.querySelectorAll<HTMLElement>('.sv-nyss-post')].some((x) => !x.hidden);
+    if (tomt) tomt.hidden = synliga > 0 || document.querySelectorAll('.sv-post, .sv-nyss-post').length === 0;
+    for (const k of knappar) k.setAttribute('aria-pressed', String(k.dataset.filter === filter));
+    const u = new URL(location.href);
+    for (const [k, v] of [['visa', filter === 'alla' ? '' : filter], ['tema', tema], ['bolag', bolag], ['q', ord]] as const) {
+      if (v) u.searchParams.set(k, v);
+      else u.searchParams.delete(k);
+    }
+    history.replaceState(null, '', u);
+    window.dispatchEvent(new Event('innehall:uppdatera'));
+  };
+  for (const k of knappar)
+    k.addEventListener('click', () => {
+      filter = k.dataset.filter ?? 'alla';
+      visa();
+    });
+  temaVal?.addEventListener('change', visa);
+  bolagVal?.addEventListener('change', visa);
+  sok?.addEventListener('input', visa);
+  // Taggen för slaget på ett kort filtrerar; temat är en länk till temats sida.
+  document.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    const slag = t?.closest<HTMLElement>('[data-valj]');
+    if (slag) {
+      filter = filter === slag.dataset.valj ? 'alla' : slag.dataset.valj!;
+      visa();
+    }
+  });
+
+  // ---- Räknarna: att skriva om och allt.
+  const rakna = () => {
+    const kort = [...document.querySelectorAll<HTMLElement>('.sv-post')].filter((a) => !a.dataset.borttagen);
+    const nyss = document.querySelectorAll('[data-sv-nyss-lista] > li');
+    const v = document.querySelector('[data-antal-vantar]');
+    const a = document.querySelector('[data-antal-alla]');
+    if (v) v.textContent = String(kort.filter((x) => x.dataset.lage === 'vantar').length + [...nyss].filter((x) => (x as HTMLElement).dataset.lage === 'vantar').length);
+    if (a) a.textContent = String(kort.length + nyss.length);
+  };
+
+  // ---- Ett kort efter en ändring: kommentaren, temat och om det är något att skriva om – eller borttaget.
+  const ritaKort = (a: HTMLElement, post: Post | null) => {
+    if (!post) {
+      a.dataset.borttagen = '1';
+      a.hidden = true;
+      return;
+    }
+    delete a.dataset.borttagen;
+    data.sparade[post.id] = post;
+    a.dataset.tema = post.tema ?? '';
+    if (a.dataset.lage !== 'anvant') {
+      a.dataset.lage = post.skriva ? 'vantar' : 'nej';
+      const b = a.querySelector<HTMLElement>('[data-sv-brev]');
+      if (b) b.innerHTML = post.skriva ? '<span class="tagg tagg--massing">Att skriva om</span>' : '';
+    }
+    let k = a.querySelector<HTMLElement>('.sv-kommentar');
+    if (post.kommentar && post.slag !== 'anteckning') {
+      if (!k) {
+        k = document.createElement('div');
+        k.className = 'sv-kommentar';
+        k.innerHTML = '<span class="sv-etikett sans">Varför</span><p data-sv-kommentar></p>';
+        (a.querySelector('.sv-rubrik') ?? a.querySelector('.sv-titel'))!.after(k);
+      }
+      k.querySelector('[data-sv-kommentar]')!.textContent = post.kommentar;
+    } else k?.remove();
+    const tagg = a.querySelector<HTMLAnchorElement>('[data-sv-tema]');
+    if (post.tema) {
+      if (tagg) {
+        tagg.textContent = post.tema;
+        tagg.href = `/sparat/tema/${temaSlug(post.tema)}/`;
+      }
+    } else tagg?.remove();
+    const s = a.querySelector<HTMLElement>('[data-sv-status]');
+    if (s) s.textContent = 'Sparat – syns för alla när sajten byggts om.';
+  };
+
+  // ---- Kvittenserna: det jag sparat eller tagit bort efter bygget (här eller på en annan sida) gäller direkt.
+  const laggINyss = (post: Post) => {
+    if (!nyssLista || !nyssDel) return;
+    nyssLista.querySelector(`[data-id="${CSS.escape(post.id)}"]`)?.remove();
+    const li = document.createElement('li');
+    li.className = 'sv-nyss-post';
+    li.dataset.id = post.id;
+    li.dataset.lage = post.skriva ? 'vantar' : 'nej';
+    li.dataset.slag = post.slag;
+    if (post.tema) li.dataset.tema = post.tema;
+    if (post.bolag.length) li.dataset.bolag = post.bolag.join(' ');
+    const topp = document.createElement('p');
+    topp.className = 'sv-topp sans';
+    topp.innerHTML = `<span class="tagg"></span>${post.tema ? '<span class="tagg tagg--ljus"></span>' : ''}${post.skriva ? '<span class="tagg tagg--massing">Att skriva om</span>' : ''}`;
+    topp.querySelector('.tagg')!.textContent = SLAG_NAMN[post.slag] ?? post.slag;
+    if (post.tema) topp.querySelector('.tagg--ljus')!.textContent = post.tema;
+    const h = document.createElement('p');
+    h.className = 'sv-nyss-titel';
+    const a = document.createElement('a');
+    a.href = post.url ?? (post.sida ? `${post.sida}${post.ankare ? `#${post.ankare}` : ''}` : '/sparat/');
+    if (post.url) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
+    a.textContent = post.titel;
+    h.append(a);
+    li.append(topp, h);
+    if (post.kommentar) {
+      const k = document.createElement('p');
+      k.className = 'sv-nyss-kommentar';
+      k.textContent = post.kommentar;
+      li.append(k);
+    }
+    nyssLista.prepend(li);
+    nyssDel.hidden = false;
+    document.querySelector<HTMLElement>('[data-sv-tom-start]')?.setAttribute('hidden', '');
+  };
+  for (const [id, k] of Object.entries(kvitton())) {
+    const a = document.getElementById(id);
+    if (a?.classList.contains('sv-post')) ritaKort(a, k.borttagen ? null : (k.post ?? null));
+    else if (!k.borttagen && k.post) laggINyss(k.post);
+  }
+  // Det som sparas i en annan flik eller med rutan på den här sidan.
+  document.addEventListener('sparat:andrat', (e) => {
+    const { id, post } = (e as CustomEvent<{ id: string; post: Post | null }>).detail;
+    const a = document.getElementById(id);
+    if (a?.classList.contains('sv-post')) ritaKort(a, post);
+    else if (post) laggINyss(post);
+    else nyssLista?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.remove();
+    rakna();
+    visa();
+  });
+
+  // ---- Ändra och Ta bort.
+  document.addEventListener('click', async (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    const andra = t?.closest<HTMLButtonElement>('[data-sv-andra]');
+    const bort = t?.closest<HTMLButtonElement>('[data-sv-bort]');
+    if (!andra && !bort) return;
+    const a = (andra ?? bort)!.closest<HTMLElement>('.sv-post')!;
+    const post = data.sparade[a.id];
+    if (!post) return;
+    if (andra) {
+      oppnaRuta({ post, sparad: true, vid: andra, teman: data.teman });
+      return;
+    }
+    const s = a.querySelector<HTMLElement>('[data-sv-status]');
+    if (bort!.dataset.bekrafta !== '1') {
+      bort!.dataset.bekrafta = '1';
+      bort!.textContent = 'Ta bort – säker?';
+      window.setTimeout(() => {
+        if (bort!.isConnected) {
+          delete bort!.dataset.bekrafta;
+          bort!.textContent = 'Ta bort';
+        }
+      }, 4000);
+      return;
+    }
+    bort!.disabled = true;
+    if (s) s.textContent = 'Tar bort …';
+    try {
+      await skicka({ id: post.id, borttagen: true, titel: post.titel });
+    } catch (err) {
+      bort!.disabled = false;
+      if (s) s.textContent = `Gick inte att ta bort: ${(err as Error).message}`;
+    }
+  });
+
+  // ---- Formuläret: en länk eller en anteckning. Adressen kan fylla i det (?url=, ?titel=, ?kommentar=, ?tema=, ?bolag=)
+  // – så kan en länk i chatten öppna formuläret ifyllt, och jag sparar med ett tryck. Bara tema och bolag är filtret,
+  // inte ett formulär: det fylls i och öppnas när länken, titeln eller kommentaren finns med.
+  const form = document.querySelector<HTMLFormElement>('[data-sv-form]');
+  const ny = document.querySelector<HTMLDetailsElement>('[data-sv-ny]');
+  if (form) {
+    const status = form.querySelector<HTMLElement>('[data-sv-form-status]')!;
+    const bara = form.querySelector<HTMLElement>('[data-bara-lank]')!;
+    const falt = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    const visaLank = () => (bara.hidden = !falt('url').value.trim());
+    falt('url').addEventListener('input', visaLank);
+    let ifyllt = false;
+    const fyll = ['url', 'titel', 'kommentar'].some((n) => start.get(n));
+    for (const n of fyll ? ['url', 'titel', 'kommentar', 'tema', 'bolag'] : []) {
+      const v = start.get(n);
+      if (!v) continue;
+      const f = falt(n);
+      if (f instanceof HTMLSelectElement && ![...f.options].some((o) => o.value === v)) continue;
+      f.value = v;
+      ifyllt = true;
+    }
+    if (ifyllt && ny) {
+      ny.open = true;
+      ny.scrollIntoView({ block: 'start' });
+    }
+    visaLank();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = falt('url').value.trim();
+      const kommentar = falt('kommentar').value.trim();
+      const bolag = falt('bolag').value;
+      const post: Post = {
+        id: idFor.ny(),
+        slag: url ? 'lank' : 'anteckning',
+        ...(url ? { url } : {}),
+        titel: falt('titel').value.trim(),
+        ...(url && falt('utdrag').value.trim() ? { utdrag: falt('utdrag').value.trim() } : {}),
+        ...(kommentar ? { kommentar } : {}),
+        ...(falt('tema').value.trim() ? { tema: falt('tema').value.trim() } : {}),
+        skriva: (falt('skriva') as HTMLInputElement).checked,
+        bolag: bolag ? [bolag] : [],
+      };
+      if (!url && !kommentar) {
+        status.textContent = 'Skriv en länk eller en anteckning.';
+        return;
+      }
+      const knapp = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      knapp.disabled = true;
+      status.textContent = 'Sparar …';
+      try {
+        await skicka(post);
+        form.reset();
+        visaLank();
+        status.textContent = 'Sparat.';
+        const u = new URL(location.href);
+        for (const n of ['url', 'titel', 'kommentar', 'tema', 'bolag']) u.searchParams.delete(n);
+        history.replaceState(null, '', u);
+      } catch (err) {
+        status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      } finally {
+        knapp.disabled = false;
+      }
+    });
+  }
+
+  rakna();
+  visa();
+</script>
+
+<style>
+  .sv-ingress {
+    max-width: 46rem;
+  }
+  /* Formuläret för en länk eller en anteckning */
+  .sv-ny {
+    margin: 0.4rem 0 1.4rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+    padding: 0.5rem 0.9rem;
+    max-width: 46rem;
+  }
+  .sv-ny > summary {
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .sv-form {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0.7rem 0 0.3rem;
+    font-size: 0.88rem;
+  }
+  .sv-falt {
+    display: grid;
+    gap: 3px;
+  }
+  .sv-falt input,
+  .sv-falt textarea,
+  .sv-falt select,
+  .sv-val select,
+  .sv-val input {
+    font: inherit;
+    font-size: 16px;
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--ink);
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .sv-falt textarea {
+    resize: vertical;
+    line-height: 1.4;
+  }
+  .sv-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .sv-falt--halv {
+    flex: 1 1 14rem;
+  }
+  .sv-kryss {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .sv-form-knappar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0;
+  }
+  /* Filtret i skenan */
+  .sv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+  }
+  .sv-filter button {
+    font: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sv-filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    font-size: 0.78rem;
+    opacity: 0.75;
+  }
+  .sv-val {
+    display: grid;
+    gap: 3px;
+    margin: 0 0 0.6rem;
+    font-size: 0.86rem;
+  }
+  .sv-val select,
+  .sv-val input {
+    font-size: 0.88rem;
+    border-radius: 999px;
+    padding: 4px 10px;
+  }
+  /* Listan */
+  .sv-manad {
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .sv-manadsdel,
+  .sv-nyss {
+    margin: 0 0 28px;
+  }
+  .sv-tomt {
+    padding: 12px 16px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 4px;
+    color: var(--ink-2);
+    font-size: 0.9rem;
+  }
+  /* Korten (sv-post, sv-nyss-post …) har sina stilar i SparadKort.astro – globala, eftersom skriptet ritar det nyss sparade. */
+  .sv-nyss-lista {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+  /* Temana i skenan: länkar till temats sida */
+  .sv-teman-etikett {
+    margin-top: 0.4rem;
+  }
+  .sv-teman {
+    list-style: none;
+    margin: 0 0 0.7rem;
+    padding: 0;
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+  .sv-teman li {
+    margin: 0 0 5px;
+  }
+  .sv-teman a {
+    color: var(--gron);
+  }
+</style>

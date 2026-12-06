@@ -1,0 +1,92 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { data, kortAr } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const { prompter } = await data();
+  return prompter.map((p) => ({ params: { id: p.id }, props: { p } }));
+}
+const { p } = Astro.props;
+const { Content } = await render(p);
+// Versionshistoriken står i prompter/historik/<id>.md – utanför prompten, så att körningarna inte läser den.
+const historik = (await getCollection('prompthistorik')).find((h) => h.id === p.id);
+const Historik = historik ? (await render(historik)).Content : null;
+---
+<Base titel={p.data.titel} aktiv="prompter">
+  <p class="sans tillbaka"><a href="/prompter/">Prompter</a></p>
+  <h1>{p.data.titel}</h1>
+  <p class="meta">
+    Version {p.data.version}, {kortAr(p.data.datum)}.{p.data.ersatter && ` Ersätter ${p.data.ersatter}.`} Fil i repot: <code>prompter/{p.id}.md</code>
+  </p>
+  <p class="sans">
+    <button type="button" class="kopiera" data-kalla="prompt-text">Kopiera prompten</button>
+    <span class="kvitto meta" aria-live="polite"></span>
+  </p>
+  <textarea id="prompt-text" hidden readonly>{p.body}</textarea>
+  <div class="prosa prompt">
+    <Content />
+  </div>
+  {
+    Historik && (
+      <details class="historik">
+        <summary class="sans">Versionshistorik</summary>
+        <div class="prosa prompt">
+          <Historik />
+        </div>
+        <p class="meta">
+          Fil i repot: <code>prompter/historik/{p.id}.md</code>
+        </p>
+      </details>
+    )
+  }
+</Base>
+
+<script>
+  for (const knapp of document.querySelectorAll<HTMLButtonElement>('button.kopiera')) {
+    knapp.addEventListener('click', async () => {
+      const kalla = document.getElementById(knapp.dataset.kalla!) as HTMLTextAreaElement;
+      const kvitto = knapp.parentElement!.querySelector('.kvitto')!;
+      try {
+        await navigator.clipboard.writeText(kalla.value);
+        kvitto.textContent = 'Kopierad.';
+      } catch {
+        kvitto.textContent = 'Kunde inte kopiera – markera texten nedan i stället.';
+      }
+    });
+  }
+</script>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .kopiera {
+    font: inherit;
+    font-size: 0.92rem;
+    padding: 6px 12px;
+    border: 1px solid var(--gron);
+    background: transparent;
+    color: var(--gron);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .kopiera:hover {
+    background: var(--gron);
+    color: var(--paper);
+  }
+  .prompt {
+    font-size: 0.98rem;
+  }
+  .historik {
+    margin: 2.4rem 0 1rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+  }
+  .historik summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-size: 0.95rem;
+  }
+</style>

@@ -1,0 +1,1397 @@
+/* Anteckningarna (src/components/AnteckningRuta.astro, AnteckningKort.astro, src/lib/anteckna.ts): rutan och korten.
+   Globala klasser med prefixet an-, eftersom kort och bolagsetiketter också ritas i webbläsaren efter att något sparats.
+
+   Anteckningarna står i Calibri, som i OneNote (sedan 17 november 2026). Där Calibri saknas – på iPhone och Android –
+   används Carlito, ett fritt typsnitt med samma mått (SIL Open Font License, @fontsource/carlito), och laddas bara då. */
+@import '@fontsource/carlito/latin-400.css';
+@import '@fontsource/carlito/latin-400-italic.css';
+@import '@fontsource/carlito/latin-700.css';
+@import '@fontsource/carlito/latin-700-italic.css';
+
+:root {
+  --an-typsnitt: Calibri, Carlito, 'Segoe UI', Candara, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ---------- Rutan ---------- */
+.an-ram {
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  border-radius: 4px;
+  padding: 10px 16px 12px;
+  margin: 0.6rem 0 1.4rem;
+}
+.an-ram-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.an-ram-rubrik {
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-ram-knappar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.an-ramknapp {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 2px 11px;
+  cursor: pointer;
+}
+.an-ramknapp:hover {
+  border-color: var(--gron);
+  color: var(--gron);
+}
+.an-ramknapp--stang {
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 2px 9px 4px;
+}
+.an-sorter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.an-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+  background: #ffffff;
+  white-space: nowrap;
+}
+.an-sort input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.an-sort:has(input:checked) {
+  border-color: var(--gron);
+  background: rgba(31, 61, 49, 0.08);
+  color: var(--gron);
+  font-weight: 600;
+}
+.an-sort:has(input:focus-visible) {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 1px;
+}
+/* Bolagen, rubriken och dagen på en rad på bred skärm. */
+.an-faltrad {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 10.5rem;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.an-bolagrad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: #ffffff;
+  min-width: 0;
+}
+.an-bolagrad:focus-within {
+  outline: 2px solid var(--massing-text);
+  border-color: transparent;
+}
+.an-bolagrad-etikett {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  padding: 0 2px;
+}
+.an-bolagen {
+  display: contents;
+}
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--gron);
+  background: rgba(31, 61, 49, 0.08);
+  border-radius: 999px;
+  padding: 2px 2px 2px 10px;
+  white-space: nowrap;
+}
+/* En flik i anteckningsboken (src/lib/flikar.ts) – inte ett bolag. */
+.an-chip--flik {
+  color: var(--massing-text);
+  background: rgba(176, 141, 87, 0.14);
+}
+.an-chip button {
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0 6px 1px;
+  cursor: pointer;
+}
+.an-bolaginput {
+  flex: 1 1 7rem;
+  min-width: 6rem;
+  font-family: var(--sans);
+  font-size: 16px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 6px 2px;
+  color: var(--ink);
+}
+.an-forslag {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  margin: -2px 0 8px;
+}
+.an-faltrad input.an-titel,
+.an-faltrad input.an-datum,
+.an-ruta textarea {
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 16px;
+  color: var(--ink);
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 7px 10px;
+  width: 100%;
+  min-width: 0;
+}
+.an-ruta textarea {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  line-height: 1.6;
+  padding: 12px 14px;
+  min-height: max(14rem, 45vh);
+  resize: vertical;
+}
+.an-faltrad input:focus,
+.an-ruta textarea:focus {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.an-fot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 8px;
+}
+.an-bildknapp {
+  white-space: nowrap;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 3px 11px;
+  cursor: pointer;
+}
+.an-bildknapp:hover {
+  border-color: var(--gron);
+  color: var(--gron);
+}
+.an-prova {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.an-prova input {
+  accent-color: var(--gron);
+  margin: 0;
+}
+.an-fot-knappar {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+.an-spara {
+  font-family: var(--sans);
+  font-size: 1rem;
+  background: var(--gron);
+  color: var(--benvit);
+  border: 1.5px solid var(--gron);
+  border-radius: 3px;
+  padding: 8px 28px;
+  cursor: pointer;
+}
+.an-spara:hover {
+  background: var(--gron-mork);
+}
+.an-spara:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.an-avbryt,
+.an-lanknapp {
+  font: inherit;
+  font-family: var(--sans);
+  color: var(--gron);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.an-avbryt {
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
+.an-status {
+  flex-basis: 100%;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  margin: 0;
+  min-height: 1.2em;
+}
+.an-status--ok {
+  color: var(--green);
+}
+.an-status--fel {
+  color: var(--red);
+}
+.an-oppna {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--benvit);
+  background: var(--gron);
+  border: 1px solid var(--gron);
+  border-radius: 999px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+.an-oppna:hover {
+  background: var(--gron-mork);
+}
+/* Raden som visar sorten, bolagen och dagen när fälten är ihopfällda (skrivläget på mobilen, medan jag skriver) –
+   överst i rutan, i stället för rutans rubrik. */
+.an-sammanfattning {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  margin: 0;
+  cursor: pointer;
+}
+.an-sammanfattning[hidden],
+.an-ram--kompakt .an-ram-rubrik {
+  display: none;
+}
+.an-kortord {
+  display: none;
+}
+.an-sammanfattning span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-sammanfattning b {
+  flex: none;
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--gron);
+  text-decoration: underline;
+}
+.an-ruta.an-kompakt .an-meta {
+  display: none;
+}
+
+/* Skrivläget: rutan fyller fönstret – som en sida i OneNote. Fälten står överst, texten tar resten och knapparna
+   står nederst. Höjden följer det synliga fönstret, också med tangentbordet uppe (src/lib/anteckna.ts). */
+.an-ram.an-ram--stor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 70;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.an-ram.an-ram--stor[hidden] {
+  display: none;
+}
+.an-ram--stor .an-ram-topp,
+.an-ram--stor .an-ruta {
+  width: 100%;
+  max-width: 64rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.an-ram--stor .an-ruta {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.an-ram--stor .an-ruta textarea {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  height: auto;
+  resize: none;
+  font-size: 1.12rem;
+  padding: 14px 16px;
+}
+:root.an-skrivlage,
+:root.an-skrivlage body {
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  .an-tangent {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .an-faltrad {
+    grid-template-columns: minmax(0, 1fr) 9.5rem;
+  }
+  .an-bolagrad {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  .an-ram:not(.an-ram--stor) {
+    padding: 10px 12px;
+    margin-left: calc(-1 * var(--gutter) / 2);
+    margin-right: calc(-1 * var(--gutter) / 2);
+  }
+  .an-ram--stor {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .an-sorter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .an-sorter::-webkit-scrollbar {
+    display: none;
+  }
+  .an-ram--stor .an-ruta textarea {
+    font-size: 1.05rem;
+    padding: 10px 12px;
+  }
+  /* Skrivläget på mobilen: allt utom texten på så lite plats som möjligt – Mindre och Stäng behövs inte (krysset
+     stänger), och knapparna står på en rad. */
+  .an-ram--stor [data-an-storlek],
+  .an-ram--stor .an-avbryt {
+    display: none;
+  }
+  .an-ram--stor .an-langord {
+    display: none;
+  }
+  .an-ram--stor .an-kortord {
+    display: inline;
+  }
+  .an-ram--stor .an-fot {
+    flex-wrap: nowrap;
+  }
+  .an-ram--stor .an-fot-knappar {
+    width: auto;
+  }
+  .an-ram--stor .an-spara {
+    flex: none;
+    padding: 8px 22px;
+  }
+  .an-ram--stor .an-status {
+    min-height: 0;
+  }
+  .an-ram--stor .an-status:empty {
+    display: none;
+  }
+  .an-fot {
+    gap: 6px 12px;
+  }
+  .an-bildknapp {
+    order: 1;
+  }
+  .an-prova {
+    order: 2;
+    font-size: 0.84rem;
+  }
+  .an-fot-knappar {
+    order: 3;
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .an-spara {
+    flex: 1;
+  }
+  .an-status {
+    order: 4;
+  }
+}
+
+/* ---------- Korten ---------- */
+.an-kortlista {
+  margin: 0;
+}
+.an-kort {
+  padding: 14px 0 13px;
+  border-bottom: 1px solid var(--line);
+}
+.an-kort:first-child {
+  padding-top: 4px;
+}
+.an-kort--ny {
+  border-left: 3px solid var(--massing);
+  padding-left: 12px;
+}
+.an-kort-huvud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+}
+.an-kort-titel {
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration: none;
+}
+.an-kort-titel:hover {
+  color: var(--gron);
+  text-decoration: underline;
+}
+.an-kort-bolag {
+  font-size: 0.84rem;
+  margin: 3px 0 0;
+}
+.an-kort-bolag a {
+  color: var(--gron);
+}
+/* En flik i anteckningsboken: mässingens färg, som chipet i rutan. */
+a.an-flikmarke,
+.an-kort-bolag a.an-flikmarke {
+  color: var(--massing-text);
+}
+.an-utdrag {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
+.an-hela {
+  margin-top: 4px;
+}
+.an-hela > summary {
+  font-size: 0.82rem;
+  color: var(--massing-text);
+  cursor: pointer;
+}
+.an-hela[open] > summary {
+  margin-bottom: 4px;
+}
+.an-svarrad {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  margin: 6px 0 0;
+}
+
+/* ---------- Texten ---------- */
+.an-text {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-family: var(--an-typsnitt);
+}
+.an-text > :first-child {
+  margin-top: 0;
+}
+.an-text p {
+  margin: 0 0 0.75rem;
+}
+.an-text h2,
+.an-text h3,
+.an-text h4,
+.an-redigera h1,
+.an-redigera h2,
+.an-redigera h3 {
+  font-family: var(--an-typsnitt);
+  font-weight: 600;
+}
+.an-text h2 {
+  font-size: 1.25rem;
+  margin: 1.3rem 0 0.4rem;
+}
+.an-text h3 {
+  font-size: 1.08rem;
+  margin: 1.1rem 0 0.3rem;
+}
+.an-text h4 {
+  font-size: 1rem;
+  margin: 1rem 0 0.25rem;
+}
+.an-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.4rem 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.an-text .an-bild {
+  display: inline-block;
+  max-width: 100%;
+}
+.an-text .an-tabell {
+  overflow-x: auto;
+  margin: 0.4rem 0 0.9rem;
+}
+.an-text table {
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.an-text th,
+.an-text td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 10px 4px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.an-text th {
+  font-weight: 600;
+  border-bottom-color: var(--line-strong);
+}
+.an-text .tal {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.an-text .an-box {
+  font-family: var(--sans);
+  color: var(--gron);
+}
+.an-text blockquote {
+  margin: 0.4rem 0 0.9rem;
+  padding-left: 12px;
+  border-left: 3px solid var(--massing);
+  color: var(--ink-2);
+}
+
+.an-kort .tagg--tyst,
+.an-sida .tagg--tyst {
+  background: var(--ground);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+/* ---------- Anteckningens sida och den öppna sidan i anteckningsboken (src/pages/anteckningar/[id].astro, src/lib/bok.ts) ---------- */
+.an-sidmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 0.88rem;
+  margin: -0.2rem 0 1.2rem;
+}
+.an-sidmeta a {
+  color: var(--gron);
+}
+.an-sidmeta a.an-flikmarke {
+  color: var(--massing-text);
+}
+.an-hel {
+  max-width: var(--read);
+  font-size: 1.05rem;
+}
+.an-borttagen,
+.an-sparad-nu {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  background: var(--ground);
+  border-left: 3px solid var(--massing);
+  padding: 8px 12px;
+  max-width: var(--read);
+}
+.an-knappar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 1.4rem 0 0.4rem;
+  font-size: 0.9rem;
+}
+.an-tabort {
+  color: var(--red);
+}
+.an-ny-om {
+  color: var(--gron);
+  margin-left: auto;
+}
+.an-svar {
+  margin-top: 2.6rem;
+  max-width: var(--read);
+}
+.an-svaret {
+  border-left: 3px solid var(--line-strong);
+  padding: 2px 0 2px 14px;
+  margin: 0 0 1.4rem;
+}
+.an-svar-huvud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 0.88rem;
+  margin: 0 0 0.4rem;
+}
+.an-svar-rubrik {
+  font-weight: 600;
+  color: var(--ink);
+}
+.an-versioner {
+  margin-top: 2.4rem;
+  max-width: var(--read);
+  font-size: 0.9rem;
+}
+.an-versioner summary {
+  cursor: pointer;
+  color: var(--ink-3);
+}
+.an-version {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+  margin-top: 0.8rem;
+}
+.an-version .an-text {
+  font-family: var(--serif);
+  font-size: 0.98rem;
+}
+
+/* ---------- Formateringen: färg, markering och typsnitt ([texten]{röd gul-markering}, src/lib/anteckningmd.ts) ---------- */
+.an-f-rod {
+  color: #c00000;
+}
+.an-f-gron {
+  color: #00813d;
+}
+.an-f-bla {
+  color: #0060b0;
+}
+.an-m-gul,
+.an-m-gron,
+.an-m-rod {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.an-m-gul {
+  background: #fff35c;
+}
+.an-m-gron {
+  background: #b5f1c3;
+}
+.an-m-rod {
+  background: #ffc4c4;
+}
+.an-t-calibri {
+  font-family: var(--an-typsnitt);
+}
+.an-t-palatino {
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+.an-t-georgia {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.an-t-arial {
+  font-family: Arial, Helvetica, sans-serif;
+}
+.an-t-courier {
+  font-family: 'Courier New', Courier, monospace;
+}
+
+/* ---------- Verktygsraden och redigeraren (src/lib/redigerare.ts) ---------- */
+.an-verktyg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  margin: 0 0 6px;
+  padding: 4px 6px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.an-vgrupp,
+.an-vtabell {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.an-vtyp {
+  font-family: var(--an-typsnitt);
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  padding: 2px 4px;
+  height: 28px;
+}
+.an-vk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--an-typsnitt);
+  font-size: 0.98rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.an-vk:hover {
+  background: #ffffff;
+  border-color: var(--line-strong);
+}
+.an-vk[aria-pressed='true'] {
+  background: #ffffff;
+  border-color: var(--gron);
+  box-shadow: inset 0 0 0 1px var(--gron);
+}
+.an-vk:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.an-vk:focus-visible,
+.an-vtyp:focus-visible {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 1px;
+}
+.an-vk--ord {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  padding: 0 7px;
+}
+.an-vk svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.an-vk svg circle {
+  fill: currentColor;
+  stroke: none;
+}
+.an-vfarg {
+  font-weight: 700;
+  font-size: 1.05rem;
+  border-bottom: 3px solid currentColor;
+  line-height: 0.95;
+  padding: 0 2px;
+}
+.an-vmark {
+  font-size: 0.85rem;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.an-vmark--ingen {
+  border: 1px dashed var(--line-strong);
+}
+.an-vsida {
+  display: none;
+}
+.an-yta {
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: #ffffff;
+  padding: 10px 14px;
+  min-height: max(14rem, 45vh);
+  max-height: 75vh;
+  overflow-y: auto;
+  cursor: text;
+}
+.an-yta:focus-within {
+  outline: 2px solid var(--massing-text);
+  border-color: transparent;
+}
+.an-redigera {
+  margin: 0;
+  min-height: inherit;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  color: var(--ink);
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.an-yta .an-redigera {
+  min-height: calc(max(14rem, 45vh) - 22px);
+}
+.an-redigera p {
+  margin: 0;
+}
+.an-redigera h1 {
+  font-size: 1.3rem;
+  margin: 0.7rem 0 0.2rem;
+}
+.an-redigera h2 {
+  font-size: 1.12rem;
+  margin: 0.6rem 0 0.15rem;
+}
+.an-redigera h3 {
+  font-size: 1rem;
+  margin: 0.5rem 0 0.1rem;
+}
+.an-redigera > :first-child {
+  margin-top: 0;
+}
+.an-redigera ul,
+.an-redigera ol {
+  margin: 0.1rem 0;
+  padding-left: 1.5em;
+}
+.an-redigera li > p {
+  margin: 0;
+}
+.an-redigera ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.15em;
+}
+.an-redigera ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45em;
+}
+.an-redigera ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.22em;
+}
+.an-redigera ul[data-type='taskList'] li > label input {
+  accent-color: var(--gron);
+  margin: 0;
+}
+.an-redigera ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.an-redigera table {
+  border-collapse: collapse;
+  margin: 0.4rem 0;
+  font-size: 0.92em;
+}
+.an-redigera th,
+.an-redigera td {
+  border: 1px solid var(--line-strong);
+  padding: 3px 8px;
+  min-width: 3.5em;
+  vertical-align: top;
+  position: relative;
+}
+.an-redigera th {
+  background: var(--ground);
+  font-weight: 600;
+  text-align: left;
+}
+.an-redigera .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(176, 141, 87, 0.18);
+  pointer-events: none;
+}
+.an-redigera .an-bildram {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  margin: 0.2rem 0;
+  line-height: 0;
+}
+.an-redigera .an-bildram img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.an-redigera .an-bildram.ProseMirror-selectednode img {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 1px;
+}
+/* Handtaget nere till höger: dra för att ändra storleken – syns när musen är över bilden eller bilden är vald. */
+.an-bildhandtag {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--massing-text);
+  border-radius: 3px;
+  background: #ffffff;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.an-bildram:hover .an-bildhandtag,
+.an-bildram.ProseMirror-selectednode .an-bildhandtag,
+.an-bildram--drar .an-bildhandtag {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .an-bildhandtag {
+    width: 24px;
+    height: 24px;
+    right: -9px;
+    bottom: -9px;
+  }
+}
+/* En bild sajten inte har än (inklistrad på en annan enhet, eller sidan laddades om innan sajten byggts om). */
+.an-bildram--vantar img {
+  min-width: 14rem;
+  min-height: 4.5rem;
+  visibility: hidden;
+}
+.an-bildram--vantar::after {
+  content: 'Bilden syns när sajten byggts om – om ett par minuter';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.8rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink-3);
+  font: 0.8rem/1.3 var(--sans);
+  text-align: center;
+}
+.an-text img.an-bild--vantar {
+  min-width: 12rem;
+  min-height: 3rem;
+  border-style: dashed;
+  background: var(--ground);
+}
+.an-vetikett {
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  margin: 0 2px 0 4px;
+}
+.an-redigera blockquote {
+  margin: 0.3rem 0;
+}
+.an-redigera hr {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  margin: 0.6rem 0;
+}
+.an-redigera hr.ProseMirror-selectednode {
+  border-top-color: var(--massing-text);
+}
+.an-redigera a {
+  color: var(--gron);
+}
+.an-redigera p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.an-redigera .ProseMirror-gapcursor:after {
+  border-top-color: var(--ink);
+}
+
+/* I skrivläget fyller redigeraren ytan. På en liten skärm står verktygsraden nederst, ovanför Spara och tangentbordet. */
+.an-ram--stor .an-yta {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  max-height: none;
+  padding: 14px 16px;
+}
+.an-ram--stor .an-yta .an-redigera {
+  min-height: 100%;
+  font-size: 1.12rem;
+}
+@media (max-width: 640px) {
+  .an-ram--stor .an-verktyg {
+    order: 2;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 6px -4px 0;
+    scrollbar-width: none;
+  }
+  .an-ram--stor .an-verktyg::-webkit-scrollbar {
+    display: none;
+  }
+  .an-ram--stor .an-yta {
+    order: 1;
+  }
+  .an-ram--stor .an-fot {
+    order: 3;
+  }
+  .an-ram--stor .an-yta .an-redigera {
+    font-size: 1.05rem;
+  }
+  .an-vgrupp {
+    flex: none;
+  }
+}
+
+/* ---------- Övertygelse och risk/reward för innehaven i anteckningen (src/lib/bedomningsrad.ts) ----------
+   Det som gäller nu är fyllt grönt; det jag ändrat är fyllt i mässing, med det som gällde streckat, tills det sparats. */
+.an-bedomning {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+}
+.an-bed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+.an-bed-namn {
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.an-bed-pf {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.an-bed-skala {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.an-bed-etikett {
+  color: var(--ink-3);
+  margin-right: 4px;
+}
+.an-bed-val {
+  font: inherit;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.an-bed-val:hover {
+  border-color: var(--gron);
+}
+.an-bed-val[aria-pressed='true'] {
+  background: var(--gron);
+  border-color: var(--gron);
+  color: #ffffff;
+  font-weight: 600;
+}
+.an-bed-val.an-bed-val--ny[aria-pressed='true'] {
+  background: var(--massing-text);
+  border-color: var(--massing-text);
+}
+.an-bed-val--var {
+  border: 1px dashed var(--gron);
+  color: var(--gron);
+}
+.an-bed-val:focus-visible {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 1px;
+}
+.an-bed-not {
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}
+.an-bed-not--andrad {
+  color: var(--massing-text);
+}
+.an-bed-not--saknas {
+  color: var(--red);
+}
+.an-bed-not--sparad {
+  color: var(--green);
+}
+@media (pointer: coarse) {
+  .an-bed-val {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 0.86rem;
+  }
+}
+
+/* ---------- Sidan i anteckningsboken (an-ram--sida, src/lib/bok.ts): rutan är sidan, som i OneNote ---------- */
+.an-ram.an-ram--sida {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.an-ram--sida .an-ram-topp,
+.an-ram--sida .an-fot-knappar,
+.an-ram--sida .an-status {
+  display: none;
+}
+.an-ram--sida .an-ruta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.an-ram--sida .an-meta,
+.an-ram--sida .an-faltrad,
+.an-ram--sida .an-fot {
+  display: contents;
+}
+.an-ram--sida .an-verktyg {
+  order: 0;
+  flex: 1 1 100%;
+  margin: 0;
+}
+.an-ram--sida .an-vsida {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.an-vstatus {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.an-vstatus--ok {
+  color: var(--green);
+}
+.an-vstatus--fel {
+  color: var(--red);
+  white-space: normal;
+}
+.an-spara.an-spara--verktyg {
+  font-size: 0.82rem;
+  padding: 3px 14px;
+}
+.an-ram--sida .an-faltrad input.an-titel {
+  order: 1;
+  flex: 1 1 100%;
+  font-family: var(--an-typsnitt);
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0.5rem 0 0.25rem;
+}
+.an-ram--sida .an-faltrad input.an-titel:focus {
+  outline: none;
+  border-bottom-color: var(--massing-text);
+}
+.an-ram--sida .an-sorter {
+  order: 2;
+  margin: 0;
+}
+.an-ram--sida .an-sort {
+  font-size: 0.76rem;
+  padding: 1px 9px;
+}
+.an-ram--sida .an-faltrad input.an-datum {
+  order: 3;
+  width: auto;
+  font-size: 0.82rem;
+  padding: 2px 6px;
+}
+.an-ram--sida .an-bolagrad {
+  order: 4;
+  flex: 1 1 13rem;
+  font-size: 0.85rem;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.an-ram--sida .an-prova {
+  order: 5;
+  font-size: 0.8rem;
+}
+.an-ram--sida .an-forslag {
+  order: 6;
+  flex: 1 1 100%;
+  margin: 0;
+}
+.an-ram--sida .an-bedomning {
+  order: 6;
+  flex: 1 1 100%;
+  margin: 0;
+}
+.an-ram--sida textarea,
+.an-ram--sida .an-yta {
+  order: 7;
+  flex: 1 1 100%;
+}
+.an-ram--sida .an-yta {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  /* Ytan under texten går att klicka i för att fortsätta skriva (src/lib/redigerare.ts, Klick under texten). */
+  padding: 0.9rem 0 7rem;
+  min-height: 55vh;
+  max-height: none;
+  overflow: visible;
+  cursor: text;
+}
+.an-ram--sida .an-yta:focus-within {
+  outline: none;
+}
+.an-ram--sida .an-yta .an-redigera {
+  min-height: calc(55vh - 3.4rem);
+}
+.an-ram--sida .an-bildknapp {
+  order: 8;
+}
+
+@media print {
+  .an-ram,
+  .an-oppna {
+    display: none !important;
+  }
+}
+
+/* ---------- Analysen i anteckningsboken (fliken Analyser, src/components/AnalysRuta.astro och src/lib/analysruta.ts) ----------
+   Samma redigerare som anteckningarna; överst läget och länkarna till analysens sida – namnet står i analysens rubrik. */
+.ab-huvud {
+  font-size: 0.85rem;
+}
+.an-ram--sida .ab-huvud {
+  margin-top: 0.4rem;
+}
+.ab-lage,
+.ab-lankar,
+.ab-hjalp {
+  margin: 0 0 4px;
+  color: var(--ink-3);
+}
+.ab-lankar a {
+  color: var(--gron);
+}
+.ab-omprova {
+  color: var(--red);
+}
+.ab-hjalp {
+  font-size: 0.78rem;
+}
+.an-ram--sida .ab-huvud {
+  order: 1;
+  flex: 1 1 100%;
+}
+.an-ram--sida .ab-ord {
+  order: 8;
+  flex: 1 1 100%;
+  font-size: 0.78rem;
+}
+.ab-vk-ord {
+  font-size: 0.7rem;
+  margin-left: 2px;
+}
+/* Analysen har stycken (en tom rad emellan i Markdown), inte en rad per stycke som anteckningarna. */
+.ab-ram .an-redigera p {
+  margin: 0 0 0.75rem;
+}
+.ab-ram .an-redigera li > p {
+  margin: 0;
+}
+.ab-ram .an-redigera td p,
+.ab-ram .an-redigera th p {
+  margin: 0;
+}
+/* Analysens bilder har ingen egen bredd – de följer sidan. */
+.ab-ram .an-bildhandtag {
+  display: none;
+}
+/* Skrivläget på mobilen: bara texten och verktygsraden – namnet står i rutans överkant. */
+.an-ram--stor .ab-huvud {
+  flex: none;
+}
+.an-ram--stor .ab-lankar,
+.an-ram--stor .ab-hjalp {
+  display: none;
+}
+.an-ram--stor .ab-ord {
+  font-size: 0.78rem;
+}
+/* Analysen att läsa (mobilen) och granskningen under den: färgkoden som på analysens sida – i mina egna analyser ur
+   Drive grön och röd text (.pos och .neg, src/lib/egenanalys.ts). */
+.ab-las .fk-pos,
+.ab-las .pos {
+  color: #22673f;
+}
+.ab-las .fk-neg,
+.ab-las .neg {
+  color: #a8321f;
+}
+.ab-granskning .an-text {
+  font-size: 0.95rem;
+}

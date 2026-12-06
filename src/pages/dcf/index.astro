@@ -1,0 +1,267 @@
+---
+// DCF: översikten – de sparade DCF:erna räknade med dagens kurs (värdet, uppsidan och den implicita avkastningen), och
+// bolagen som går att värdera. Räknat med src/lib/dcf.ts; bolagen och datan i src/lib/dcfdata.ts.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { dcfData, iDag } from '../../lib/dcfdata';
+import { iKorthet } from '../../lib/dcf';
+import { data, kortAr } from '../../lib/data';
+import { allaScenarier } from './scenarier.json';
+
+const { bolag, datadatum } = await dcfData();
+// Basfallen ur djupdykningarna och förstudierna (src/lib/dcfscenario.ts): det senaste per bolag, med länken som
+// öppnar DCF:n med basfallet ifyllt – bolagets sida när den finns, annars sidan för ett nytt bolag.
+const harSida = new Set(bolag.map((b) => b.id));
+const basfall = (await allaScenarier())
+  .filter((x, i, alla) => alla.findIndex((y) => y.bolag === x.bolag) === i)
+  .map((x) => ({ ...x, href: `${harSida.has(x.bolag) ? `/dcf/${x.bolag}/` : '/dcf/ny/'}?scenario=${encodeURIComponent(x.id)}` }));
+const tal = (x: number | null | undefined, d = 1) =>
+  typeof x === 'number' && Number.isFinite(x) ? x.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') : '–';
+const dec = (x: number) => (Math.abs(x) >= 1000 ? 0 : Math.abs(x) >= 100 ? 1 : 2);
+/** Ett antagande som det skrevs: högst två decimaler, inga nollor i onödan. */
+const talA = (x: number) => {
+  const c = Math.round(Math.abs(x) * 100);
+  return tal(x, c % 10 ? 2 : c % 100 ? 1 : 0);
+};
+const klass = (x: number | null | undefined) => (typeof x === 'number' && Number.isFinite(x) ? (x > 0.0005 ? 'pos' : x < -0.0005 ? 'neg' : undefined) : undefined);
+const sparade = bolag
+  .filter((b) => b.sparade.length > 0)
+  .map((b) => {
+    const s = b.sparade[0];
+    const nu = iDag(b, s);
+    return { b, s, nu, k: iKorthet(s.antaganden, nu.bas) };
+  })
+  .sort((x, y) => (y.nu.irr ?? -Infinity) - (x.nu.irr ?? -Infinity));
+const utan = bolag.filter((b) => b.sparade.length === 0 && b.bas);
+// En grupp per portfölj som inte är avslutad (PA, PA-Mini, Globalfond). PA-Mini visar bara bolagen som inte redan står
+// under PA (bedomning_fran) – de flesta finns i båda.
+const pfAktiva = (await data()).portfoljer.filter((p) => !p.data.avslutad);
+const grupper = [
+  ...pfAktiva.map((p) => ({
+    namn: p.data.bedomning_fran ? `${p.data.namn} (utöver ${pfAktiva.find((x) => x.id === p.data.bedomning_fran)?.data.namn ?? p.data.bedomning_fran})` : p.data.namn,
+    lista: utan.filter((b) => b.portfoljer.includes(p.id) && !(p.data.bedomning_fran && b.portfoljer.includes(p.data.bedomning_fran))),
+  })),
+  { namn: 'Sålda', lista: utan.filter((b) => b.salt) },
+  { namn: 'Utanför portföljerna', lista: utan.filter((b) => b.utanfor) },
+].filter((g) => g.lista.length > 0);
+const dag = (s: string | null) => {
+  if (!s) return '';
+  const m = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  return `${Number(s.slice(8, 10))} ${m[Number(s.slice(5, 7)) - 1]}`;
+};
+---
+<Base titel="DCF" aktiv="dcf" bred>
+  <h1>DCF</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Värdera ett bolag på kassaflödet – samma räkning som Excel-modellen, med Börsdatas årsrapporter{datadatum ? ` (hämtade ${dag(datadatum)})` : ''}. Ändra antagandena och se direkt vad som händer med
+    värdet, vad som driver det och vad dagens kurs kräver (omvänd DCF). Spara en DCF per bolag – den blir ett inlägg i dagboken – kom tillbaka och ändra, och spara värdet som målkurs.
+  </p>
+  </SaRaknas>
+
+  <section class="sektion nytt">
+    <div class="sektion-huvud">
+      <h2>Nytt bolag</h2>
+      <span class="antal">vilket bolag som helst – också ett som inte finns på sajten</span>
+    </div>
+    <form class="nytt-form sans" action="/dcf/ny/" method="get">
+      <label>
+        <span>Bolag</span>
+        <input name="namn" placeholder="t.ex. Karnov Group" required />
+      </label>
+      <label>
+        <span>Ticker <span class="meta">(Yahoo Finance, frivillig)</span></span>
+        <input name="ticker" placeholder="t.ex. KAR.ST, MSFT" />
+      </label>
+      <button type="submit" class="radknapp">Öppna DCF:n →</button>
+    </form>
+    <p class="meta liten">
+      Skriv in senaste helåret under Utgångsläget – omsättning, rörelsekapital, nettoskuld, antal aktier och kurs – och antagandena; sparad blir DCF:n bolagets sida. Med en ticker hämtar kursjobbet Börsdatas årsrapporter
+      vid nästa körning, så att sidan får historiken och utfallet.
+    </p>
+    {
+      basfall.length > 0 && (
+        <>
+          <h3 class="basfall-rubrik">Basfallen ur studierna</h3>
+          <ul class="basfall sans">
+            {basfall.map((x) => (
+              <li>
+                <a class="radknapp radknapp--ljus" href={x.href}>
+                  {x.namn} – DCF med basfallet
+                </a>
+                <span class="meta">
+                  {' '}
+                  ur <a href={x.sida}>{x.kalla === 'djupdykning' ? 'djupdykningen' : 'förstudien'} {kortAr(new Date(x.datum))}</a>
+                  {!harSida.has(x.bolag) && ' · utan Börsdatas siffror'}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="meta liten">Claudes förslag till antaganden i basfallet, ifyllda som ett utkast – ändra och spara som vanligt.</p>
+        </>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Sparade DCF:er</h2>
+      <span class="antal">{sparade.length ? `${sparade.length} bolag, högst implicit avkastning först` : 'inga än'}</span>
+    </div>
+    {
+      sparade.length > 0 ? (
+        <div class="tabell-ram">
+          <table class="tabell sans">
+            <thead>
+              <tr>
+                <th>Bolag</th>
+                <th>Sparad</th>
+                <th class="num">Värde per aktie</th>
+                <th class="num">Kurs</th>
+                <th class="num">Uppsida</th>
+                <th class="num">Implicit avkastning</th>
+                <th class="num">Tillväxt år 1–5 · 6–10</th>
+                <th class="num">Marginal år 1 → 10</th>
+                <th class="num">Krav · g</th>
+                <th class="num">Målkurs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sparade.map(({ b, s, nu, k }) => (
+                <tr>
+                  <td>
+                    <a href={b.href}>{b.namn}</a> {b.portfoljer.map((p) => <PortfoljMarke portfolj={p} />)}
+                    {b.utanfor && <span class="tagg">utanför</span>}
+                    {nu.nyttAr && <span class="tagg tagg--varning">nytt helår</span>}
+                  </td>
+                  <td>
+                    <a href={s.href}>{s.datumText}</a>
+                  </td>
+                  <td class="num siffra">{nu.r.giltig ? `${tal(nu.r.vardeKurs, dec(nu.r.vardeKurs))} ${nu.bas.kursvaluta}` : '–'}</td>
+                  <td class="num siffra">{Number.isFinite(nu.bas.kurs) ? tal(nu.bas.kurs, dec(nu.bas.kurs)) : '–'}</td>
+                  <td class:list={['num siffra', klass(nu.r.uppsida)]}>{nu.r.giltig ? `${nu.r.uppsida > 0 ? '+' : ''}${tal(nu.r.uppsida * 100)} %` : '–'}</td>
+                  <td class="num siffra">{nu.irr != null && Number.isFinite(nu.irr) ? `${tal(nu.irr)} %` : '–'}</td>
+                  <td class="num siffra">
+                    {tal(k.tillvaxt15)} · {tal(k.tillvaxt610)} %
+                  </td>
+                  <td class="num siffra">
+                    {talA(k.marginal1)} → {talA(k.marginal10)} % <span class="meta">{s.antaganden.drivare === 'ebita' ? 'EBITA' : 'EBIT'}</span>
+                  </td>
+                  <td class="num siffra">
+                    {talA(s.antaganden.avkastningskrav)} % · {talA(s.antaganden.g)} %
+                  </td>
+                  <td class="num siffra">{s.malkurs != null ? `${tal(s.malkurs, dec(s.malkurs))} ${s.valuta ?? ''}` : <span class="meta">–</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p class="meta">Ingen DCF sparad än. Välj ett bolag nedan, ändra antagandena och spara.</p>
+      )
+    }
+    {
+      sparade.length > 0 && (
+        <p class="meta liten">
+          Värdet räknat med dagens kurs (den påverkar WACC via skuldandelen) och dagens valutakurs, per värderingsdagen – nettoskuldens balansdag. Implicit avkastning = avkastningskravet på eget kapital som gör
+          värdet lika med kursen – vad aktien ger per år om dina antaganden håller.
+        </p>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Värdera ett bolag</h2>
+      <span class="antal">förslag ur historiken tills du sparat</span>
+    </div>
+    {
+      grupper.map((g) => (
+        <div class="grupp">
+          <h3>{g.namn}</h3>
+          <ul class="bolagslista sans">
+            {g.lista.map((b) => (
+              <li>
+                <a href={b.href}>{b.namn}</a>
+                {b.varning && <span class="meta" title={b.varning}> ·&nbsp;passar sämre</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+    <p class="meta liten">
+      Börsdatas årsrapporter hämtas av kursjobbet för innehaven, de sålda som följs och bolagen under <code>dcf</code> i <code>scripts/kurser_borsdata.yaml</code>. Ett nytt bolag (överst) sparat med en
+      ticker kommer med av sig självt vid nästa körning – eller be Claude lägga till det.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .inledning {
+    max-width: var(--read);
+  }
+  .num {
+    text-align: right;
+  }
+  .tabell td .tagg {
+    font-size: 0.68rem;
+    margin-left: 4px;
+  }
+  .grupp h3 {
+    font-size: 0.95rem;
+    margin: 0.9rem 0 0.3rem;
+  }
+  .bolagslista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 0.9rem;
+  }
+  .nytt-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 16px;
+    margin: 0.4rem 0 0.5rem;
+    font-size: 0.9rem;
+  }
+  .nytt-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .nytt-form label > span {
+    font-size: 0.78rem;
+    color: var(--ink-2);
+  }
+  .nytt-form input {
+    font: inherit;
+    padding: 5px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    min-width: 14rem;
+  }
+  .nytt-form input[name='ticker'] {
+    min-width: 9rem;
+  }
+  .basfall-rubrik {
+    font-size: 0.95rem;
+    margin: 1.1rem 0 0.3rem;
+  }
+  .basfall {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.9rem;
+  }
+</style>

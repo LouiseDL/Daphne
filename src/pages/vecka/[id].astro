@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import BriefVy from '../../components/BriefVy.astro';
+import { data, url, briefTitel } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const { veckor } = await data();
+  return veckor.map((entry, i) => {
+    const nyare = i > 0 ? veckor[i - 1] : null;
+    const aldre = i < veckor.length - 1 ? veckor[i + 1] : null;
+    const namn = (e: typeof entry) => (e.data.vecka ?? e.id).replace(/^\d{4}-V/, 'vecka ');
+    return {
+      params: { id: entry.id },
+      props: {
+        entry,
+        foregaende: aldre ? { href: url.vecka(aldre.id), namn: namn(aldre) } : null,
+        nasta: nyare ? { href: url.vecka(nyare.id), namn: namn(nyare) } : null,
+      },
+    };
+  });
+}
+const { entry, foregaende, nasta } = Astro.props;
+---
+<Base titel={briefTitel(entry)} aktiv="briefer">
+  <BriefVy entry={entry} foregaende={foregaende} nasta={nasta} />
+</Base>

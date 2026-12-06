@@ -1,0 +1,4015 @@
+---
+// Portföljsimulering: dagens portfölj och en modellportfölj med mina målvikter – vad som ska köpas och säljas (procent,
+// kronor och aktier), hur många handelsdagar det tar vid en viss andel av dagsvolymen och hur risken ändras före mot
+// efter: koncentration, volatilitet och riskbidrag, beta och tracking error, likviditet, exponeringar (sektor, land,
+// valuta, storlek, korg, faktorer, värdedrivare) och stilfaktorer – med reglerna (UCITS 5/10/40, Portföljkonstruktions
+// balans) och en handelsplan dag för dag. Simuleringar sparas i dagboken (typ simulering) och följs upp som
+// skuggportföljer. Datan sätts ihop vid bygget (src/lib/simulering.ts); räkningen görs i webbläsaren med samma motor
+// (src/lib/simmotor.ts). Reglerna står i simulering/regler.yaml.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import { simuleringsdata, simuleras } from '../lib/simulering';
+import { kursfiler, kronorPer } from '../lib/kurser';
+import { idag, iso, kortAr } from '../lib/data';
+import { bolagsidor } from '../lib/bolagsbild';
+import { forslagsmaterial } from '../lib/forslagsmaterial';
+
+// Bara portföljerna i simuleras (simulering/regler.yaml) – Globalfond simuleras i Excel sedan 4 december 2026.
+const simulerad = await simuleras();
+const S0 = await simuleringsdata();
+const S = { ...S0, portfoljer: S0.portfoljer.filter((p) => simulerad(p.id)), sparade: S0.sparade.filter((x) => simulerad(x.portfolj)) };
+const R = S.regler;
+const filer = await kursfiler();
+const senaste = filer.at(-1);
+const fx: Record<string, number> = { SEK: 1 };
+for (const v of ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'DKK', 'NOK', 'BRL']) {
+  const f = senaste ? kronorPer(senaste, v) : null;
+  if (f) fx[v] = f;
+}
+const datumText = (s: string | null) => (s ? kortAr(new Date(`${s}T00:00:00Z`)) : '–');
+const payload = {
+  regler: {
+    deltagande: R.deltagande,
+    adv_bas: R.adv_bas,
+    ordning: R.ordning,
+    langsam: R.langsam,
+    storlek_usd_mdr: R.storlek_usd_mdr,
+    agarandel_flagga: R.agarandel_flagga,
+    ksek_under_msek: R.ksek_under_msek,
+    ucits: R.ucits,
+    nara: R.nara,
+  },
+  modell: S.modell,
+  balans: S.balans,
+  portfoljer: S.portfoljer,
+  kandidater: S.kandidater,
+  risk: S.risk,
+  namn: S.namn,
+  usdSek: S.usdSek,
+  fx,
+  sektorer: S.sektorer,
+  sparade: S.sparade,
+  idag: iso(idag()),
+  kursDatum: S.kursDatum,
+  likviditetDatum: S.likviditetDatum,
+  /** Bolagen som har en egen sida – namnen i tabellen länkar bara dit när sidan finns. */
+  bolagssidor: await bolagsidor(),
+  /** Det som finns att bifoga till förslaget per bolag – analyserna och mina tankar (src/lib/forslagsmaterial.ts). */
+  material: await forslagsmaterial(),
+};
+const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+const likvText = S.likviditetDatum
+  ? `Dagsvolym och börsvärde per ${datumText(S.likviditetDatum)} (Börsdata${S.portfoljer.some((p) => p.rader.some((r) => r.likvKalla === 'Yahoo Finance')) ? ' och Yahoo Finance' : ''})`
+  : 'Dagsvolymen hämtas av kursjobbet (delen likviditet) – tills dess kan den fyllas i eller klistras in';
+---
+<Base titel="Portföljsimulering" aktiv="simulering" bred innehall={false} portfoljval="en">
+  <div class="simsida">
+    <header class="sim-topp">
+      <div class="sim-topp-text">
+        <h1>Portföljsimulering</h1>
+        <p class="ingress">Målvikter mot dagens portfölj – affärerna, tiden det tar och risken före och efter.</p>
+      </div>
+      <div class="sim-seg sim-flikar" role="tablist" aria-label="Portfölj">
+        {S.portfoljer.map((p, i) => (
+          <button type="button" role="tab" class="sim-flik" data-pf={p.id} aria-selected={i === 0 ? 'true' : 'false'}>
+            {p.namn}
+          </button>
+        ))}
+      </div>
+    </header>
+    <SaRaknas>
+      <p>
+        Simuleringen utgår från dagens portfölj – antal aktier × senaste kursen{S.kursDatum && ` (${datumText(S.kursDatum)})`}, med affärerna efter depåbilden
+        inräknade. Skriv en målvikt så räknas affärerna, handelsdagarna vid din andel av dagsvolymen och risken före och efter. Rött bryter mot mina gränser: mer än{' '}
+        {R.langsam} handelsdagar att sälja, mer än {R.agarandel_flagga} % av ett bolag (röster eller kapital) och, i fonden, UCITS 5/10/40. Beloppen står i KSEK när
+        portföljen är mindre än {R.ksek_under_msek} MSEK; dagsvolymen (ADV) alltid i MSEK. Utkastet sparas på sajten och finns kvar tills du ändrar det. Reglerna står i{' '}
+        <code>simulering/regler.yaml</code>; <a href="#metod">metoden längst ner</a>.
+      </p>
+    </SaRaknas>
+
+    <form class="sim-inst sans" id="sim-inst" onsubmit="return false">
+      <div class="sim-falt-grupp sim-varde">
+        <span class="sim-etikett">Portföljens värde</span>
+        <span class="sim-varde-rad">
+          <span class="sim-varde-tal" id="varde-faktiskt" hidden></span>
+          <span class="sim-falt" id="varde-falt"><input id="inst-storlek" type="text" inputmode="decimal" placeholder="t.ex. 2 500" autocomplete="off" aria-label="Portföljens värde i miljoner kronor" /> MSEK</span>
+          <button type="button" class="radknapp radknapp--tyst" id="varde-byt" hidden></button>
+        </span>
+      </div>
+      <label class="sim-falt-grupp">
+        <span class="sim-etikett">Andel av dagsvolymen</span>
+        <span class="sim-falt"><input id="inst-deltagande" type="text" inputmode="decimal" autocomplete="off" /> %</span>
+      </label>
+      <div class="sim-falt-grupp" role="radiogroup" aria-labelledby="et-advbas">
+        <span class="sim-etikett" id="et-advbas">Dagsvolym</span>
+        <span class="sim-seg">
+          <label title="Den lägsta av genomsnitten för 20 och 60 handelsdagar"><input type="radio" name="advbas" value="lagsta" /><span>Lägsta</span></label>
+          <label title="Genomsnittet för 20 handelsdagar"><input type="radio" name="advbas" value="20" /><span>20 dagar</span></label>
+          <label title="Genomsnittet för 60 handelsdagar"><input type="radio" name="advbas" value="60" /><span>60 dagar</span></label>
+        </span>
+      </div>
+      <div class="sim-falt-grupp" role="radiogroup" aria-labelledby="et-ordning">
+        <span class="sim-etikett" id="et-ordning">Ordning</span>
+        <span class="sim-seg">
+          <label title="Köpen görs i takt med att det säljs"><input type="radio" name="ordning" value="salj-forst" /><span>Sälj först</span></label>
+          <label title="Köp och sälj samtidigt"><input type="radio" name="ordning" value="parallellt" /><span>Samtidigt</span></label>
+        </span>
+      </div>
+      <div class="sim-falt-grupp">
+        <span class="sim-etikett" id="kassa-etikett">Kassan</span>
+        <label class="sim-switch"><input type="checkbox" id="inst-kassa-tar" checked /><span id="kassa-tar-text">tar skillnaden</span></label>
+      </div>
+      <p class="sim-status" id="sim-status"></p>
+    </form>
+
+    <div class="sim-rubrikrad sim-rubrikrad--mal">
+      <h2 id="malvikter">Målvikter</h2>
+      <span class="sim-utkast" id="sim-utkast" aria-live="polite"></span>
+      <span class="sim-verktyg sans">
+        <button type="button" class="radknapp radknapp--tyst" id="knapp-aterstall" title="Alla målvikter tillbaka till dagens, och de tillagda bolagen bort">Återställ</button>
+        <button type="button" class="radknapp radknapp--tyst" id="knapp-regel" title="Sätt alla bedömda innehav till regelvikten (Portföljkonstruktions modell)">Regelvikt för alla</button>
+        <button type="button" class="radknapp radknapp--tyst" id="knapp-normera" title="Skala aktievikterna så att summan blir 100 % minus kassan">Skala till 100 %</button>
+      </span>
+    </div>
+    <p class="sim-hypo sans" id="sim-hypo" hidden></p>
+    <div class="sim-varn sans" id="sim-varningar" aria-live="polite"></div>
+    <div class="tabell-ram sim-ram">
+      <table class="tabell sim-tabell">
+        <thead id="sim-huvud"></thead>
+        <tbody id="sim-rader"></tbody>
+        <tfoot id="sim-fot"></tfoot>
+      </table>
+    </div>
+
+    <div class="sim-lagg sans">
+      <label for="lagg-sok" class="dold">Lägg till bolag</label>
+      <input id="lagg-sok" list="lagg-lista" placeholder="Lägg till bolag – analyslistan, sålda, den andra portföljen …" autocomplete="off" />
+      <datalist id="lagg-lista"></datalist>
+      <button type="button" class="radknapp radknapp--kontur" id="lagg-knapp">Lägg till</button>
+      <button type="button" class="sim-lank" id="ny-knapp">Ett annat bolag …</button>
+    </div>
+    <form class="sim-ny sans" id="ny-form" hidden onsubmit="return false">
+      <p class="sim-not">
+        Ett bolag som inte finns på sajten. Med en Yahoo-ticker (<code>KAR.ST</code>, <code>MSFT</code>) hämtar kursjobbet volym, börsvärde och kurser när
+        simuleringen sparats – tills dess räknas det med det du fyller i.
+      </p>
+      <div class="ny-falt">
+        <label>Namn <input name="namn" required autocomplete="off" /></label>
+        <label>Yahoo-ticker <input name="ticker" autocomplete="off" /></label>
+        <label>Sektor <input name="sektor" list="sektor-lista" autocomplete="off" /></label>
+        <label>Land <input name="land" list="land-lista" autocomplete="off" /></label>
+        <label>
+          Valuta
+          <select name="valuta">
+            {['SEK', 'EUR', 'USD', 'GBP', 'CHF', 'CAD', 'JPY', 'DKK', 'NOK', 'BRL'].map((v) => <option value={v}>{v}</option>)}
+          </select>
+        </label>
+        <label>Kurs <input name="kurs" inputmode="decimal" autocomplete="off" /></label>
+        <label>Målkurs <input name="malkurs" inputmode="decimal" autocomplete="off" /></label>
+        <label>Dagsvolym, MSEK <input name="adv" inputmode="decimal" autocomplete="off" /></label>
+        <label>Börsvärde, MSEK <input name="borsvarde" inputmode="decimal" autocomplete="off" /></label>
+        <label>Volatilitet, % per år <input name="vol" inputmode="decimal" placeholder="median om tomt" autocomplete="off" /></label>
+        <label>
+          Övertygelse
+          <select name="overtygelse"><option value="">–</option>{[1, 2, 3, 4, 5].map((n) => <option value={n}>{n}</option>)}</select>
+        </label>
+        <label>
+          Risk/reward
+          <select name="risk_reward"><option value="">–</option>{[1, 2, 3, 4, 5].map((n) => <option value={n}>{n}</option>)}</select>
+        </label>
+      </div>
+      <p class="sim-knapprad">
+        <button type="submit" class="radknapp radknapp--kontur" id="ny-spara">Lägg in</button>
+        <button type="button" class="sim-lank" id="ny-avbryt">Avbryt</button>
+        <span class="meta" id="ny-status"></span>
+      </p>
+      <datalist id="sektor-lista">{S.sektorer.map((s) => <option value={s} />)}</datalist>
+      <datalist id="land-lista">
+        {['Sverige', 'Finland', 'Danmark', 'Norge', 'Tyskland', 'Nederländerna', 'Frankrike', 'Irland', 'Italien', 'Spanien', 'Schweiz', 'Storbritannien', 'USA', 'Kanada', 'Japan', 'Brasilien'].map((s) => <option value={s} />)}
+      </datalist>
+    </form>
+
+    <section class="sim-del" aria-labelledby="fore-efter">
+      <div class="sim-rubrikrad"><h2 id="fore-efter">Före och efter</h2></div>
+      <div class="sim-kpi" id="sim-nyckeltal"></div>
+      <ul class="sim-skiften sans" id="sim-delta"></ul>
+    </section>
+
+    <div class="sim-rutnat">
+      <section class="sim-del" aria-labelledby="affarer">
+        <div class="sim-rubrikrad"><h2 id="affarer">Affärerna</h2></div>
+        <p class="sim-not" id="affar-not"></p>
+        <div class="tabell-ram"><table class="tabell sim-tat sim-affarer" id="sim-affarer"></table></div>
+      </section>
+
+      <section class="sim-del" aria-labelledby="regler">
+        <div class="sim-rubrikrad"><h2 id="regler">Reglerna</h2><span class="sim-not" id="regel-not"></span><button type="button" class="radknapp radknapp--tyst radknapp--liten" id="regel-detaljer" aria-pressed="false" title="Visa vad som ligger närmast gränsen för alla regler, också de som hålls med marginal">Visa alla detaljer</button></div>
+        <div class="tabell-ram"><table class="tabell sim-tat sim-kontroller" id="sim-kontroller"></table></div>
+      </section>
+
+      <section class="sim-del" aria-labelledby="handelsplan">
+        <div class="sim-rubrikrad">
+          <h2 id="handelsplan">Handelsplanen</h2>
+          <span class="sim-plan-val sans">
+            <span class="sim-seg sim-seg--liten" role="group" aria-label="Visa handelsplanen som">
+              <button type="button" class="sim-vy" data-planvy="order" aria-pressed="true">Order per dag</button>
+              <button type="button" class="sim-vy" data-planvy="matris" aria-pressed="false">Per bolag</button>
+            </span>
+            <button type="button" class="radknapp radknapp--tyst" id="plan-csv" title="Ladda ner handelsplanen som CSV (Excel)">CSV</button>
+          </span>
+        </div>
+        <p class="sim-not" id="plan-not"></p>
+        <div class="tabell-ram sim-plan-ram"><table class="tabell sim-tat sim-plan" id="sim-plan"></table></div>
+        <p class="sim-knapprad" id="plan-mer-rad" hidden><button type="button" class="sim-lank" id="plan-mer"></button></p>
+      </section>
+
+      <section class="sim-del" aria-labelledby="likviditet">
+        <div class="sim-rubrikrad"><h2 id="likviditet">Likviditet</h2><span class="sim-legend" id="likv-legend"></span></div>
+        <div id="sim-likvgraf"></div>
+        <div class="sim-kpi sim-kpi--liten" id="sim-likvtext"></div>
+      </section>
+
+      <section class="sim-del" aria-labelledby="risk">
+        <div class="sim-rubrikrad"><h2 id="risk">Risk</h2></div>
+        <div class="sim-kpi sim-kpi--liten" id="sim-risktal"></div>
+        <div class="sim-rubrikrad sim-rubrikrad--under">
+          <h3>Riskbidrag</h3>
+          <span class="sim-legend"><span class="leg-stapel" aria-hidden="true"></span>andel av risken <span class="leg-streck" aria-hidden="true"></span>vikten</span>
+        </div>
+        <div id="sim-bidrag"></div>
+      </section>
+
+      <section class="sim-del" aria-labelledby="stil">
+        <div class="sim-rubrikrad"><h2 id="stil">Stilfaktorer</h2></div>
+        <div class="tabell-ram"><table class="tabell sim-tat sim-stil" id="sim-stil"></table></div>
+        <p class="sim-not">Börsdatas rapporterade nyckeltal (rullande tolv månader) och kursbaserade mått, viktade över innehaven som har värdet.</p>
+      </section>
+    </div>
+
+    <section class="sim-del" aria-labelledby="exponering">
+      <div class="sim-rubrikrad">
+        <h2 id="exponering">Exponeringar</h2>
+        <span class="sim-legend"><span class="leg-stapel" aria-hidden="true"></span>efter <span class="leg-streck" aria-hidden="true"></span>i dag · procent av portföljen</span>
+      </div>
+      <div class="sim-exp" id="sim-exp"></div>
+    </section>
+
+    <section class="sim-del" aria-labelledby="forslag">
+      <div class="sim-rubrikrad">
+        <h2 id="forslag">Förslaget</h2>
+        <span class="sim-not">simuleringen som ett dokument att dela – vad jag vill göra och varför</span>
+      </div>
+      <form class="sim-spara sim-forslag sans" id="forslag-form" onsubmit="return false">
+        <input name="namn" id="forslag-rubrik" maxlength="140" placeholder="Rubrik, t.ex. Mindre Japan, mer vatteninfrastruktur" autocomplete="off" aria-label="Förslagets rubrik" />
+        <textarea id="forslag-text" rows="4" maxlength="6000" placeholder="Vad jag vill göra och varför – kort. Orden står ordagrant överst i dokumentet." aria-label="Vad jag vill göra och varför"></textarea>
+        <div id="forslag-affarer"></div>
+        <div id="forslag-bilagor"></div>
+        <div class="sim-knapprad">
+          <button type="button" class="radknapp" id="forslag-pdf" title="Laddar ner förslaget med bilagorna som A4-PDF">Ladda ner PDF</button>
+          <button type="button" class="radknapp radknapp--kontur" id="forslag-fil" title="En fristående sida (HTML-fil) med stilen och bilderna inlagda – går att öppna utan inloggning och att skicka vidare">Ladda ner som sida</button>
+          <button type="button" class="radknapp radknapp--tyst" id="forslag-flik" title="Öppnar dokumentet i en ny flik, som mottagaren ser det">Öppna i ny flik</button>
+          <button type="button" class="radknapp radknapp--tyst" id="forslag-visa" aria-expanded="false" aria-controls="forslag-dok">Förhandsvisa</button>
+          <span class="meta" id="forslag-status" role="status"></span>
+        </div>
+      </form>
+      <p class="sim-not">
+        Dokumentet görs ur simuleringen som den står här just nu: affärerna med min rad varför, portföljen före och efter, reglerna och – som bilagor – det jag
+        valt av analyserna och mina tankar om bolagen. Texten sparas med utkastet, inte i dagboken.
+      </p>
+      <article class="forslag-dok forslag-forhand" id="forslag-dok" hidden></article>
+    </section>
+
+    <section class="sim-del" aria-labelledby="spara">
+      <div class="sim-rubrikrad"><h2 id="spara">Spara och jämför</h2></div>
+      <form class="sim-spara sans" id="spara-form" onsubmit="return false">
+        <input name="namn" required maxlength="120" placeholder="Namn, t.ex. Mer industri, mindre fastigheter" autocomplete="off" aria-label="Namn på simuleringen" />
+        <textarea name="text" rows="2" maxlength="4000" placeholder="Varför – vad prövar du? Frivilligt; orden sparas ordagrant i dagboken." aria-label="Varför – vad prövar du?"></textarea>
+        <div class="sim-knapprad">
+          <label class="sim-switch"><input type="checkbox" name="storlek" /><span>Spara portföljens värde</span></label>
+          <button type="submit" class="radknapp" id="spara-knapp">Spara i dagboken</button>
+          <span class="meta" id="spara-status"></span>
+        </div>
+      </form>
+      <div id="sim-sparade"></div>
+      <div class="tabell-ram" id="sim-jamfor-ram" hidden><table class="tabell sim-tat sim-jamfor" id="sim-jamfor"></table></div>
+    </section>
+
+    <details class="sim-fall sans">
+      <summary>Klistra in dagsvolym och börsvärde (Bloomberg, Excel)</summary>
+      <div class="sim-fall-text">
+        <p class="sim-not">
+          En rad per bolag med rubriker överst: ticker, id eller namn, och dagsvolymen i miljoner kronor (ADV, omsättning) och gärna börsvärdet i miljoner
+          kronor. Tab, semikolon eller komma. Går före Börsdatas siffror och sparas med simuleringen.
+        </p>
+        <textarea id="import-text" rows="5" placeholder={'Ticker\tADV MSEK\tBörsvärde MSEK\nMSFT\t340000\t38000000'}></textarea>
+        <p class="sim-knapprad">
+          <button type="button" class="radknapp radknapp--kontur" id="import-knapp">Läs in</button>
+          <button type="button" class="sim-lank" id="import-rensa">Rensa det inklistrade</button>
+          <span class="meta" id="import-status"></span>
+        </p>
+      </div>
+    </details>
+
+    <details class="sim-fall sim-metod" id="metod">
+      <summary>Så räknar sidan</summary>
+      <div class="sim-fall-text prosa">
+        <ul>
+          <li>
+            <b>Affärerna.</b> Ändringen i procentenheter gånger portföljens storlek ger beloppet; antalet aktier är beloppet delat med kursen i kronor. Handelsdagarna
+            är beloppet delat med {R.deltagande} % av dagsvolymen i kronor (volym × stängning, medel över 20 och 60 handelsdagar – den lägsta om inget annat väljs).
+            Volymen är Börsdatas – utom för London, Toronto, Milano och bolag som Börsdata har i Frankfurt, där den inte stämmer med
+            börsernas egna siffror och i stället hämtas ur Yahoo Finance på hemmabörsen. Det är hemmabörsens volym (för USA den
+            sammanlagda), så dagarna blir snarare för många än för få för europeiska bolag som också handlas på andra handelsplatser. {likvText}.
+          </li>
+          <li>
+            <b>Det faktiska.</b> När portföljfilen har antalet aktier (<code>antal</code> per <code>antal_per</code> – PA) är postens värde antal × senaste stängningskurs i
+            kronor, portföljens värde summan av aktierna (utan kassa) – och fonderna, när portföljfilen har dem (<code>fonder</code> – PA-Mini: värdet per fond enligt depåbilden, en post i portföljen som inte analyseras) – och vikten i dag postens andel. Affärerna i transaktionslistorna efter <code>antal_per</code> läggs
+            till (köp) och dras av (sälj). En försäljning räknas i aktier ur det jag äger, så en hel post blir exakt hela innehavet. Utan antal är vikterna
+            portföljfilens, framräknade med kurserna (som på Portföljkonstruktion). Med ett annat portföljvärde skalas innehaven upp eller ner med samma vikter;
+            <i>Dagar hela</i> (handelsdagar för hela målpositionen) och <i>Ägarandel</i> visar om samma bolag går att äga i den storleken.
+          </li>
+          <li>
+            <b>Bedömningen.</b> Övertygelse, risk/reward, korg, värdedrivare och faktorer är min senaste bedömning, regelvikten Portföljkonstruktions modell räknad på
+            målportföljen och uppsidan mot målkursen (Möjligheter).
+          </li>
+          <li>
+            <b>Handelsplanen.</b> Varje dag säljs högst deltagandet av dagsvolymen i varje bolag; med <i>sälj först</i> köps bara för det som sålts och den kassa som ska
+            gå ut, fördelat efter hur mycket varje köp kan göras den dagen. Med <i>samtidigt</i> görs köp och sälj parallellt. Aktierna per dag är avrundade så att
+            dagarna tillsammans blir affärens antal; kursen är senaste stängningen.
+          </li>
+          <li>
+            <b>Utkastet</b> – målvikterna, de tillagda bolagen och inställningarna – sparas i webbläsaren direkt och på sajten en och en halv sekund efter senaste
+            ändringen (Workern, en nyckel per portfölj i KV), så att det finns kvar tills jag ändrar det, också på en annan dator; det som ändrats sist gäller. Det
+            skrivs över varje gång och står inte i dagboken – en simulering att följa upp sparas där.
+          </li>
+          <li>
+            <b>Kostnaden</b> är ett estimat per affär, med varje portföljs egna siffror ({S.portfoljer.map((p, i) => (
+              <>
+                {i > 0 && '; '}
+                <i>{p.namn}</i>: {p.kostnadText}
+              </>
+            ))}){S.portfoljer.some((p) => p.kostnad.paverkan_k > 0) && ' – kvadratrotsregeln efter Almgren m.fl. 2005 och Tóth m.fl. 2011'}. Att peka på
+            kostnaden för en affär visar delarna. Siffrorna står i <code>simulering/regler.yaml</code> (<code>kostnad</code>).
+          </li>
+          <li>
+            <b>Risken.</b> Två års veckoavkastning i kronor per bolag (valutan med). Korrelationerna dras {Math.round(R.risk.krympning * 100)} % mot genomsnittet – en enkel
+            form av Ledoit &amp; Wolfs krympning, som gör skattningen stabilare med många bolag och få veckor. Bolag med färre än {R.risk.min_veckor} veckor får
+            medianvolatiliteten och genomsnittskorrelationen. Volatiliteten är √(w′Σw); riskbidraget w·(Σw)/w′Σw – ett innehav kan bära mycket mer risk än sin vikt;
+            diversifieringskvoten Σ w·σ delat med portföljens σ; beta och tracking error mot jämförelseindexet (OMXSPI för PA, MSCI ACWI via ETF:en ACWI för
+            Globalfond). Veckoavkastning i stället för dagsavkastning eftersom börserna stänger vid olika tider.
+          </li>
+          <li>
+            <b>Likviditeten.</b> Andelen av portföljen som går att sälja inom ett antal dagar när varje innehav säljs i takt med deltagandet; kassan är likvid direkt,
+            och innehav utan volym räknas som okända. Ett innehav som tar mer än {R.langsam} handelsdagar att sälja är rött – jag vill inte äga det; ägarandelen är röd
+            över {R.agarandel_flagga} % av bolaget – röster eller kapital, det högsta. Kapitalandelen är positionen delat med börsvärdet; röstandelen är kapitalandelen
+            gånger röstfaktorn i <code>simulering/regler.yaml</code> (rösterna per aktie i aktieslaget jag äger delat med bolagets genomsnitt). Utan faktor räknas
+            rösterna som kapitalet, vilket stämmer för bolag med ett aktieslag och är försiktigt för aktier med färre röster än genomsnittet (de flesta B-aktier).
+            Börsvärdet – kolumnen efter bolaget – är Börsdatas i miljoner kronor, omräknat med senaste valutakursen; under musen står det i miljarder dollar med
+            storleksklassen. Bolagen som bara finns i Yahoo Finance (Tokyo, São Paulo) saknar det tills jag klistrar in det.
+          </li>
+          <li>
+            <b>Exponeringarna</b> är vikten per sektor (som i portföljfilerna), noteringsland, region, kursvaluta, storleksklass (börsvärdet i USD: mega över{' '}
+            {R.storlek_usd_mdr.mega} mdr, large över {R.storlek_usd_mdr.large}, mid över {R.storlek_usd_mdr.mid}, small över {R.storlek_usd_mdr.small}), korg, faktor och
+            värdedrivare – de tre sista ur Portföljkonstruktion. Faktorerna och värdedrivarna kan vara flera per innehav, så summan kan överstiga 100 %.
+            Noteringslandet är inte samma sak som var intäkterna kommer ifrån.
+          </li>
+          <li>
+            <b>Stilfaktorerna.</b> Multiplarna är harmoniska snitt (vinstavkastningen viktas), börsvärdet viktad median; täckningen är andelen av aktievikten med
+            värde.
+          </li>
+          <li>
+            <b>Reglerna.</b> UCITS 5/10/40 för fonden (högst {R.ucits.max_bolag} % i ett bolag, innehaven över {R.ucits.grans} % högst {R.ucits.summa_over_grans} % tillsammans),
+            och Portföljkonstruktions balans för båda: faktor-taket, de fem största, effektivt antal, största innehavet, värdedrivarna och poänggränsen.
+          </li>
+          <li>
+            <b>Skuggportföljen.</b> En sparad simulering följs från dagen den sparades: målportföljen mot portföljen som den var då, båda köpta och behållna, i kronor
+            ur kurserna. Bolag utan kurs räknas som kassa (täckningen visas). Det är ett sätt att se om omviktningarna jag inte gjorde hade varit värda det.
+          </li>
+        </ul>
+      </div>
+    </details>
+  </div>
+  <script type="application/json" id="sim-data" set:html={json} />
+</Base>
+
+<script>
+  import { analysera, advMsek, agarandel, storleksklass, STORLEK_NAMN, STIL, tal, pe, pp, kvar, nara, type Marginal, type Rad, type Installningar, type Analys, type Riskmodell, type Exponering } from '../lib/simmotor';
+  import { FORSLAG_CSS, forslagDokument, forslagFil, forslagFlik, forslagHtml, forslagPdf, type Dokument, type ForslagIn, type ForslagLage, type Material } from '../lib/forslag';
+
+  type Faktiskt = { varde: number; fonder: number; fonderPer: string | null; kassa: number; kassaPer: string | null; kursDatum: string | null; antalPer: string; affarer: number; okanda: string[] };
+  type Pf = {
+    id: string;
+    namn: string;
+    index: string | null;
+    riskIndex: string | null;
+    per: string | null;
+    storlek: number | null;
+    faktiskt: Faktiskt | null;
+    faktisktSaknas: string | null;
+    restNamn: string;
+    restKassa: boolean;
+    restText: string;
+    restEtikett: string;
+    ucits: boolean;
+    kostnad: { courtage_bp: number; spread_bp: Record<'mega' | 'large' | 'mid' | 'small' | 'micro', number>; paverkan_k: number; valutavaxling_bp: number; valutavaxling_vid: ('kop' | 'salj')[] };
+    kostnadText: string;
+    rader: Rad[];
+  };
+  type Sparad = {
+    id: string;
+    datum: string;
+    skriven: string;
+    portfolj: string;
+    namn: string;
+    text: string;
+    vikter: Record<string, number>;
+    nu: Record<string, number>;
+    rest: number | null;
+    nya: Ny[];
+    installningar: Record<string, unknown>;
+    sammanfattning: Record<string, number | null>;
+    href: string;
+    skugga: { dagar: number; till: string; simulering: number | null; portfoljen: number | null; index: number | null; tackning: number } | null;
+    lokal?: boolean;
+  };
+  type Ny = { id: string; namn: string; ticker?: string; sektor?: string; land?: string; valuta?: string; kurs?: number; malkurs?: number; adv_msek?: number; borsvarde_msek?: number; overtygelse?: number; risk_reward?: number; vol?: number };
+  type Data = {
+    regler: {
+      deltagande: number;
+      adv_bas: '20' | '60' | 'lagsta';
+      ordning: 'salj-forst' | 'parallellt';
+      langsam: number;
+      storlek_usd_mdr: { mega: number; large: number; mid: number; small: number };
+      agarandel_flagga: number;
+      ksek_under_msek: number;
+      ucits: { portfoljer: string[]; max_bolag: number; grans: number; summa_over_grans: number };
+      nara: number;
+    };
+    modell: Installningar['modell'];
+    balans: Installningar['balans'];
+    portfoljer: Pf[];
+    kandidater: Rad[];
+    risk: Riskmodell;
+    namn: { faktorer: Record<string, string>; vardedrivare: Record<string, string>; korgar: Record<string, string>; korgKort: Record<string, string>; faktorKort: Record<string, string>; drivareKort: Record<string, string> };
+    usdSek: number | null;
+    fx: Record<string, number>;
+    sektorer: string[];
+    sparade: Sparad[];
+    bolagssidor: string[];
+    material: Record<string, Material[]>;
+    idag: string;
+    kursDatum: string | null;
+    likviditetDatum: string | null;
+  };
+  /** Det som ändras på sidan, per portfölj – utkastet, sparat i webbläsaren och på sajten tills jag ändrar det. */
+  type Lage = {
+    mal: Record<string, number>;
+    tillagda: string[];
+    nya: Ny[];
+    /** Det egna portföljvärdet i miljoner kronor – gäller när vardeLage är 'eget' eller det faktiska saknas. */
+    storlek: number | null;
+    /** faktiskt = den faktiska portföljens värde (antal × kurs); eget = värdet jag fyllt i. */
+    vardeLage: 'faktiskt' | 'eget';
+    /** Sant när jag själv valt ett annat värde (knappen Annat värde, fältet eller en laddad simulering). Ett utkast utan
+     *  det – t.ex. sparat innan portföljen fick antal aktier – räknar med det faktiska: antalet aktier är förvalt. */
+    vardeValt?: boolean;
+    deltagande: number;
+    advBas: '20' | '60' | 'lagsta';
+    ordning: 'salj-forst' | 'parallellt';
+    kassaTar: boolean;
+    importerat: Record<string, { adv?: number; borsvarde?: number }>;
+    jamfor: string[];
+    /** Delen Förslaget: rubriken, texten, raden varför per affär och de valda bilagorna (src/lib/forslag.ts). */
+    forslag?: ForslagLage;
+    /** Synken med sajten: när utkastet senast var i takt med det sparade där (sajtens tid), och om ändringar väntar. */
+    synkad?: string | null;
+    osparad?: boolean;
+  };
+
+  const D = JSON.parse(document.getElementById('sim-data')!.textContent!) as Data;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const lasTal = (s: string | null | undefined) => {
+    const t = String(s ?? '').replace(/\s/g, '').replace('−', '-').replace(',', '.').replace('%', '');
+    if (!t) return null;
+    const x = Number(t);
+    return Number.isFinite(x) ? x : null;
+  };
+  const finns = (x: number | null | undefined): x is number => x != null && Number.isFinite(x);
+  const msekText = (x: number | null | undefined) => (finns(x) ? tal(x, Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2) : '–');
+  const heltal = (x: number | null | undefined) => (finns(x) ? Math.round(x).toLocaleString('sv-SE') : '–');
+  /** En vikt i rutan: högst två decimaler, utan nollor på slutet ("8,4", "12", "6,07"). */
+  const viktText = (x: number | null | undefined) => (finns(x) ? tal(x, 2).replace(/,00$/, '').replace(/,(\d)0$/, ',$1') : '');
+  const dagar = (n: number) => `${n} ${n === 1 ? 'dag' : 'dagar'}`;
+  const d90 = (x: number | null) => (x == null ? '–' : x === Infinity ? '> 250' : tal(x, 1));
+  const NAMN = { faktorer: D.namn.faktorKort, vardedrivare: D.namn.drivareKort, korgar: D.namn.korgar };
+  const LAGER = 'noterat-simulering-v1';
+  const LOKALA = 'noterat-simuleringar';
+  const SORT_NYCKEL = 'noterat-simulering-sortering';
+  const PLANVY_NYCKEL = 'noterat-simulering-planvy';
+  const SERVER = '/api/simulering';
+
+  // ---------------------------------------------------------------- läget
+
+  const pfIdn = D.portfoljer.map((p) => p.id);
+  const q = new URLSearchParams(location.search);
+  // Utan ?portfolj= i adressen: det senaste valet i portföljväljaren under menyn Portfölj (Base.astro), annars den första.
+  const sparatPf = (() => {
+    try {
+      return localStorage.getItem('noterat-portfolj');
+    } catch {
+      return null;
+    }
+  })();
+  let pfId = pfIdn.includes(q.get('portfolj') ?? '') ? q.get('portfolj')! : pfIdn.includes(sparatPf ?? '') ? sparatPf! : pfIdn[0];
+  const pf = () => D.portfoljer.find((p) => p.id === pfId)!;
+
+  function nyttLage(p: Pf): Lage {
+    return {
+      mal: {},
+      tillagda: [],
+      nya: [],
+      storlek: p.storlek,
+      vardeLage: p.faktiskt ? 'faktiskt' : 'eget',
+      deltagande: D.regler.deltagande,
+      advBas: D.regler.adv_bas,
+      ordning: D.regler.ordning,
+      kassaTar: true,
+      importerat: {},
+      jamfor: [],
+    };
+  }
+  function lasLager(): Record<string, Lage> {
+    try {
+      return JSON.parse(localStorage.getItem(LAGER) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  }
+  const lagen: Record<string, Lage> = {};
+  const sparat = lasLager();
+  for (const p of D.portfoljer) lagen[p.id] = { ...nyttLage(p), ...(sparat[p.id] ?? {}) };
+  const L = () => lagen[pfId];
+  let sparaTimer: number | undefined;
+  function skrivLokalt() {
+    try {
+      localStorage.setItem(LAGER, JSON.stringify(lagen));
+    } catch {
+      /* privat läge */
+    }
+  }
+  /** Utkastet har ändrats: spara i webbläsaren direkt och på sajten en stund efter den senaste ändringen. */
+  function sparaLager() {
+    const l = L();
+    l.osparad = true;
+    versioner[pfId] = (versioner[pfId] ?? 0) + 1;
+    smutsiga.add(pfId);
+    clearTimeout(sparaTimer);
+    sparaTimer = window.setTimeout(skrivLokalt, 300);
+    planeraServer();
+  }
+
+  // ---------------------------------------------------------------- utkastet på sajten (Workern, GET/POST /api/simulering)
+
+  /** ok = sparas på sajten; las = jag får läsa men inte spara (inte Louise); fel = sajten svarar inte just nu. */
+  let server: 'okand' | 'ok' | 'las' | 'fel' = 'okand';
+  const smutsiga = new Set<string>();
+  const versioner: Record<string, number> = {};
+  let serverTimer: number | undefined;
+  let serverPagar = false;
+  let forsok = 0;
+
+  function planeraServer(ms = 1500) {
+    if (server === 'las') return visaUtkast();
+    clearTimeout(serverTimer);
+    serverTimer = window.setTimeout(() => void sparaServer(), ms);
+    visaUtkast();
+  }
+  const tillServer = (l: Lage) => {
+    const { synkad: _s, osparad: _o, ...rest } = l;
+    return rest;
+  };
+  async function sparaServer(keepalive = false) {
+    if (server === 'las' || !smutsiga.size) return;
+    if (serverPagar && !keepalive) return planeraServer(800);
+    serverPagar = true;
+    try {
+      for (const id of [...smutsiga]) {
+        const v = versioner[id];
+        const r = await fetch(SERVER, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          keepalive,
+          body: JSON.stringify({ portfolj: id, lage: tillServer(lagen[id]) }),
+        });
+        if (r.status === 403) {
+          server = 'las';
+          break;
+        }
+        if (!r.ok) throw new Error(String(r.status));
+        const j = (await r.json()) as { andrad: string };
+        lagen[id].synkad = j.andrad;
+        // Ändrades utkastet medan det sparades väntar den nya ändringen på nästa omgång.
+        if (versioner[id] === v) {
+          smutsiga.delete(id);
+          lagen[id].osparad = false;
+        }
+      }
+      if (server !== 'las') server = 'ok';
+      forsok = 0;
+      skrivLokalt();
+    } catch {
+      server = 'fel';
+      forsok++;
+      if (!keepalive) planeraServer(Math.min(60_000, 5000 * 2 ** Math.min(forsok, 4)));
+    } finally {
+      serverPagar = false;
+      visaUtkast();
+    }
+  }
+
+  /** Utkasten på sajten: det som ändrats sist gäller. Osparade ändringar i den här webbläsaren går före – de sparas
+   *  strax –, och första gången blir det som finns i webbläsaren utkastet på sajten. */
+  /** Hämtar utkastet på sajten och slår ihop det med webbläsarens. Sant när det gick att hämta. */
+  async function hamtaServer(hadeLokalt: Set<string>): Promise<boolean> {
+    let hamtat = false;
+    try {
+      const r = await fetch(`${SERVER}?portfolj=${encodeURIComponent(pfIdn.join(','))}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = (await r.json()) as { lagen?: Record<string, { lage: Partial<Lage>; andrad: string | null } | null> };
+      let bytt = false;
+      for (const p of D.portfoljer) {
+        const srv = j.lagen?.[p.id] ?? null;
+        const lok = lagen[p.id];
+        if (lok.osparad) {
+          smutsiga.add(p.id);
+          versioner[p.id] = (versioner[p.id] ?? 0) + 1;
+        } else if (srv?.lage && (!lok.synkad || (srv.andrad ?? '') > lok.synkad)) {
+          lagen[p.id] = { ...nyttLage(p), ...srv.lage, synkad: srv.andrad, osparad: false };
+          if (p.id === pfId) bytt = true;
+        } else if (!srv?.lage && hadeLokalt.has(p.id)) {
+          smutsiga.add(p.id);
+          versioner[p.id] = (versioner[p.id] ?? 0) + 1;
+        }
+      }
+      server = 'ok';
+      hamtat = true;
+      skrivLokalt();
+      if (bytt) {
+        visaInstallningar();
+        allt(true);
+        ritaSparade();
+      }
+      if (smutsiga.size) planeraServer(300);
+    } catch {
+      server = 'fel';
+    }
+    visaUtkast();
+    return hamtat;
+  }
+
+  const tidText = (iso: string | null | undefined) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const idag = d.toDateString() === new Date().toDateString();
+    const kl = d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+    return idag ? `i dag ${kl}` : `${d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} ${kl}`;
+  };
+  /** En dag kort: "2 nov". */
+  const dagKort = (s: string | null | undefined) => {
+    if (!s) return '–';
+    const d = new Date(`${s}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+  };
+  function visaUtkast() {
+    const el = document.getElementById('sim-utkast');
+    if (!el) return;
+    const l = L();
+    const [lage, text, titel]: [string, string, string] =
+      server === 'las'
+        ? ['las', 'Bara sajtens ägare kan spara utkastet – ändringarna stannar i den här webbläsaren', '']
+        : server === 'fel'
+          ? ['fel', 'Kunde inte spara på sajten – utkastet finns kvar här och sparas när sajten svarar', '']
+          : smutsiga.has(pfId)
+            ? ['sparar', 'Sparar utkastet …', '']
+            : server === 'ok'
+              ? ['ok', `Utkastet är sparat på sajten${l.synkad ? ` ${tidText(l.synkad)}` : ''}`, 'Målvikterna, de tillagda bolagen och inställningarna finns kvar tills du ändrar dem – också på en annan dator.']
+              : ['hamtar', 'Hämtar utkastet …', ''];
+    el.dataset.lage = lage;
+    el.textContent = text;
+    el.title = titel;
+  }
+
+  // ---------------------------------------------------------------- raderna
+
+  const slug = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[åä]/g, 'a')
+      .replace(/ö/g, 'o')
+      .replace(/[éè]/g, 'e')
+      .replace(/ü/g, 'u')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50) || 'bolag';
+
+  function nyRad(n: Ny): Rad {
+    const valuta = (n.valuta || 'SEK').toUpperCase();
+    const fx = D.fx[valuta] ?? null;
+    const land = n.land || 'Okänt';
+    const reg = ({ Sverige: 'Norden', Finland: 'Norden', Danmark: 'Norden', Norge: 'Norden', USA: 'Nordamerika', Kanada: 'Nordamerika', Japan: 'Asien', Brasilien: 'Latinamerika' } as Record<string, string>)[land] ?? (land === 'Okänt' ? 'Okänd' : 'Övriga Europa');
+    return {
+      id: n.id,
+      namn: n.namn,
+      ticker: n.ticker ?? '',
+      slag: 'ny',
+      kalla: 'Ifyllt här',
+      vikt: 0,
+      kurs: n.kurs ?? null,
+      valuta,
+      fx,
+      malkurs: n.malkurs ?? null,
+      uppsida: finns(n.kurs) && finns(n.malkurs) && n.kurs > 0 ? (n.malkurs / n.kurs - 1) * 100 : null,
+      forvantad: null,
+      overtygelse: n.overtygelse ?? null,
+      riskReward: n.risk_reward ?? null,
+      korg: null,
+      vardedrivare: [],
+      faktorer: [],
+      taggUtkast: false,
+      sektor: n.sektor || 'Okänd',
+      land,
+      region: reg,
+      borsvarde: n.borsvarde_msek ?? null,
+      adv20: null,
+      adv60: null,
+      oms20: n.adv_msek ?? null,
+      oms60: n.adv_msek ?? null,
+      likvKalla: finns(n.adv_msek) ? 'ifyllt' : null,
+      sigma: finns(n.vol) ? n.vol / 100 : null,
+      r: -1,
+      stil: {},
+    };
+  }
+
+  /** Raderna för portföljen: innehaven, de tillagda kandidaterna och de nya – med inklistrad volym ovanpå – och resten sist. */
+  function rader(lage: Lage = L(), p: Pf = pf()): Rad[] {
+    const bas = p.rader.filter((r) => r.slag !== 'rest');
+    const tillagda = lage.tillagda.map((id) => D.kandidater.find((k) => k.id === id)).filter((r): r is Rad => Boolean(r) && !bas.some((b) => b.id === r!.id));
+    const nya = lage.nya.map(nyRad);
+    const rest = p.rader.find((r) => r.slag === 'rest')!;
+    return [...bas, ...tillagda, ...nya, rest].map((r) => {
+      const imp = lage.importerat[r.id];
+      if (!imp) return r;
+      return {
+        ...r,
+        ...(finns(imp.adv) ? { oms20: imp.adv, oms60: imp.adv, likvKalla: 'inklistrat' } : {}),
+        ...(finns(imp.borsvarde) ? { borsvarde: imp.borsvarde } : {}),
+      };
+    });
+  }
+
+  /** Portföljens värde som räknas: det faktiska (antal × kurs), eller det jag fyllt i (knappen Annat värde). */
+  const egetVarde = (l: Lage = L(), p: Pf = pf()) => !p.faktiskt || (l.vardeLage === 'eget' && l.vardeValt === true);
+  function storlekNu(l: Lage = L(), p: Pf = pf()): number | null {
+    if (!egetVarde(l, p)) return p.faktiskt!.varde;
+    return finns(l.storlek) && l.storlek > 0 ? l.storlek : null;
+  }
+  /** Värdet som räknas delat med det faktiska: 1 när det är det faktiska, null när det faktiska saknas. */
+  function skalaNu(l: Lage = L(), p: Pf = pf()): number | null {
+    const s = storlekNu(l, p);
+    return p.faktiskt && s ? s / p.faktiskt.varde : null;
+  }
+  /** Beloppen i tusental kronor (KSEK) när portföljen är liten, annars i miljoner – dagsvolymen alltid i miljoner. */
+  const ksek = () => {
+    const s = storlekNu();
+    return s != null && s < D.regler.ksek_under_msek;
+  };
+  const enhet = () => (ksek() ? 'KSEK' : 'MSEK');
+  const enhetOrd = () => (ksek() ? 'tusental kronor' : 'miljoner kronor');
+  /** Ett belopp (i miljoner kronor) i sidans enhet. */
+  const belopp = (msek: number | null | undefined) => (!finns(msek) ? '–' : ksek() ? heltal(msek * 1000) : msekText(msek));
+  /** Baspunkter: en decimal under 20 (PA:s 4 och 16,5 punkter), annars heltal. */
+  const bpText = (x: number) => tal(x, Math.abs(x) < 20 ? 1 : 0).replace(/,0$/, '');
+  /** Kostnadens delar i ord, för rutan när man pekar på en affärs kostnad. */
+  function kostnadDelarText(a: Analys['affarer'][number]): string {
+    const k = a.kostnadDelar;
+    if (!k) return a.advMsek == null ? 'dagsvolym saknas – marknadspåverkan går inte att räkna' : '';
+    const delar: [string, number][] = [
+      ['courtage', k.courtage],
+      ['halva spreaden', k.spread],
+      ['marknadspåverkan', k.paverkan],
+      ['valutaväxling', k.valuta],
+    ];
+    return `${delar
+      .filter(([, x]) => x > 0)
+      .map(([n, x]) => `${n} ${bpText(x)}`)
+      .join(' + ')} = ${bpText(a.kostnadBp ?? 0)} punkter`;
+  }
+
+  function installningar(lage: Lage = L(), p: Pf = pf()): Installningar {
+    return {
+      storlek: storlekNu(lage, p),
+      antalSkala: skalaNu(lage, p),
+      deltagande: lage.deltagande,
+      advBas: lage.advBas,
+      ordning: lage.ordning,
+      langsam: D.regler.langsam,
+      courtageBp: p.kostnad.courtage_bp,
+      spreadBp: p.kostnad.spread_bp,
+      paverkanK: p.kostnad.paverkan_k,
+      valutavaxlingBp: p.kostnad.valutavaxling_bp,
+      valutavaxlingVid: p.kostnad.valutavaxling_vid,
+      storlekUsdMdr: D.regler.storlek_usd_mdr,
+      usdSek: D.usdSek,
+      agarandelFlagga: D.regler.agarandel_flagga,
+      ucits: { aktiv: p.ucits, maxBolag: D.regler.ucits.max_bolag, grans: D.regler.ucits.grans, summaOverGrans: D.regler.ucits.summa_over_grans },
+      nara: D.regler.nara,
+      modell: D.modell,
+      balans: D.balans,
+      restKassa: p.restKassa,
+      index: p.riskIndex,
+    };
+  }
+
+  /** Målvikterna: det jag satt, annars dagens; med "kassan tar skillnaden" är resten 100 minus aktierna. */
+  function malvikter(rs: Rad[], lage: Lage = L()): Record<string, number> {
+    const mal: Record<string, number> = {};
+    for (const r of rs) if (r.slag !== 'rest') mal[r.id] = finns(lage.mal[r.id]) ? lage.mal[r.id] : r.vikt;
+    const rest = rs.find((r) => r.slag === 'rest')!;
+    const aktier = Object.values(mal).reduce((s, x) => s + x, 0);
+    mal[rest.id] = lage.kassaTar ? Math.max(0, Math.round((100 - aktier) * 100) / 100) : finns(lage.mal[rest.id]) ? lage.mal[rest.id] : rest.vikt;
+    // Kassan kan inte bli negativ när den tar skillnaden – då syns överskottet i summan.
+    return mal;
+  }
+
+  // ---------------------------------------------------------------- räkna och rita
+
+  let A: Analys;
+  let RS: Rad[];
+  let MAL: Record<string, number>;
+  function rakna() {
+    RS = rader();
+    MAL = malvikter(RS);
+    A = analysera(RS, MAL, installningar(), D.risk, NAMN);
+  }
+
+
+  // ---------------------------------------------------------------- målviktstabellen: kolumnerna, sorteringen och raderna
+
+  const kursKr = (r: Rad) => (finns(r.kurs) && finns(r.fx) ? r.kurs * r.fx : null);
+  const poangFor = (r: Rad) => (finns(r.overtygelse) && finns(r.riskReward) ? r.overtygelse * r.riskReward : null);
+  const affarFor = (id: string) => A.affarer.find((a) => a.id === id);
+  const advFor = (r: Rad) => advMsek(r, L().advBas);
+  /** Postens värde i dag i miljoner kronor vid portföljvärdet som räknas. */
+  const vardeIdag = (r: Rad) => {
+    const s = storlekNu();
+    return s && r.vikt > 0 ? (r.vikt / 100) * s : null;
+  };
+  /** Aktierna i dag: det jag äger (uppskalat med ett annat portföljvärde), annars värdet delat med kursen. */
+  function aktierIdag(r: Rad): number | null {
+    if (r.slag === 'rest' || !(r.vikt > 0)) return null;
+    const sk = skalaNu();
+    if (finns(r.antal) && r.antal > 0 && sk != null) return r.antal * sk;
+    const v = vardeIdag(r);
+    const k = kursKr(r);
+    return v != null && k ? (v * 1e6) / k : null;
+  }
+  /** Målvikten skiljer sig från dagens – eller hela posten säljs, hur liten den än är. */
+  const arAndrad = (r: Rad) => {
+    const m = MAL[r.id] ?? 0;
+    return Math.abs(m - r.vikt) >= 0.005 || (r.slag !== 'rest' && m <= 0 && r.vikt > 0);
+  };
+  /** Handelsdagar att köpa in – eller sälja – hela målpositionen vid vald andel av dagsvolymen. */
+  function dagarHela(r: Rad): number | null {
+    const s = storlekNu();
+    const m = MAL[r.id] ?? 0;
+    const adv = advFor(r);
+    return s && m > 0 && finns(adv) && adv > 0 ? ((m / 100) * s) / ((adv * L().deltagande) / 100) : null;
+  }
+  /** Målpositionen som andel av bolagets börsvärde (procent). */
+  function agarMal(r: Rad): number | null {
+    const s = storlekNu();
+    const m = MAL[r.id] ?? 0;
+    return s && m > 0 ? agarandel(r, (m / 100) * s) : null;
+  }
+
+  /** Börsvärdet i en cell: miljoner kronor, med miljarder dollar, storleksklassen och källan under musen. */
+  function borsvardeCell(r: Rad): string {
+    if (!finns(r.borsvarde)) {
+      const varfor = r.likvKalla === 'Yahoo Finance' ? ' – Börsdata har inte bolaget (kursen och volymen kommer ur Yahoo Finance)' : '';
+      return `<span class="meta" title="${esc(`Börsvärdet saknas${varfor}. Klistra in det under Klistra in dagsvolym och börsvärde längst ned.`)}">–</span>`;
+    }
+    const kalla = finns(L().importerat[r.id]?.borsvarde) ? 'inklistrat' : r.slag === 'ny' ? 'ifyllt här' : 'Börsdata';
+    const usd = finns(D.usdSek) && D.usdSek > 0 ? r.borsvarde / D.usdSek / 1000 : null;
+    const klass = storleksklass(r.borsvarde, { storlekUsdMdr: D.regler.storlek_usd_mdr, usdSek: D.usdSek });
+    const titel = [usd != null ? `${tal(usd, usd >= 100 ? 0 : usd >= 10 ? 1 : 2)} mdr USD` : '', klass ? STORLEK_NAMN[klass] : '', kalla].filter(Boolean).join(' · ');
+    return `<span title="${esc(titel)}">${msekText(r.borsvarde)}</span>`;
+  }
+
+  /** belopp: kolumnen står i sidans enhet (KSEK eller MSEK) – namnet byts och "miljoner kronor" i förklaringen. */
+  type Kol = { id: string; namn: string; grupp: string; num?: boolean; titel?: string; belopp?: boolean; varde?: (r: Rad) => number | string | null };
+  const KOLUMNER: Kol[] = [
+    { id: 'bolag', namn: 'Bolag', grupp: '', varde: (r) => r.namn },
+    {
+      id: 'borsvarde',
+      namn: 'Börs\u00ADvärde MSEK',
+      grupp: '',
+      num: true,
+      titel: 'bolagets börsvärde i miljoner kronor (Börsdata, omräknat med senaste valutakursen) – alltid i MSEK',
+      varde: (r) => r.borsvarde,
+    },
+    { id: 'poang', namn: 'Poäng', grupp: 'Bedömning', num: true, titel: 'övertygelse × risk/reward', varde: poangFor },
+    { id: 'uppsida', namn: 'Upp\u00ADsida', grupp: 'Bedömning', num: true, titel: 'uppsidan mot målkursen, procent (Möjligheter)', varde: (r) => r.uppsida },
+    { id: 'aktier', namn: 'Aktier', grupp: 'I dag', num: true, titel: 'antal aktier i dag (med ett annat portföljvärde: i den storleken)', varde: aktierIdag },
+    { id: 'varde', namn: 'MSEK', grupp: 'I dag', num: true, belopp: true, titel: 'postens värde i dag, miljoner kronor', varde: vardeIdag },
+    { id: 'vikt', namn: 'Vikt', grupp: 'I dag', num: true, titel: 'vikten i dag, procent av portföljen', varde: (r) => (r.vikt > 0 ? r.vikt : null) },
+    { id: 'regel', namn: 'Regel', grupp: 'Mål', num: true, titel: 'regelvikten i procent – Portföljkonstruktions modell räknad på målportföljen', varde: (r) => A.regelvikt[r.id] ?? null },
+    { id: 'mal', namn: 'Mål\u00ADvikt', grupp: 'Mål', num: true, titel: 'målvikten i procent – skriv den; tomt = dagens vikt', varde: (r) => MAL[r.id] ?? null },
+    {
+      id: 'andring',
+      namn: 'Änd\u00ADring',
+      grupp: 'Köp och sälj',
+      num: true,
+      titel: 'målvikten minus vikten i dag, procentenheter',
+      varde: (r) => {
+        const d = (MAL[r.id] ?? 0) - r.vikt;
+        return arAndrad(r) ? d : null;
+      },
+    },
+    {
+      id: 'dmsek',
+      namn: 'MSEK',
+      belopp: true,
+      grupp: 'Köp och sälj',
+      num: true,
+      titel: 'köp (+) och sälj (−), miljoner kronor',
+      varde: (r) => {
+        const a = affarFor(r.id);
+        return a && finns(a.msek) ? (a.riktning === 'salj' ? -a.msek : a.msek) : null;
+      },
+    },
+    {
+      id: 'daktier',
+      namn: 'Aktier',
+      grupp: 'Köp och sälj',
+      num: true,
+      titel: 'aktier att köpa (+) och sälja (−)',
+      varde: (r) => {
+        const a = affarFor(r.id);
+        return a && finns(a.aktier) ? (a.riktning === 'salj' ? -a.aktier : a.aktier) : null;
+      },
+    },
+    {
+      id: 'adv',
+      namn: 'ADV MSEK',
+      grupp: 'Likviditet',
+      num: true,
+      titel: 'genomsnittlig omsättning per handelsdag i miljoner kronor (antal aktier × stängningskurs) – den lägsta av 20 och 60 dagar om inget annat väljs; alltid i MSEK',
+      varde: advFor,
+    },
+    { id: 'dagar', namn: 'Dagar', grupp: 'Likviditet', num: true, titel: 'handelsdagar för köpet eller försäljningen vid vald andel av dagsvolymen', varde: (r) => affarFor(r.id)?.dagar ?? null },
+    { id: 'hela', namn: 'Dagar hela', grupp: 'Likviditet', num: true, titel: 'handelsdagar att köpa in – eller sälja – hela målpositionen vid vald andel av dagsvolymen', varde: dagarHela },
+    { id: 'agar', namn: 'Ägar\u00ADandel', grupp: 'Likviditet', num: true, titel: 'målpositionen som andel av bolagets börsvärde, procent', varde: agarMal },
+    { id: 'knappar', namn: '', grupp: '' },
+  ];
+  /** Kolumnerna som börjar en ny grupp – de får en tunn linje till vänster. */
+  const GRUPPSTART = new Set(KOLUMNER.map((k, i) => (i > 0 && k.grupp !== KOLUMNER[i - 1].grupp ? i : -1)).filter((i) => i > 0));
+  const gs = (i: number) => (GRUPPSTART.has(i) ? ' gs' : '');
+
+  let sortering: { kol: string; fallande: boolean } | null = null;
+  try {
+    const s = JSON.parse(localStorage.getItem(SORT_NYCKEL) ?? 'null');
+    if (s && KOLUMNER.some((k) => k.id === s.kol && k.varde)) sortering = { kol: s.kol, fallande: Boolean(s.fallande) };
+  } catch {
+    /* privat läge */
+  }
+
+  /** Raderna i vald ordning – tomma värden sist oavsett riktning, kassan alltid nederst. Utan sortering: dagens vikt, sedan
+   *  de tillagda och de ifyllda. Ordningen sätts när tabellen ritas om, inte medan jag skriver. */
+  function sorterade(rs: Rad[]): Rad[] {
+    const kol = sortering ? KOLUMNER.find((k) => k.id === sortering!.kol) : null;
+    if (!kol?.varde) return rs;
+    const aktier = rs.filter((r) => r.slag !== 'rest');
+    const rest = rs.filter((r) => r.slag === 'rest');
+    const plats = new Map(aktier.map((r, i) => [r.id, i]));
+    const v = new Map(aktier.map((r) => [r.id, kol.varde!(r)]));
+    const tom = (x: unknown) => x == null || x === '' || (typeof x === 'number' && !Number.isFinite(x));
+    const fallande = sortering!.fallande;
+    aktier.sort((a, b) => {
+      const x = v.get(a.id);
+      const y = v.get(b.id);
+      if (tom(x) || tom(y)) return Number(tom(x)) - Number(tom(y)) || plats.get(a.id)! - plats.get(b.id)!;
+      const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'sv');
+      return (fallande ? -d : d) || plats.get(a.id)! - plats.get(b.id)!;
+    });
+    return [...aktier, ...rest];
+  }
+
+  let huvudEnhet = '';
+  function ritaHuvud() {
+    // Bolagskolumnen står kvar när tabellen rullar i sidled, så dess grupprubrik spänner bara över den – också när
+    // kolumnen efter (börsvärdet) hör till samma tomma grupp.
+    const grupper: { namn: string; n: number }[] = [];
+    KOLUMNER.forEach((k, n) => {
+      const g = grupper.at(-1);
+      if (g && g.namn === k.grupp && KOLUMNER[n - 1].id !== 'bolag') g.n++;
+      else grupper.push({ namn: k.grupp, n: 1 });
+    });
+    let i = 0;
+    const rad1 = grupper
+      .map((g) => {
+        const html = `<th colspan="${g.n}" class="grupp${gs(i)}"${g.namn ? ' scope="colgroup"' : ''}>${esc(g.namn)}</th>`;
+        i += g.n;
+        return html;
+      })
+      .join('');
+    const rad2 = KOLUMNER.map((k, n) => {
+      const aria = sortering?.kol === k.id ? (sortering.fallande ? 'descending' : 'ascending') : 'none';
+      const namn = k.belopp ? enhet() : k.namn;
+      const titel = k.belopp && k.titel ? k.titel.replace('miljoner kronor', enhetOrd()) : k.titel;
+      const inne = k.varde ? `<button type="button" class="sortknapp" data-sort="${k.id}">${esc(namn)}</button>` : esc(namn);
+      return `<th class="${[k.num ? 'num' : '', gs(n).trim()].filter(Boolean).join(' ')}"${k.varde ? ` aria-sort="${aria}"` : ''}${titel ? ` title="${esc(titel)}"` : ''} scope="col">${inne}</th>`;
+    }).join('');
+    huvudEnhet = enhet();
+    $('sim-huvud').innerHTML = `<tr class="grupprad">${rad1}</tr><tr class="kolrad">${rad2}</tr>`;
+  }
+
+  function bolagCell(r: Rad): string {
+    if (r.slag === 'rest') return `<span class="sim-namn"><b>${esc(r.namn)}</b>${pf().restText ? `<span class="meta"> · ${esc(pf().restText)}</span>` : ''}</span>`;
+    const href = (r.slag === 'innehav' || r.slag === 'kandidat') && D.bolagssidor.includes(r.id) ? `/bolag/${encodeURIComponent(r.id)}/` : '';
+    const kalla = r.slag === 'kandidat' ? (r.kalla ?? 'kandidat') : r.slag === 'ny' ? 'ifyllt här' : r.utkast ? 'utkast' : '';
+    const titel = [r.namn, r.korg ? (D.namn.korgar[r.korg] ?? r.korg) : '', kalla].filter(Boolean).join(' · ');
+    const namn = href ? `<a href="${href}">${esc(r.namn)}</a>` : esc(r.namn);
+    const marke = r.slag === 'kandidat' ? '<span class="sim-marke">ny</span>' : r.slag === 'ny' ? '<span class="sim-marke">ifyllt</span>' : '';
+    return `<span class="sim-namn" title="${esc(titel)}">${namn}</span>${marke}`;
+  }
+
+  function ritaTabell() {
+    ritaHuvud();
+    const tb = $('sim-rader');
+    tb.innerHTML = sorterade(RS)
+      .map((r) => {
+        const celler = KOLUMNER.map((k, i) => {
+          if (k.id === 'bolag') return `<td class="c-bolag">${bolagCell(r)}</td>`;
+          if (k.id === 'mal') return `<td class="num c-mal${gs(i)}"><input class="mal" data-id="${esc(r.id)}" inputmode="decimal" autocomplete="off" aria-label="Målvikt ${esc(r.namn)}" /></td>`;
+          if (k.id === 'knappar') {
+            if (r.slag === 'rest') return `<td class="knappar${gs(i)}"></td>`;
+            const n = esc(r.namn);
+            const bort = r.slag !== 'innehav' ? `<button type="button" class="rad-knapp" data-bort="${esc(r.id)}" title="Ta bort ur simuleringen" aria-label="Ta bort ${n} ur simuleringen">×</button>` : '';
+            return `<td class="knappar${gs(i)}"><button type="button" class="rad-knapp" data-regel="${esc(r.id)}" title="Målvikten till regelvikten" aria-label="${n}: målvikten till regelvikten">=</button><button type="button" class="rad-knapp" data-noll="${esc(r.id)}" title="Sälj allt (0 %)" aria-label="${n}: sälj allt">0</button><button type="button" class="rad-knapp" data-ater="${esc(r.id)}" title="Tillbaka till dagens vikt" aria-label="${n}: tillbaka till dagens vikt">↺</button>${bort}</td>`;
+          }
+          if (k.id === 'adv' && r.slag !== 'rest' && !finns(r.oms20) && !finns(r.oms60))
+            return `<td class="num c-adv${gs(i)}"><input class="adv-in" data-id="${esc(r.id)}" inputmode="decimal" placeholder="fyll i" aria-label="Dagsvolym MSEK ${esc(r.namn)}" /></td>`;
+          return `<td class="num siffra c-${k.id}${gs(i)}"></td>`;
+        }).join('');
+        return `<tr data-id="${esc(r.id)}" class="${r.slag}">${celler}</tr>`;
+      })
+      .join('');
+    for (const inp of tb.querySelectorAll<HTMLInputElement>('input.mal')) inp.value = viktText(MAL[inp.dataset.id!]);
+  }
+
+  /** En vikt i en cell: en decimal, två under en procent, och "<0,01" för det allra minsta. */
+  const viktCell = (x: number) => (x > 0 && x < 0.005 ? '<0,01' : tal(x, x < 1 ? 2 : 1));
+
+  function uppdateraTabell() {
+    const tb = $('sim-rader');
+    const s = storlekNu();
+    if (huvudEnhet !== enhet()) ritaHuvud();
+    const u = pf().ucits ? D.regler.ucits : null;
+    /** UCITS 5/10/40: över 10 % i ett bolag är rött, över 5 % (räknas mot 40 %) bärnstensfärgat. */
+    const ucitsKlass = (x: number) => (!u ? '' : x > u.max_bolag + 1e-9 ? 'neg' : x > u.grans + 1e-9 ? 'varn' : '');
+    for (const tr of tb.querySelectorAll<HTMLTableRowElement>('tr[data-id]')) {
+      const id = tr.dataset.id!;
+      const r = RS.find((x) => x.id === id);
+      if (!r) continue;
+      const a = affarFor(id);
+      const satt = (k: string, html: string) => {
+        const c = tr.querySelector<HTMLElement>(`.c-${k}`);
+        if (c && !c.querySelector('input')) c.innerHTML = html;
+      };
+      const mal = MAL[id] ?? 0;
+      const d = mal - (r.vikt ?? 0);
+      const andrad = arAndrad(r);
+      const v = vardeIdag(r);
+      satt('varde', v != null ? belopp(v) : '');
+      satt('vikt', r.vikt > 0 ? (r.slag !== 'rest' && ucitsKlass(r.vikt) ? `<span class="${ucitsKlass(r.vikt)}">${viktCell(r.vikt)}</span>` : viktCell(r.vikt)) : '<span class="meta">–</span>');
+      satt('andring', andrad ? `<span class="${d > 0 ? 'pos' : 'neg'}">${Math.abs(d) < 0.005 ? (d > 0 ? '+' : '−') + '<0,01' : pp(d, 2)}</span>` : '');
+      if (r.slag === 'rest') {
+        const inp = tr.querySelector<HTMLInputElement>('input.mal')!;
+        inp.readOnly = L().kassaTar;
+        if (L().kassaTar || document.activeElement !== inp) inp.value = viktText(mal);
+        satt('dmsek', s && Math.abs(d) >= 0.005 ? `<span class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : '−'}${belopp(Math.abs((d / 100) * s))}</span>` : '');
+        continue;
+      }
+      const inp = tr.querySelector<HTMLInputElement>('input.mal');
+      if (inp) {
+        const k = ucitsKlass(mal);
+        inp.classList.toggle('u-over', k === 'neg');
+        inp.classList.toggle('u-grans', k === 'varn');
+        inp.title = k === 'neg' ? `Över ${u!.max_bolag} % i ett bolag (UCITS)` : k === 'varn' ? `Över ${u!.grans} % – räknas mot ${u!.summa_over_grans} % (UCITS)` : '';
+      }
+      satt('borsvarde', borsvardeCell(r));
+      const po = poangFor(r);
+      satt('poang', po != null ? `<span title="övertygelse ${r.overtygelse} × risk/reward ${r.riskReward}">${po}</span>` : '<span class="meta">–</span>');
+      satt('uppsida', finns(r.uppsida) ? `<span class="${r.uppsida > 0 ? 'pos' : r.uppsida < 0 ? 'neg' : ''}">${tal(r.uppsida, 0)}</span>` : '<span class="meta">–</span>');
+      const ak = aktierIdag(r);
+      satt('aktier', ak != null ? heltal(ak) : '');
+      const rv = A.regelvikt[id];
+      satt('regel', finns(rv) ? `<span class="${Math.abs(mal - rv) > D.modell.avvikelse_flagga ? 'avvik' : ''}">${tal(rv, 1)}</span>` : '<span class="meta">–</span>');
+      const klass = a ? (a.riktning === 'kop' ? 'pos' : 'neg') : '';
+      satt('dmsek', a && finns(a.msek) ? `<span class="${klass}">${a.riktning === 'salj' ? '−' : '+'}${belopp(a.msek)}</span>` : '');
+      satt('daktier', a && finns(a.aktier) ? `<span class="${klass}">${a.riktning === 'salj' ? '−' : '+'}${heltal(a.aktier)}</span>` : '');
+      const adv = advFor(r);
+      if (finns(adv)) satt('adv', `<span title="${esc(r.likvKalla ?? '')}">${msekText(adv)}</span>`);
+      const grans = D.regler.langsam;
+      satt('dagar', a && finns(a.dagar) ? `<span class="${a.dagar > grans ? 'neg' : ''}"${a.dagar > grans ? ` title="mer än ${grans} handelsdagar"` : ''}>${tal(a.dagar, a.dagar < 10 ? 1 : 0)}</span>` : a && a.advMsek == null ? '<span class="meta" title="dagsvolym saknas">?</span>' : '');
+      const dh = dagarHela(r);
+      satt('hela', dh != null ? `<span class="${dh > grans ? 'neg' : ''}"${dh > grans ? ` title="mer än ${grans} handelsdagar att sälja"` : ''}>${tal(dh, dh < 10 ? 1 : 0)}</span>` : '');
+      const ag = agarMal(r);
+      const fl = D.regler.agarandel_flagga;
+      const kap = ag != null && finns(r.rostfaktor) && r.rostfaktor !== 1 && s ? ((mal / 100) * s * 100) / r.borsvarde! : null;
+      const agTitel = kap != null ? `kapital ${tal(kap, 2)} % · röster ${tal(kap * r.rostfaktor!, 2)} %` : 'av kapitalet';
+      satt('agar', ag != null ? `<span class="${ag > fl ? 'neg' : ''}" title="${esc(agTitel)}${ag > fl ? ` – över ${tal(fl, 0)} %` : ''}">${tal(ag, ag < 1 ? 2 : 1)}</span>` : '');
+    }
+    const sm = A.summaMal;
+    const fel = Math.abs(sm - 100) >= 0.05;
+    const handlat = A.affarer.length ? `köp ${tal(Math.abs(A.kop), 1)} · sälj ${tal(Math.abs(A.salj), 1)} pe${s ? ` · ${belopp((Math.max(A.kop, A.salj) / 100) * s)} ${enhet()}` : ''}` : '';
+    // Fotens första cell är lika bred som bolagskolumnen, som står kvar när tabellen rullar i sidled – en bredare cell
+    // skulle skymma summorna under vikterna. De tre kolumnerna efter (börsvärdet och bedömningen) får en tom cell.
+    const ucitsTitel = u ? `UCITS 5/10/40: högst ${u.max_bolag} % i ett bolag, och innehaven över ${u.grans} % väger högst ${u.summa_over_grans} % tillsammans` : '';
+    $('sim-fot').innerHTML = `<tr>
+      <td class="fot-summa"><b>Summa</b> ${fel ? `<span class="tagg tagg--varning">${sm > 100 ? `${tal(sm - 100, 2)} pe för mycket` : `${tal(100 - sm, 2)} pe kvar`}</span>` : ''}</td>
+      <td colspan="3"></td>
+      <td class="gs"></td>
+      <td class="num siffra">${s ? `<b>${belopp(s)}</b>` : ''}</td>
+      <td class="num siffra">${tal(RS.reduce((x, r) => x + (r.vikt ?? 0), 0), 1)}</td>
+      <td class="gs"></td>
+      <td class="num siffra"><b>${tal(sm, 1)}</b></td>
+      <td colspan="3" class="num siffra gs">${handlat}</td>
+      <td colspan="5" class="gs liten-text">${A.plan.dagar ? `${dagar(A.plan.dagar).replace('dag', 'handelsdag')} för allt` : ''}</td></tr>${
+        u
+          ? `<tr class="ucits-rad">
+      <td title="${ucitsTitel}">Över ${u.grans} % tillsammans</td>
+      <td colspan="3" title="${ucitsTitel}"><span class="meta">(UCITS, högst ${u.summa_over_grans} %)</span></td>
+      <td class="gs"></td><td></td>
+      <td class="num siffra"><span class="${A.fore.overGrans > u.summa_over_grans + 1e-9 ? 'neg' : ''}">${tal(A.fore.overGrans, 1)}</span></td>
+      <td class="gs"></td>
+      <td class="num siffra"><b class="${A.efter.overGrans > u.summa_over_grans + 1e-9 ? 'neg' : ''}">${tal(A.efter.overGrans, 1)}</b></td>
+      <td colspan="3" class="gs"></td><td colspan="5" class="gs"></td></tr>`
+          : ''
+      }`;
+  }
+
+  /** Varningarna ovanför tabellen: det i målportföljen som bryter mot mina gränser – för långsamt att sälja, för stor del
+   *  av ett bolag och, i fonden, UCITS 5/10/40 – annars en rad om att allt är inom gränserna. */
+  function ritaVarningar() {
+    const el = $('sim-varningar');
+    const p = pf();
+    const s = storlekNu();
+    const g = D.regler.langsam;
+    const fl = D.regler.agarandel_flagga;
+    const aktier = RS.filter((r) => r.slag !== 'rest' && (MAL[r.id] ?? 0) > 0);
+    const brott: string[] = [];
+    const ok: string[] = [];
+    if (s) {
+      const langsamma = aktier
+        .map((r) => ({ r, d: dagarHela(r) }))
+        .filter((x): x is { r: Rad; d: number } => x.d != null && x.d > g)
+        .sort((a, b) => b.d - a.d);
+      if (langsamma.length) brott.push(`<b>Tar mer än ${g} handelsdagar att sälja</b> vid ${tal(L().deltagande, 0)} % av dagsvolymen: ${langsamma.map((x) => `${esc(x.r.namn)} ${tal(x.d, 0)} dagar`).join(', ')}.`);
+      else ok.push(`inget tar mer än ${g} handelsdagar att sälja`);
+      const agda = aktier
+        .map((r) => ({ r, a: agarMal(r) }))
+        .filter((x): x is { r: Rad; a: number } => x.a != null && x.a > fl)
+        .sort((a, b) => b.a - a.a);
+      if (agda.length) brott.push(`<b>Över ${tal(fl, 0)} % av bolaget</b> (röster eller kapital): ${agda.map((x) => `${esc(x.r.namn)} ${tal(x.a, 1)} %`).join(', ')}.`);
+      else ok.push(`inget är över ${tal(fl, 0)} % av ett bolag`);
+      const utan = aktier.filter((r) => !finns(advFor(r)));
+      if (utan.length) brott.push(`<span class="varn"><b>Dagsvolym saknas</b> – dagarna går inte att pröva för ${utan.map((r) => esc(r.namn)).join(', ')}.</span>`);
+    }
+    if (p.ucits) {
+      const u = D.regler.ucits;
+      const over = aktier.filter((r) => (MAL[r.id] ?? 0) > u.max_bolag + 1e-9);
+      if (over.length) brott.push(`<b>UCITS: över ${u.max_bolag} % i ett bolag</b>: ${over.map((r) => `${esc(r.namn)} ${tal(MAL[r.id], 1)} %`).join(', ')}.`);
+      if (A.efter.overGrans > u.summa_over_grans + 1e-9) brott.push(`<b>UCITS: innehaven över ${u.grans} % väger ${tal(A.efter.overGrans, 1)} %</b> tillsammans – högst ${u.summa_over_grans} %.`);
+      if (!over.length && A.efter.overGrans <= u.summa_over_grans + 1e-9) ok.push(`UCITS 5/10/40 hålls (över ${u.grans} %: ${tal(A.efter.overGrans, 1)} %)`);
+    }
+    const lista = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs.at(-1)}`);
+    let html = brott.length ? `<ul class="sim-varn-lista">${brott.map((x) => `<li><span class="ikon ikon--over" aria-hidden="true">!</span><span>${x}</span></li>`).join('')}</ul>` : '';
+    if (ok.length) {
+      const text = lista(ok);
+      html += `<p class="sim-ok"><span class="ikon ikon--ok" aria-hidden="true">✓</span>${brott.length ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : `Inom gränserna: ${text}`}.</p>`;
+    }
+    // Nära gränsen: de här reglerna hålls, men med liten marginal – se Reglerna för vad som ligger närmast.
+    const naraK = A.kontroller.filter((k) => ['ucits10', 'ucits40', 'langsam', 'agarandel'].includes(k.id) && k.efter === 'ok' && nara(k.marginal, 'efter'));
+    if (naraK.length)
+      html += `<p class="sim-ok sim-nara"><span class="ikon ikon--nara" aria-hidden="true">≈</span><span>Nära gränsen: ${lista(naraK.map((k) => `${esc(kortRegel(k).toLowerCase())} (${esc(avstand(k.marginal!, 'efter'))})`))} – <a href="#regler">se Reglerna</a>.</span></p>`;
+    if (!s) html += '<p class="meta">Ange portföljens värde för att pröva dagarna att sälja och ägarandelen.</p>';
+    el.innerHTML = html;
+  }
+
+  // ---------------------------------------------------------------- nyckeltalen och graferna: ett språk för allt
+
+  type Niva = '' | 'over' | 'varn';
+  const nivaAv = (s: string | undefined): Niva => (s === 'over' ? 'over' : s === 'varning' ? 'varn' : '');
+  /** Ett nyckeltal: värdet efter omviktningen stort, namnet under och dagens värde (och en gräns) i noten. Över en gräns
+   *  blir strecket ovanför och talet rött (bärnsten: se över), och noten säger varför. */
+  const kpi = (namn: string, efter: string, fore: string | null, not = '', niva: Niva = '', titel = '') =>
+    `<div class="kpi${niva ? ` kpi--${niva}` : ''}"${titel ? ` title="${esc(titel)}"` : ''}><span class="kpi-tal siffra">${efter}</span><span class="kpi-namn">${namn}</span><span class="kpi-not">${[fore != null ? `i dag ${fore}` : '', not].filter(Boolean).join(' · ')}</span></div>`;
+
+  /** En rad i en stapelgraf. Stapeln är värdet (efter omviktningen), strecket referensen – i dag, eller vikten i
+   *  riskbidraget. Skalan går från noll till max; ett tak ritas som en streckad linje. */
+  function stapel(o: { namn: string; varde: number | null; ref?: number | null; max: number; text: string; extra?: string; klass?: string; titel?: string; tak?: number }) {
+    const w = (x: number) => Math.max(0, Math.min(100, (x / o.max) * 100));
+    const ref = o.ref != null && Number.isFinite(o.ref) ? `<span class="bar-streck" style="left:${w(o.ref).toFixed(2)}%"></span>` : '';
+    const tak = o.tak != null ? `<span class="bar-tak" style="left:${w(o.tak).toFixed(2)}%"></span>` : '';
+    return `<div class="bar-rad${o.klass ? ` ${o.klass}` : ''}"${o.titel ? ` title="${esc(o.titel)}"` : ''}><span class="bar-namn">${o.namn}</span><span class="bar-spar">${tak}<span class="bar-stapel" style="width:${w(o.varde ?? 0).toFixed(2)}%"></span>${ref}</span><span class="bar-tal siffra">${o.text}</span>${o.extra != null ? `<span class="bar-extra siffra">${o.extra}</span>` : ''}</div>`;
+  }
+
+  function ritaNyckeltal() {
+    const f = A.fore;
+    const e = A.efter;
+    const ix = pf().riskIndex;
+    const kontroll = (id: string) => nivaAv(A.kontroller.find((k) => k.id === id)?.efter);
+    const t: string[] = [
+      kpi('innehav', String(e.antal), String(f.antal)),
+      kpi('effektivt antal', tal(e.nEff), tal(f.nEff), `mål ≥ ${D.balans.n_eff_min}`, kontroll('neff')),
+      kpi('de fem största', pe(e.topp5), pe(f.topp5), `tak ${D.balans.topp5_tak} %`, kontroll('topp5')),
+      kpi('volatilitet per år', e.vol != null ? pe(e.vol * 100) : '–', f.vol != null ? pe(f.vol * 100) : '–', '', '', 'två års veckoavkastning'),
+    ];
+    if (ix) t.push(kpi(`beta mot ${esc(ix)}`, tal(e.beta, 2), tal(f.beta, 2)), kpi('tracking error', e.te != null ? pe(e.te * 100) : '–', f.te != null ? pe(f.te * 100) : '–', '', '', `mot ${ix}`));
+    t.push(
+      kpi('vägd uppsida', pe(e.uppsida, 0), pe(f.uppsida, 0), `täcker ${pe(e.uppsidaTackning, 0)}`, '', 'mot målkurserna, vägd med vikterna'),
+      kpi('vägd poäng', tal(e.poang), tal(f.poang), `täcker ${pe(e.poangTackning, 0)}`, '', 'övertygelse × risk/reward'),
+    );
+    if (finns(storlekNu())) {
+      const okand = e.okandLikviditet > 10;
+      t.push(kpi('dagar till 90 % sålt', d90(e.dagar90), d90(f.dagar90), okand ? `${pe(e.okandLikviditet, 0)} utan volym` : '', okand ? 'varn' : '', `vid ${tal(L().deltagande, 0)} % av dagsvolymen`));
+      const utan = A.affarer.filter((a) => a.advMsek == null).length;
+      t.push(
+        kpi(
+          'handel för omviktningen',
+          A.plan.dagar && utan < A.affarer.length ? dagar(A.plan.dagar) : '–',
+          null,
+          `${pe(A.omsattning)} av portföljen${A.kostnadBp != null ? ` · ${bpText(A.kostnadBp)} bp` : ''}${utan ? ` · ${utan} utan volym` : ''}`,
+          utan ? 'varn' : '',
+          'handelsdagar, omsättningen åt ett håll och kostnaden',
+        ),
+      );
+    } else t.push(kpi('portföljens värde', '–', null, 'ange det för belopp, dagar och kostnad', 'varn'));
+    $('sim-nyckeltal').innerHTML = t.join('');
+
+    // De största förändringarna i exponeringen – sektor, valuta, land och storlek – som små etiketter.
+    const sett = new Set<string>();
+    const skiften = (['sektor', 'valuta', 'land', 'storlek'] as const)
+      .flatMap((d) => A.exponering[d].map((x) => ({ x, d: x.efter - x.fore })))
+      .filter((y) => Math.abs(y.d) >= 0.5)
+      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
+      .filter((y) => {
+        const k = y.x.namn.toLowerCase();
+        if (sett.has(k)) return false;
+        sett.add(k);
+        return true;
+      })
+      .slice(0, 6);
+    $('sim-delta').innerHTML = skiften.length
+      ? `<li class="skift-rubrik">Störst förändring</li>${skiften
+          .map((y) => `<li class="skift" title="${esc(`${y.x.namn}: ${pe(y.x.fore)} → ${pe(y.x.efter)}`)}">${esc(y.x.namn)} <b class="${y.d > 0 ? 'pos' : 'neg'}">${pp(y.d)}</b></li>`)
+          .join('')}<li class="skift-rubrik">procentenheter</li>`
+      : '<li class="skift-rubrik">Inga förändringar ännu – ändra en målvikt.</li>';
+  }
+
+  // ---------------------------------------------------------------- reglerna: problemen först, ok i tysthet
+
+  const STATUS_ORD: Record<Kontroll['efter'], string> = { ok: 'ok', varning: 'se över', over: 'över', na: '–' };
+  /** Statusen med "nära" för en regel som hålls men ligger inom bandet till gränsen. */
+  type Visad = Kontroll['efter'] | 'nara';
+  const STATUS_ORDNING: Record<Visad, number> = { over: 0, varning: 1, nara: 2, ok: 3, na: 4 };
+  const visad = (k: Kontroll, val: 'fore' | 'efter'): Visad => (k[val] === 'ok' && nara(k.marginal, val) ? 'nara' : k[val]);
+  const statusCell = (s: Visad, titel = '') =>
+    s === 'na'
+      ? '<span class="meta">–</span>'
+      : s === 'ok'
+        ? `<span class="st st--ok" title="${esc(titel || 'ok')}"><span class="ikon ikon--ok" aria-hidden="true">✓</span><span class="dold">ok</span></span>`
+        : s === 'nara'
+          ? `<span class="st st--nara" title="${esc(titel || 'hålls, men nära gränsen')}"><span class="ikon ikon--nara" aria-hidden="true">≈</span>nära</span>`
+          : `<span class="st st--${s}"${titel ? ` title="${esc(titel)}"` : ''}><span class="ikon ikon--${s}" aria-hidden="true">!</span>${STATUS_ORD[s]}</span>`;
+
+  /** Ett värde i måttets enhet: 38,2 %, 13,4 st, 22 dagar. */
+  const iEnhet = (m: Marginal, v: number | null) => (v == null || !Number.isFinite(v) ? '–' : m.enhet === '%' ? pe(v, m.dec) : m.enhet === 'dagar' ? `${tal(v, m.dec)} dagar` : tal(v, m.dec));
+  /** Avståndet till gränsen: "1,8 pe kvar", "2,3 pe över". */
+  const avstand = (m: Marginal, val: 'fore' | 'efter') => {
+    const k = kvar(m, val);
+    if (k == null) return '';
+    const enh = m.enhet === '%' ? ' pe' : m.enhet === 'dagar' ? ' dagar' : '';
+    if (Math.abs(k) < 0.5 * 10 ** -m.dec) return 'precis vid gränsen';
+    return k >= 0 ? `${tal(k, m.dec)}${enh} kvar` : `${tal(-k, m.dec)}${enh} över`;
+  };
+  /** Mätaren: stapeln till värdet efter, strecket vid gränsen och en prick för i dag. */
+  function matare(m: Marginal, s: Visad): string {
+    const v = m.efter;
+    if (v == null || !Number.isFinite(v) || m.grans <= 0) return '';
+    const vals = [v, m.fore ?? 0, m.grans].filter((x) => Number.isFinite(x));
+    const skala = m.mot === 'max' ? Math.max(m.grans * 1.25, ...vals) : Math.max(m.grans * 2, ...vals);
+    const proc = (x: number) => Math.max(0, Math.min(100, (x / skala) * 100));
+    const fore = m.fore != null && Number.isFinite(m.fore) && Math.abs(m.fore - v) > 1e-9 ? `<span class="m-fore" style="left:${proc(m.fore).toFixed(1)}%" title="i dag ${esc(iEnhet(m, m.fore))}"></span>` : '';
+    return `<span class="matare m-${s}" aria-hidden="true"><span class="m-fyll" style="width:${proc(v).toFixed(1)}%"></span><span class="m-grans" style="left:${proc(m.grans).toFixed(1)}%"></span>${fore}</span>`;
+  }
+  function marginalCell(k: Kontroll, s: Visad): string {
+    const m = k.marginal;
+    if (!m || k.efter === 'na') return '<span class="meta">–</span>';
+    const gransText = `${m.mot === 'max' ? 'högst' : 'minst'} ${iEnhet(m, m.grans)}`;
+    const andrad = m.fore != null && m.efter != null && Math.abs(m.fore - m.efter) >= 0.5 * 10 ** -m.dec;
+    const text = `<b class="siffra">${esc(iEnhet(m, m.efter))}</b> <span class="meta">av ${esc(gransText)}</span> · <span class="m-kvar m-kvar--${s}">${esc(avstand(m, 'efter'))}</span>${andrad ? ` <span class="meta">(i dag ${esc(iEnhet(m, m.fore))})</span>` : ''}`;
+    return `${matare(m, s)}<span class="m-text">${text}</span>`;
+  }
+
+  /** Reglernas namn i kortform – det fulla står i rutan när man pekar. */
+  function kortRegel(k: Kontroll): string {
+    const B = D.balans;
+    const M = D.modell;
+    const G = D.regler;
+    const kort: Record<string, string> = {
+      summa: 'Summan är 100 %',
+      ucits10: `Högst ${G.ucits.max_bolag} % i ett bolag (UCITS)`,
+      ucits40: `Över ${G.ucits.grans} % väger högst ${G.ucits.summa_over_grans} % (UCITS)`,
+      storsta: `Största innehavet under ${B.storsta_tak} %`,
+      topp5: `De fem största högst ${B.topp5_tak} %`,
+      neff: `Effektivt antal minst ${B.n_eff_min}`,
+      faktor: `Ingen faktor över ${B.faktor_tak} %`,
+      drivare: `Minst ${B.drivare_min} värdedrivare med 5 %`,
+      kassa: pf().restKassa ? 'Kassan är inte negativ' : 'Resten är inte negativ',
+      agarandel: `Högst ${tal(G.agarandel_flagga, 0)} % av ett bolag`,
+      langsam: `Säljbart inom ${G.langsam} handelsdagar`,
+      'ager-inte': `Inget under ${M.ager_inte_under} poäng`,
+      regelvikt: `Inom ${M.avvikelse_flagga} pe från regelvikten`,
+    };
+    return kort[k.id] ?? k.namn;
+  }
+  type Kontroll = Analys['kontroller'][number];
+  let regelDetaljer = false;
+  try {
+    regelDetaljer = localStorage.getItem('noterat-sim-regeldetaljer') === '1';
+  } catch {
+    /* privat läge */
+  }
+  function ritaKontroller() {
+    const ks = A.kontroller
+      .map((k, i) => ({ k, i, s: visad(k, 'efter') }))
+      .sort((a, b) => STATUS_ORDNING[a.s] - STATUS_ORDNING[b.s] || a.i - b.i);
+    const over = ks.filter((x) => x.s === 'over').length;
+    const varn = ks.filter((x) => x.s === 'varning').length;
+    const nar = ks.filter((x) => x.s === 'nara').length;
+    $('regel-not').innerHTML =
+      over || varn || nar
+        ? [over ? `<span class="neg">${over} över gränsen</span>` : '', varn ? `<span class="varn">${varn} att se över</span>` : '', nar ? `<span class="nara-not">${nar} nära gränsen</span>` : '']
+            .filter(Boolean)
+            .join(', ')
+        : '<span class="pos">alla hålls med marginal</span>';
+    const knapp = $('regel-detaljer');
+    knapp.setAttribute('aria-pressed', regelDetaljer ? 'true' : 'false');
+    knapp.textContent = regelDetaljer ? 'Dölj detaljerna' : 'Visa alla detaljer';
+    const tab = $('sim-kontroller');
+    tab.classList.toggle('visa-alla', regelDetaljer);
+    const naraTitel = `inom ${tal(D.regler.nara, 0)} % av gränsen`;
+    tab.innerHTML = `<thead><tr><th>Regel</th><th class="c-marg" title="värdet efter omviktningen mot gränsen – strecket är gränsen, pricken dagens värde">Marginal efter</th><th class="c-st" title="dagens portfölj">I dag</th><th class="c-st" title="efter omviktningen">Efter</th></tr></thead><tbody>${ks
+      .map(({ k, s }) => {
+        const problem = s === 'over' || s === 'varning' || s === 'nara';
+        const m = k.marginal;
+        // Under regeln, över hela bredden: det som ligger närmast gränsen när regeln har en marginal (talen står redan i
+        // mätaren), annars regelns egen text. Det som hålls med marginal visas bara med Visa alla detaljer.
+        const rader = k.efter === 'na' ? [] : m ? (m.detalj ?? []) : [k.text];
+        const detalj = rader.length
+          ? `<tr class="k-detaljrad k-${s}${problem ? '' : ' k-detalj--extra'}"><td colspan="4">${rader.map((d) => `<span class="k-detalj">${esc(d)}</span>`).join('')}</td></tr>`
+          : '';
+        const fs = visad(k, 'fore');
+        return `<tr class="k-${s}${detalj ? ` k-har-detalj${problem ? '' : ' k-har-extra'}` : ''}"${k.efter === 'na' ? ` title="${esc(k.text)}"` : ''}><td><span class="k-namn" title="${esc(k.namn)}">${esc(kortRegel(k))}</span></td><td class="c-marg">${marginalCell(k, s)}</td><td class="c-st">${statusCell(fs, fs === 'nara' && m ? `nära: ${avstand(m, 'fore')} (${naraTitel})` : '')}</td><td class="c-st">${statusCell(s, s === 'nara' && m ? `nära: ${avstand(m, 'efter')} (${naraTitel})` : '')}</td></tr>${detalj}`;
+      })
+      .join('')}</tbody>`;
+  }
+  $('regel-detaljer').addEventListener('click', () => {
+    regelDetaljer = !regelDetaljer;
+    try {
+      localStorage.setItem('noterat-sim-regeldetaljer', regelDetaljer ? '1' : '0');
+    } catch {
+      /* privat läge */
+    }
+    ritaKontroller();
+  });
+
+  // ---------------------------------------------------------------- affärerna
+
+  const ATGARD = (a: Analys['affarer'][number]) => (a.riktning === 'kop' ? (a.ny ? 'Köp, ny post' : 'Köp, ökar befintligt') : a.helt ? 'Sälj, hela posten' : 'Minska');
+  const ATGARD_KORT = (a: Analys['affarer'][number]) => (a.riktning === 'kop' ? (a.ny ? 'Ny' : 'Öka') : a.helt ? 'Sälj allt' : 'Minska');
+  function ritaAffarer() {
+    const st = storlekNu();
+    const kopMsek = finns(st) ? (A.kop / 100) * st : null;
+    const saljMsek = finns(st) ? (A.salj / 100) * st : null;
+    $('affar-not').innerHTML = A.affarer.length
+      ? `${A.affarer.length} ${A.affarer.length === 1 ? 'affär' : 'affärer'}: köp ${kopMsek != null ? `${belopp(kopMsek)} ${enhet()}` : pe(A.kop)}, sälj ${saljMsek != null ? `${belopp(saljMsek)} ${enhet()}` : pe(A.salj)}${A.kostnadMsek != null ? `, kostnad omkring ${belopp(A.kostnadMsek)} ${enhet()} (${A.kostnadBp != null ? bpText(A.kostnadBp) : '–'} bp)` : ''}.`
+      : 'Inga affärer – målvikterna är dagens.';
+    if (!A.affarer.length) {
+      $('sim-affarer').innerHTML = '';
+      return;
+    }
+    const g = D.regler.langsam;
+    $('sim-affarer').innerHTML = `<thead><tr><th>Bolag</th><th>Åtgärd</th><th class="num" title="vikten i dag → målvikten, procent">Vikt</th><th class="num">${enhet()}</th><th class="num">Aktier</th><th class="num" title="handelsdagar vid ${tal(L().deltagande, 0)} % av dagsvolymen">Dagar</th><th class="num" title="${esc(`kostnaden i baspunkter: ${pf().kostnadText}`)}">bp</th><th class="c-logga"><span class="dold">Logga</span></th></tr></thead><tbody>${A.affarer
+      .map((a) => {
+        const r = RS.find((x) => x.id === a.id)!;
+        const storlekText = `${tal(Math.abs(a.delta), 1)} % av portföljen (${tal(a.fran, 1)} → ${tal(a.till, 1)} %)${finns(a.msek) ? `, ${belopp(a.msek)} ${enhet()}` : ''}`;
+        const logg = `/dagbok/skriv/?${new URLSearchParams({ typ: 'beslut', bolag: r.slag === 'ny' ? r.namn : a.id, portfolj: pfId, atgard: ATGARD(a), storlek: storlekText }).toString()}`;
+        const kl = a.riktning === 'kop' ? 'pos' : 'neg';
+        const tecken = a.riktning === 'kop' ? '+' : '−';
+        const dg = finns(a.dagar) ? `<span class="${a.dagar > g ? 'neg' : ''}">${tal(a.dagar, a.dagar < 10 ? 1 : 0)}</span>` : a.advMsek == null ? '<span class="meta" title="dagsvolym saknas">?</span>' : '–';
+        return `<tr><td class="c-namn"><span title="${esc(`${a.namn} – ${ATGARD(a).toLowerCase()}${finns(a.andelAdv) ? `, ordern är ${pe(a.andelAdv, 0)} av en dags volym` : ''}${finns(a.agarEfter) ? `, ägarandel efter ${pe(a.agarEfter, 2)}` : ''}`)}">${esc(a.namn)}</span></td><td><span class="atgard ${kl}">${ATGARD_KORT(a)}</span></td><td class="num siffra">${tal(a.fran, 1)} → ${tal(a.till, 1)}</td><td class="num siffra ${kl}">${finns(a.msek) ? tecken + belopp(a.msek) : '–'}</td><td class="num siffra">${finns(a.aktier) ? tecken + heltal(a.aktier) : '–'}</td><td class="num siffra">${dg}</td><td class="num siffra"${kostnadDelarText(a) ? ` title="${esc(kostnadDelarText(a))}"` : ''}>${a.kostnadBp != null ? bpText(a.kostnadBp) : '–'}</td><td class="c-logga"><a class="radknapp radknapp--tyst radknapp--liten" href="${esc(logg)}" title="Logga beslutet – skrivsidan förifylld">Logga</a></td></tr>`;
+      })
+      .join('')}</tbody>`;
+  }
+
+  // ---------------------------------------------------------------- handelsplanen
+
+  const VISA_DAGAR = 15;
+  const ORDER_DAGAR = 5;
+  let planVy: 'order' | 'matris' = 'order';
+  try {
+    const v = localStorage.getItem(PLANVY_NYCKEL);
+    if (v === 'order' || v === 'matris') planVy = v;
+  } catch {
+    /* privat läge */
+  }
+  let planAlla = false;
+  /** Ett belopp som avrundas till noll skrivs utan minustecken. */
+  const beloppNoll = (x: number | null | undefined) => (finns(x) && Math.abs(x) < (ksek() ? 0.0005 : 0.005) ? '0' : belopp(x));
+
+  function ritaPlan() {
+    const P = A.plan;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-planvy]')) b.setAttribute('aria-pressed', b.dataset.planvy === planVy ? 'true' : 'false');
+    $('plan-mer-rad').hidden = true;
+    if (!finns(storlekNu())) {
+      $('plan-not').textContent = 'Ange portföljens värde överst så räknas handelsplanen.';
+      $('sim-plan').innerHTML = '';
+      return;
+    }
+    if (!P.dagar || !P.rader.length) {
+      $('plan-not').textContent = 'Ingen handel – målvikterna är dagens.';
+      $('sim-plan').innerHTML = '';
+      return;
+    }
+    $('plan-not').textContent = `${dagar(P.dagar).replace('dag', 'handelsdag')} vid ${tal(L().deltagande, 0)} % av dagsvolymen, ${L().ordning === 'salj-forst' ? 'sälj först' : 'köp och sälj samtidigt'}.${P.ofardig.length ? ` Blir inte klart: ${P.ofardig.join(', ')} – kassan räcker inte; sälj mer eller sänk köpen.` : ''}${P.rader.some((r) => r.okand) ? ' Bolag utan dagsvolym räknas som gjorda dag 1.' : ''}`;
+    if (planVy === 'matris') ritaPlanMatris(P);
+    else ritaPlanOrder(P);
+  }
+
+  /** Ordern dag för dag: varje dag försäljningarna först och sedan köpen, med aktier, belopp, senaste kurs och andelen av
+   *  dagsvolymen – det som ska läggas in hos mäklaren. */
+  function ritaPlanOrder(P: Analys['plan']) {
+    const alla = P.dagar!;
+    const n = planAlla ? alla : Math.min(alla, ORDER_DAGAR);
+    const radFor = new Map(RS.map((r) => [r.id, r]));
+    const ut: string[] = [];
+    for (let d = 0; d < n; d++) {
+      const order = P.rader
+        .filter((o) => o.msek[d] > 0.0005)
+        .sort((a, b) => (a.riktning === b.riktning ? b.msek[d] - a.msek[d] : a.riktning === 'salj' ? -1 : 1));
+      if (!order.length) continue;
+      const summa = (riktning: 'kop' | 'salj') => order.filter((o) => o.riktning === riktning).reduce((s, o) => s + o.msek[d], 0);
+      const salj = summa('salj');
+      const kop = summa('kop');
+      const delar = [salj > 0 ? `sälj ${belopp(salj)}` : '', kop > 0 ? `köp ${belopp(kop)}` : '', L().ordning === 'salj-forst' && finns(P.kassa[d]) ? `kassa ${beloppNoll(P.kassa[d])}` : ''].filter(Boolean);
+      ut.push(`<tr class="plan-dag"><th colspan="7" scope="rowgroup">Dag ${d + 1}<span class="plan-summa">${delar.join(' · ')} ${enhet()}</span></th></tr>`);
+      for (const o of order) {
+        const r = radFor.get(o.id);
+        const adv = r ? advFor(r) : null;
+        const andel = finns(adv) && adv > 0 ? (o.msek[d] / adv) * 100 : null;
+        const kurs = r && finns(r.kurs) ? `${tal(r.kurs, r.kurs < 10 ? 3 : 2)} <span class="meta">${esc(r.valuta)}</span>` : '–';
+        const harAktier = o.aktier.some((x) => x > 0);
+        // Klar: dagen affären blir klar står första dagen den finns med, bocken den dag den blir klar – däremellan inget.
+        const forstaDag = o.msek.findIndex((m) => m > 0.0005);
+        const klar =
+          o.klar === d + 1
+            ? '<span class="pos" title="affären är klar">✓</span>'
+            : d !== forstaDag
+              ? ''
+              : o.klar
+                ? `<span class="meta">dag ${o.klar}</span>`
+                : '<span class="neg">blir inte klar</span>';
+        ut.push(`<tr><td><span class="atgard ${o.riktning === 'kop' ? 'pos' : 'neg'}">${o.riktning === 'kop' ? 'Köp' : 'Sälj'}</span></td><td class="c-namn">${esc(o.namn)}${o.okand ? ' <span class="meta" title="dagsvolym saknas – räknas som gjord dag 1">?</span>' : ''}</td><td class="num siffra">${harAktier ? heltal(o.aktier[d]) : '–'}</td><td class="num siffra">${belopp(o.msek[d])}</td><td class="num siffra">${kurs}</td><td class="num siffra">${andel != null ? tal(andel, 0) : '–'}</td><td class="c-klar">${klar}</td></tr>`);
+      }
+    }
+    $('sim-plan').innerHTML = `<thead><tr><th></th><th>Bolag</th><th class="num">Aktier</th><th class="num">${enhet()}</th><th class="num" title="senaste stängningskurs">Kurs</th><th class="num" title="dagens order som andel av en dags genomsnittliga volym, procent">% ADV</th><th class="c-klar" title="dagen affären är klar">Klar</th></tr></thead><tbody>${ut.join('')}</tbody>`;
+    if (alla > ORDER_DAGAR) {
+      $('plan-mer-rad').hidden = false;
+      $('plan-mer').textContent = planAlla ? `Visa bara de första ${ORDER_DAGAR} dagarna` : `Visa alla ${alla} handelsdagar`;
+    }
+  }
+
+  /** Översikten: beloppet per bolag och dag (sidans enhet), med dagen affären är klar och kassan efter varje dag. */
+  function ritaPlanMatris(P: Analys['plan']) {
+    const n = Math.min(P.dagar!, VISA_DAGAR);
+    const huvud = Array.from({ length: n }, (_, i) => `<th class="num">${i + 1}</th>`).join('') + (P.dagar! > VISA_DAGAR ? `<th class="num">${VISA_DAGAR + 1}–${P.dagar}</th>` : '');
+    const rader = P.rader
+      .map((r) => {
+        const kl = r.riktning === 'salj' ? 'neg' : 'pos';
+        const celler = r.msek
+          .slice(0, n)
+          .map((m) => `<td class="num siffra">${m > 0.0005 ? `<span class="${kl}">${belopp(r.riktning === 'salj' ? -m : m)}</span>` : ''}</td>`)
+          .join('');
+        const summaResten = r.msek.slice(VISA_DAGAR).reduce((s, x) => s + x, 0);
+        const resten = P.dagar! > VISA_DAGAR ? `<td class="num siffra">${summaResten > 0.0005 ? `<span class="${kl}">${belopp((r.riktning === 'salj' ? -1 : 1) * summaResten)}</span>` : ''}</td>` : '';
+        return `<tr><td class="c-namn">${esc(r.namn)}${r.okand ? ' <span class="meta">?</span>' : ''}</td><td class="num siffra">${r.klar ?? '–'}</td>${celler}${resten}</tr>`;
+      })
+      .join('');
+    const kassa =
+      L().ordning === 'salj-forst'
+        ? `<tr class="kassa-rad"><td>Kassa efter dagen</td><td></td>${P.kassa
+            .slice(0, n)
+            .map((k) => `<td class="num siffra">${beloppNoll(k)}</td>`)
+            .join('')}${P.dagar! > VISA_DAGAR ? `<td class="num siffra">${beloppNoll(P.kassa.at(-1))}</td>` : ''}</tr>`
+        : '';
+    $('sim-plan').innerHTML = `<thead><tr><th>${enhet()} per dag</th><th class="num" title="dagen affären är klar">Klar</th>${huvud}</tr></thead><tbody>${rader}${kassa}</tbody>`;
+  }
+
+  function planCsv() {
+    const P = A.plan;
+    if (!P.dagar) return;
+    const k = ksek();
+    const rader = [`Dag;Bolag;Åtgärd;Aktier;${enhet()};Kurs;Valuta`];
+    for (let d = 0; d < P.dagar; d++)
+      for (const r of P.rader)
+        if (r.msek[d] > 0.0005) {
+          const rad = RS.find((x) => x.id === r.id);
+          const kurs = rad && finns(rad.kurs) ? String(rad.kurs).replace('.', ',') : '';
+          const b = k ? (r.msek[d] * 1000).toFixed(0) : r.msek[d].toFixed(3).replace('.', ',');
+          rader.push([d + 1, r.namn, r.riktning === 'kop' ? 'Köp' : 'Sälj', r.aktier[d] ?? '', b, kurs, rad?.valuta ?? ''].join(';'));
+        }
+    const blob = new Blob(['﻿' + rader.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `handelsplan-${pfId}-${D.idag}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ---------------------------------------------------------------- likviditeten
+
+  /** Innehavet som tar längst tid att sälja – efter omviktningen (målvikten) eller i dag – vid vald andel av dagsvolymen. */
+  function langstAttSalja(efter: boolean): { namn: string; d: number } | null {
+    const s = storlekNu();
+    if (!s) return null;
+    let langst: { namn: string; d: number } | null = null;
+    for (const r of RS) {
+      if (r.slag === 'rest') continue;
+      const w = efter ? (MAL[r.id] ?? 0) : r.vikt;
+      const adv = advFor(r);
+      if (!(w > 0) || !finns(adv) || adv <= 0) continue;
+      const d = ((w / 100) * s) / ((adv * L().deltagande) / 100);
+      if (!langst || d > langst.d) langst = { namn: r.namn, d };
+    }
+    return langst;
+  }
+
+  function ritaLikviditet() {
+    const f = A.fore;
+    const e = A.efter;
+    const graf = $('sim-likvgraf');
+    const text = $('sim-likvtext');
+    const legend = $('likv-legend');
+    legend.innerHTML = '';
+    if (!finns(storlekNu()) || !e.likvid.length) {
+      graf.innerHTML = '<p class="sim-not">Ange portföljens värde överst så visas hur stor del av portföljen som går att sälja inom ett antal dagar.</p>';
+      text.innerHTML = '';
+      return;
+    }
+    if (e.okandLikviditet > 90 && f.okandLikviditet > 90) {
+      graf.innerHTML = `<p class="sim-not">Dagsvolymen saknas för ${pe(e.okandLikviditet, 0)} av portföljen. Kursjobbet hämtar den ur Börsdata (delen likviditet) – fyll i den i tabellen eller klistra in den nedan så länge.</p>`;
+      text.innerHTML = '';
+      return;
+    }
+    const andel = (m: typeof e, t: number) => m.likvid.find((x) => x.t === t)?.andel ?? null;
+    const horisonter = [1, 5, 20];
+    if ((andel(e, 20) ?? 100) < 99.95 || (andel(f, 20) ?? 100) < 99.95) horisonter.push(60);
+    legend.innerHTML = '<span class="leg-stapel" aria-hidden="true"></span>efter <span class="leg-streck" aria-hidden="true"></span>i dag';
+    graf.innerHTML = `<div class="bar-lista bar-lista--likv">${horisonter
+      .map((t) => {
+        const a = andel(f, t);
+        const b = andel(e, t);
+        return stapel({ namn: `Säljbart inom ${dagar(t)}`, varde: b, ref: a, max: 100, text: pe(b, 0), extra: a != null ? `i dag ${pe(a, 0)}` : '', titel: `Inom ${dagar(t)}: ${pe(b, 0)} efter, ${pe(a, 0)} i dag – vid ${tal(L().deltagande, 0)} % av dagsvolymen` });
+      })
+      .join('')}</div>`;
+    const g = D.regler.langsam;
+    const fl = D.regler.agarandel_flagga;
+    const lE = langstAttSalja(true);
+    const lF = langstAttSalja(false);
+    const t = [
+      kpi('dagar till 90 % sålt', d90(e.dagar90), d90(f.dagar90)),
+      kpi('längst att sälja', lE ? `${tal(lE.d, lE.d < 10 ? 1 : 0)} d` : '–', lF ? `${tal(lF.d, lF.d < 10 ? 1 : 0)} d` : null, lE ? esc(lE.namn) : '', lE && lE.d > g ? 'over' : '', `handelsdagar för hela posten; gränsen är ${g}`),
+      kpi(
+        'största ägarandel',
+        e.storstaAgarandel ? pe(e.storstaAgarandel.andel, 2) : '–',
+        f.storstaAgarandel ? pe(f.storstaAgarandel.andel, 2) : null,
+        e.storstaAgarandel ? esc(e.storstaAgarandel.namn) : '',
+        e.storstaAgarandel && e.storstaAgarandel.andel > fl ? 'over' : '',
+        `av bolaget, röster eller kapital; gränsen är ${tal(fl, 0)} %`,
+      ),
+    ];
+    if (e.langsamAndel > 0.05 || f.langsamAndel > 0.05) t.push(kpi(`över ${g} dagar att sälja`, pe(e.langsamAndel), pe(f.langsamAndel), 'av portföljen', e.langsamAndel > 0.05 ? 'over' : ''));
+    if (e.okandLikviditet > 0.05 || f.okandLikviditet > 0.05) t.push(kpi('utan dagsvolym', pe(e.okandLikviditet), pe(f.okandLikviditet), 'av portföljen', e.okandLikviditet > 10 ? 'varn' : ''));
+    text.innerHTML = t.join('');
+  }
+
+  // ---------------------------------------------------------------- risken
+
+  function ritaRisk() {
+    const f = A.fore;
+    const e = A.efter;
+    const ix = pf().riskIndex;
+    const t = [
+      kpi('volatilitet per år', e.vol != null ? pe(e.vol * 100) : '–', f.vol != null ? pe(f.vol * 100) : '–'),
+      kpi('diversifieringskvot', tal(e.divKvot, 2), tal(f.divKvot, 2), '', '', 'Σ w·σ delat med portföljens σ – högre är mer spritt'),
+    ];
+    if (ix) t.push(kpi(`beta mot ${esc(ix)}`, tal(e.beta, 2), tal(f.beta, 2)), kpi('tracking error', e.te != null ? pe(e.te * 100) : '–', f.te != null ? pe(f.te * 100) : '–', '', '', `mot ${ix}${D.risk.index[ix]?.kalla ? ` (${D.risk.index[ix].kalla})` : ''}`));
+    else t.push(kpi('beta och tracking error', '–', null, `serien för ${esc(pf().index ?? 'indexet')} saknas`, 'varn'));
+    if (e.volSkattad > 0.05 || f.volSkattad > 0.05) t.push(kpi('skattad volatilitet', pe(e.volSkattad, 0), pe(f.volSkattad, 0), 'ingen historik – medianen', 'varn', 'andel av aktievikten utan kurshistorik'));
+    $('sim-risktal').innerHTML = t.join('');
+    const lista = e.riskbidrag.filter((x) => x.vikt > 0 || x.andel > 0).slice(0, 10);
+    if (!lista.length) {
+      $('sim-bidrag').innerHTML = '<p class="sim-not">Ingen kurshistorik att räkna risken ur.</p>';
+      return;
+    }
+    const max = Math.max(1, ...lista.map((x) => Math.max(x.andel, x.vikt)));
+    const fMap = new Map(f.riskbidrag.map((x) => [x.id, x]));
+    $('sim-bidrag').innerHTML = `<div class="bar-lista bar-lista--risk">${lista
+      .map((x) => {
+        const kvot = x.vikt > 0 ? x.andel / x.vikt : null;
+        const hog = kvot != null && kvot > 1.5;
+        const idag = fMap.get(x.id);
+        return stapel({
+          namn: esc(x.namn),
+          varde: x.andel,
+          ref: x.vikt,
+          max,
+          text: pe(x.andel),
+          extra: kvot != null ? `<span class="${hog ? 'varn' : 'meta'}">${tal(kvot, 1)}×</span>` : '',
+          klass: hog ? 'bar-rad--varn' : '',
+          titel: `${x.namn}: ${pe(x.andel)} av risken med ${pe(x.vikt)} av vikten – ${tal(kvot, 2)} gånger vikten${idag ? ` (i dag ${pe(idag.andel)} av risken, ${pe(idag.vikt)} av vikten)` : ''}`,
+        });
+      })
+      .join('')}</div>`;
+  }
+
+  // ---------------------------------------------------------------- exponeringarna
+
+  const DIM: [keyof Analys['exponering'], string][] = [
+    ['sektor', 'Sektor'],
+    ['faktorer', 'Faktorer'],
+    ['land', 'Noteringsland'],
+    ['valuta', 'Valuta'],
+    ['storlek', 'Storlek'],
+    ['region', 'Region'],
+    ['korg', 'Korg'],
+    ['vardedrivare', 'Värdedrivare'],
+  ];
+  const EXP_RADER = 6;
+  const utfallda = new Set<string>();
+  function ritaExponering() {
+    $('sim-exp').innerHTML = DIM.map(([k, rubrik]) => {
+      const x = A.exponering[k];
+      const tak = k === 'faktorer' ? D.balans.faktor_tak : undefined;
+      const hela = k === 'faktorer' ? D.namn.faktorer : k === 'vardedrivare' ? D.namn.vardedrivare : undefined;
+      const max = Math.max(1, tak ?? 0, ...x.map((y) => Math.max(y.fore, y.efter)));
+      const visa = utfallda.has(k) ? x : x.slice(0, EXP_RADER);
+      const rader = visa
+        .map((y) => {
+          const d = y.efter - y.fore;
+          const over = tak != null && y.efter > tak;
+          return stapel({
+            namn: esc(y.namn),
+            varde: y.efter,
+            ref: y.fore,
+            max,
+            tak,
+            text: pe(y.efter, 0),
+            extra: Math.abs(d) >= 0.05 ? `<span class="${d > 0 ? 'pos' : 'neg'}">${pp(d)}</span>` : '<span class="meta">±0</span>',
+            klass: over ? 'bar-rad--over' : '',
+            titel: `${hela?.[y.id] ?? y.namn}: ${pe(y.efter)} efter, ${pe(y.fore)} i dag${over ? ` – över taket ${tak} %` : ''}`,
+          });
+        })
+        .join('');
+      const fler = x.length > EXP_RADER ? `<button type="button" class="sim-lank exp-fler" data-exp="${k}">${utfallda.has(k) ? 'Visa färre' : `Visa ${x.length - EXP_RADER} till`}</button>` : '';
+      return `<div class="exp-del"><h3>${rubrik}${tak != null ? ` <span class="exp-tak">tak ${tak} %</span>` : ''}</h3>${x.length ? `<div class="bar-lista bar-lista--exp">${rader}</div>${fler}` : '<p class="meta">Inget angivet.</p>'}</div>`;
+    }).join('');
+  }
+
+  // ---------------------------------------------------------------- stilfaktorerna
+
+  function ritaStil() {
+    $('sim-stil').innerHTML = `<thead><tr><th>Mått</th><th class="num">I dag</th><th class="num">Efter</th><th class="num">Ändring</th><th class="num" title="andelen av aktievikten med värde">Täckning</th></tr></thead><tbody>${STIL.map((s) => {
+      const a = A.fore.stil[s.id];
+      const b2 = A.efter.stil[s.id];
+      const fmt = (x: number | null) => (x == null ? '–' : s.enhet === '%' ? pe(x) : s.enhet === 'mdr' ? `${msekText(x)} mdr` : `${tal(x, 1)}×`);
+      const d = a.varde != null && b2.varde != null ? b2.varde - a.varde : null;
+      return `<tr><td>${s.namn}</td><td class="num siffra">${fmt(a.varde)}</td><td class="num siffra"><b>${fmt(b2.varde)}</b></td><td class="num siffra">${d == null || Math.abs(d) < 0.05 ? '<span class="meta">–</span>' : s.enhet === 'mdr' ? `${pp(d, 0)} mdr` : s.enhet === '%' ? `${pp(d)} pe` : pp(d)}</td><td class="num siffra meta">${pe(b2.tackning, 0)}</td></tr>`;
+    }).join('')}</tbody>`;
+  }
+
+  // ---------------------------------------------------------------- sparade simuleringar och jämförelsen
+
+  function lokala(): Sparad[] {
+    try {
+      const l = JSON.parse(localStorage.getItem(LOKALA) ?? '[]') as Sparad[];
+      return l.filter((x) => !D.sparade.some((s) => s.id === x.id));
+    } catch {
+      return [];
+    }
+  }
+  const sparadeFor = () => [...lokala(), ...D.sparade].filter((s) => s.portfolj === pfId);
+
+  function lageUrSparad(s: Sparad): Lage {
+    const p = pf();
+    const lage = nyttLage(p);
+    const bas = new Set(p.rader.map((r) => r.id));
+    for (const r of p.rader) if (r.slag !== 'rest') lage.mal[r.id] = 0;
+    for (const [id, v] of Object.entries(s.vikter)) {
+      if (id === 'rest') continue;
+      lage.mal[id] = v;
+      if (!bas.has(id) && D.kandidater.some((k) => k.id === id)) lage.tillagda.push(id);
+    }
+    lage.nya = (s.nya ?? []).filter((n) => !bas.has(n.id) && !D.kandidater.some((k) => k.id === n.id));
+    for (const n of s.nya ?? []) if (D.kandidater.some((k) => k.id === n.id) && !bas.has(n.id) && !lage.tillagda.includes(n.id)) lage.tillagda.push(n.id);
+    const inst = s.installningar ?? {};
+    // Storleken: den faktiska portföljens om simuleringen sparades med den (då gäller dagens värde), annars värdet som sparades.
+    if (typeof inst.storlek_msek === 'number') {
+      if (inst.varde === 'faktiskt' && p.faktiskt) lage.vardeLage = 'faktiskt';
+      else {
+        lage.storlek = inst.storlek_msek;
+        lage.vardeLage = 'eget';
+        lage.vardeValt = true;
+      }
+    }
+    if (typeof inst.deltagande === 'number') lage.deltagande = inst.deltagande;
+    if (inst.adv_bas === '20' || inst.adv_bas === '60' || inst.adv_bas === 'lagsta') lage.advBas = inst.adv_bas;
+    if (inst.ordning === 'salj-forst' || inst.ordning === 'parallellt') lage.ordning = inst.ordning;
+    if (finns(s.rest)) {
+      lage.kassaTar = false;
+      lage.mal.rest = s.rest;
+    }
+    lage.importerat = { ...L().importerat };
+    lage.jamfor = L().jamfor;
+    return lage;
+  }
+
+  function ritaSparade() {
+    const lista = sparadeFor();
+    const valda = new Set(L().jamfor);
+    $('sim-sparade').innerHTML = lista.length
+      ? `<h3 class="sim-sparade-rubrik">Sparade simuleringar i ${esc(pf().namn)}</h3><ul class="sim-sparad-lista">${lista
+          .map((s) => {
+            const sk = s.skugga;
+            const diff = sk && sk.simulering != null && sk.portfoljen != null ? sk.simulering - sk.portfoljen : null;
+            const skText = sk
+              ? sk.dagar < 3
+                ? '<span class="meta">Skuggportföljen: för tidigt att säga.</span>'
+                : `Skuggportföljen sedan ${esc(s.datum)} (${dagar(sk.dagar)}): simuleringen ${pp(sk.simulering)} %, portföljen som den var ${pp(sk.portfoljen)} %${sk.index != null ? `, index ${pp(sk.index)} %` : ''} – <b class="${diff != null && diff >= 0 ? 'pos' : 'neg'}">${diff != null ? `${pp(diff)} procentenheter` : '–'}</b>${sk.tackning < 95 ? ` <span class="meta">(täcker ${sk.tackning} %)</span>` : ''}.`
+              : s.lokal
+                ? '<span class="meta">Sparad nyss – syns i dagboken och följs upp när sajten byggts om.</span>'
+                : '';
+            const sm = s.sammanfattning ?? {};
+            const nyck = [
+              finns(sm.omsattning) ? `omsättning ${pe(sm.omsattning)}` : '',
+              finns(sm.vol_fore) && finns(sm.vol_efter) ? `vol ${pe(sm.vol_fore)} → ${pe(sm.vol_efter)}` : '',
+              finns(sm.uppsida_efter) ? `uppsida ${pe(sm.uppsida_efter, 0)}` : '',
+              finns(sm.dagar) ? dagar(sm.dagar).replace('dag', 'handelsdag') : '',
+            ].filter(Boolean).join(' · ');
+            return `<li><div class="sparad-huvud"><b>${esc(s.namn)}</b> <span class="meta">${esc(s.datum)}</span> <button type="button" class="radknapp radknapp--tyst radknapp--liten" data-ladda="${esc(s.id)}" title="Gör den sparade simuleringen till utkastet">Ladda</button> <a class="liten-text" href="${esc(s.href)}">i dagboken</a> <label class="sparad-jamfor"><input type="checkbox" data-jamfor="${esc(s.id)}" ${valda.has(s.id) ? 'checked' : ''}/> jämför</label></div>${nyck ? `<div class="meta liten-text">${nyck}</div>` : ''}${s.text ? `<div class="sparad-text">${esc(s.text)}</div>` : ''}${skText ? `<div class="liten-text">${skText}</div>` : ''}</li>`;
+          })
+          .join('')}</ul>`
+      : '<p class="sim-tom">Inga sparade simuleringar för den här portföljen än.</p>';
+    ritaJamforelse();
+  }
+
+  function ritaJamforelse() {
+    const valda = sparadeFor().filter((s) => L().jamfor.includes(s.id)).slice(0, 3);
+    const ram = $('sim-jamfor-ram');
+    if (!valda.length) {
+      ram.hidden = true;
+      return;
+    }
+    ram.hidden = false;
+    const kol: { namn: string; a: Analys }[] = [{ namn: 'Utkastet nu', a: A }];
+    for (const s of valda) {
+      const lage = lageUrSparad(s);
+      const rs = rader(lage);
+      kol.push({ namn: s.namn, a: analysera(rs, malvikter(rs, lage), installningar(lage), D.risk, NAMN) });
+    }
+    const rader2: [string, (a: Analys) => string][] = [
+      ['Innehav', (a) => String(a.efter.antal)],
+      ['Effektivt antal', (a) => tal(a.efter.nEff)],
+      ['De fem största', (a) => pe(a.efter.topp5)],
+      ['Volatilitet', (a) => (a.efter.vol != null ? pe(a.efter.vol * 100) : '–')],
+      ['Beta', (a) => tal(a.efter.beta, 2)],
+      ['Tracking error', (a) => (a.efter.te != null ? pe(a.efter.te * 100) : '–')],
+      ['Vägd uppsida', (a) => pe(a.efter.uppsida, 0)],
+      ['Vägd poäng', (a) => tal(a.efter.poang)],
+      ['Dagar till 90 % likvidt', (a) => d90(a.efter.dagar90)],
+      ['Omsättning', (a) => pe(a.omsattning)],
+      ['Handelsdagar', (a) => (a.plan.dagar ? String(a.plan.dagar) : '–')],
+      ['Kostnad', (a) => (a.kostnadBp != null ? `${bpText(a.kostnadBp)} bp` : '–')],
+      ['Regler över gränsen', (a) => String(a.kontroller.filter((k) => k.efter === 'over').length)],
+    ];
+    $('sim-jamfor').innerHTML = `<thead><tr><th>Efter omviktningen</th>${kol.map((k) => `<th class="num">${esc(k.namn)}</th>`).join('')}</tr></thead><tbody>${rader2
+      .map(([namn, f]) => `<tr><td>${namn}</td>${kol.map((k) => `<td class="num siffra">${f(k.a)}</td>`).join('')}</tr>`)
+      .join('')}</tbody>`;
+  }
+
+  async function spara(e: Event) {
+    e.preventDefault();
+    const form = $<HTMLFormElement>('spara-form');
+    const f = new FormData(form);
+    const namn = String(f.get('namn') ?? '').trim();
+    const text = String(f.get('text') ?? '').trim();
+    const status = $('spara-status');
+    if (!namn) {
+      status.textContent = 'Ge simuleringen ett namn.';
+      return;
+    }
+    if (Math.abs(A.summaMal - 100) >= 0.05) {
+      status.textContent = 'Målvikterna summerar inte till 100 % – rätta det först.';
+      return;
+    }
+    const vikter: Record<string, number> = {};
+    for (const r of RS) if (r.slag !== 'rest' && (MAL[r.id] ?? 0) > 0) vikter[r.id] = Math.round(MAL[r.id] * 100) / 100;
+    const nu: Record<string, number> = {};
+    for (const r of RS) if (r.slag !== 'rest' && r.vikt > 0) nu[r.id] = Math.round(r.vikt * 100) / 100;
+    const rest = Math.round((MAL.rest ?? 0) * 100) / 100;
+    // De nya bolagen (ifyllda här) sparas med det jag fyllt i; kandidaterna på sajten räcker med id:t i vikterna.
+    const nya = L().nya.filter((n) => (MAL[n.id] ?? 0) > 0);
+    const sm = {
+      omsattning: round1(A.omsattning),
+      vol_fore: A.fore.vol != null ? round1(A.fore.vol * 100) : null,
+      vol_efter: A.efter.vol != null ? round1(A.efter.vol * 100) : null,
+      te_fore: A.fore.te != null ? round1(A.fore.te * 100) : null,
+      te_efter: A.efter.te != null ? round1(A.efter.te * 100) : null,
+      uppsida_fore: A.fore.uppsida != null ? round1(A.fore.uppsida) : null,
+      uppsida_efter: A.efter.uppsida != null ? round1(A.efter.uppsida) : null,
+      dagar: A.plan.dagar,
+      kostnad_bp: A.kostnadBp != null ? Math.round(A.kostnadBp * 10) / 10 : null,
+    };
+    const medStorlek = f.get('storlek') === 'on';
+    const st = storlekNu();
+    const inst = {
+      ...(medStorlek && finns(st) ? { storlek_msek: st, ...(pf().faktiskt ? { varde: egetVarde() ? 'eget' : 'faktiskt' } : {}) } : {}),
+      deltagande: L().deltagande,
+      adv_bas: L().advBas,
+      ordning: L().ordning,
+    };
+    const knapp = $<HTMLButtonElement>('spara-knapp');
+    knapp.disabled = true;
+    status.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'simulering',
+          datum: D.idag,
+          portfolj: pfId,
+          namn,
+          ...(text ? { text } : {}),
+          vikter,
+          nu,
+          rest,
+          nya,
+          installningar: inst,
+          sammanfattning: sm,
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const ny: Sparad = {
+        id: j.id ?? `lokal-${Date.now()}`,
+        datum: D.idag,
+        skriven: new Date().toISOString(),
+        portfolj: pfId,
+        namn,
+        text,
+        vikter,
+        nu,
+        rest,
+        nya,
+        installningar: inst,
+        sammanfattning: sm,
+        href: j.id ? `/dagbok/#${j.id}` : '/dagbok/',
+        skugga: null,
+        lokal: true,
+      };
+      try {
+        const l = JSON.parse(localStorage.getItem(LOKALA) ?? '[]') as Sparad[];
+        l.unshift(ny);
+        localStorage.setItem(LOKALA, JSON.stringify(l.slice(0, 30)));
+      } catch {
+        /* privat läge */
+      }
+      status.textContent = `Sparad i dagboken kl. ${j.klockslag ?? ''}.`;
+      form.reset();
+      ritaSparade();
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+    } finally {
+      knapp.disabled = false;
+    }
+  }
+  const round1 = (x: number) => Math.round(x * 10) / 10;
+
+  // ---------------------------------------------------------------- inklistrad volym
+
+  function lasImport() {
+    const text = $<HTMLTextAreaElement>('import-text').value.trim();
+    const status = $('import-status');
+    if (!text) {
+      status.textContent = 'Klistra in en tabell först.';
+      return;
+    }
+    const rader2 = text.split(/\r?\n/).filter((r) => r.trim());
+    const sep = rader2[0].includes('\t') ? '\t' : rader2[0].includes(';') ? ';' : ',';
+    const huvud = rader2[0].split(sep).map((h) => h.trim().toLowerCase());
+    const kol = (re: RegExp) => huvud.findIndex((h) => re.test(h));
+    const iNyckel = [kol(/^(id|ticker|kortnamn|symbol)/), kol(/(namn|bolag|name|security)/)].filter((i) => i >= 0);
+    const iAdv = kol(/(adv|omsättning|oms|turnover|volume|volym)/);
+    const iBv = kol(/(börsvärde|borsvarde|market ?cap|mcap|cur_mkt_cap)/);
+    if (!iNyckel.length || (iAdv < 0 && iBv < 0)) {
+      status.textContent = 'Hittade inte kolumnerna – rubriker som Ticker, ADV MSEK och Börsvärde MSEK behövs.';
+      return;
+    }
+    const alla = [...pf().rader, ...D.kandidater, ...L().nya.map(nyRad)];
+    const norm = (s: string) => s.toLowerCase().replace(/\s+(equity|us|ss|ln|gy|fp|na|sw|jp|jt|ct|cn|id|im|bz)\b/g, '').replace(/[^a-z0-9åäö]/g, '');
+    let n = 0;
+    const missar: string[] = [];
+    for (const rad of rader2.slice(1)) {
+      const c = rad.split(sep).map((x) => x.trim());
+      const nycklar = iNyckel.map((i) => norm(c[i] ?? '')).filter(Boolean);
+      const r = alla.find((x) => nycklar.some((k) => k === norm(x.id) || k === norm(x.ticker) || k === norm(x.namn)));
+      if (!r) {
+        if (nycklar[0]) missar.push(c[iNyckel[0]]);
+        continue;
+      }
+      const adv = iAdv >= 0 ? lasTal(c[iAdv]) : null;
+      const bv = iBv >= 0 ? lasTal(c[iBv]) : null;
+      if (!finns(adv) && !finns(bv)) continue;
+      L().importerat[r.id] = { ...(L().importerat[r.id] ?? {}), ...(finns(adv) ? { adv } : {}), ...(finns(bv) ? { borsvarde: bv } : {}) };
+      n++;
+    }
+    status.textContent = `${n} bolag inlästa${missar.length ? `; hittades inte: ${missar.slice(0, 8).join(', ')}${missar.length > 8 ? ' …' : ''}` : ''}.`;
+    sparaLager();
+    allt(true);
+  }
+
+  // ---------------------------------------------------------------- inställningarna och händelserna
+
+  /** Portföljens värde överst: det faktiska med knappen för ett annat värde, eller fältet för det egna – och raden ovanför
+   *  tabellen som säger att sidan räknar med ett annat värde än det faktiska. */
+  function ritaVarde(skrivFaltet = false) {
+    const l = L();
+    const p = pf();
+    const eget = egetVarde(l, p);
+    const s = storlekNu(l, p);
+    const inp = $<HTMLInputElement>('inst-storlek');
+    if (skrivFaltet || document.activeElement !== inp) inp.value = finns(l.storlek) ? tal(l.storlek, l.storlek < 100 ? 1 : 0) : '';
+    $('varde-falt').hidden = !eget;
+    const fak = $('varde-faktiskt');
+    fak.hidden = eget;
+    fak.innerHTML = p.faktiskt ? `<span class="siffra">${msekText(p.faktiskt.varde)} MSEK</span>` : '';
+    fak.title = p.faktiskt ? 'Den faktiska portföljen: antal aktier × senaste kursen' : '';
+    const knapp = $<HTMLButtonElement>('varde-byt');
+    knapp.hidden = !p.faktiskt;
+    knapp.textContent = eget ? 'Faktiskt värde' : 'Annat värde';
+    knapp.title = eget
+      ? `Tillbaka till den faktiska portföljens värde${p.faktiskt ? `, ${msekText(p.faktiskt.varde)} MSEK` : ''}`
+      : 'Räkna med ett annat portföljvärde – samma vikter i en större eller mindre portfölj';
+    const hypo = $('sim-hypo');
+    const visa = Boolean(p.faktiskt && eget && s);
+    hypo.hidden = !visa;
+    if (visa) {
+      const k = s! / p.faktiskt!.varde;
+      const ganger = k >= 1 ? `${tal(k, k < 10 ? 1 : 0)} gånger det faktiska` : `${tal(1 / k, 1 / k < 10 ? 1 : 0)} gånger mindre än det faktiska`;
+      hypo.innerHTML = `Räknar med <b>${msekText(s)} MSEK</b> – ${ganger} (${msekText(p.faktiskt!.varde)} MSEK). <i>Dagar hela</i> och <i>Ägarandel</i> visar om samma bolag går att äga i den storleken. <button type="button" class="radknapp radknapp--tyst radknapp--liten" data-varde="faktiskt">Faktiskt värde</button>`;
+    }
+  }
+
+  function visaInstallningar() {
+    const l = L();
+    ritaVarde(true);
+    $<HTMLInputElement>('inst-deltagande').value = tal(l.deltagande, l.deltagande % 1 ? 1 : 0);
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="advbas"]')) r.checked = r.value === l.advBas;
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="ordning"]')) r.checked = r.value === l.ordning;
+    $<HTMLInputElement>('inst-kassa-tar').checked = l.kassaTar;
+    $('kassa-etikett').textContent = pf().restEtikett;
+    $('kassa-tar-text').textContent = 'tar skillnaden';
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.sim-flik')) b.setAttribute('aria-selected', b.dataset.pf === pfId ? 'true' : 'false');
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-portfoljval] [data-pf]')) a.setAttribute('aria-current', String(a.dataset.pf === pfId));
+    const p = pf();
+    const f = p.faktiskt;
+    // Underlaget i en rad: när antalet, kurserna och dagsvolymen är från – och det som saknas.
+    const delar: string[] = [];
+    if (f) delar.push(`antal aktier ${dagKort(f.antalPer)}${f.affarer ? ` och ${f.affarer} ${f.affarer === 1 ? 'affär' : 'affärer'} efter` : ''}`);
+    if (f && f.kassa !== 0) delar.push(`kassan ${msekText(f.kassa)} MSEK${f.kassaPer ? ` ${dagKort(f.kassaPer)}` : ''}`);
+    if (f && f.fonder > 0) delar.push(`fonderna ${msekText(f.fonder)} MSEK${f.fonderPer ? ` ${dagKort(f.fonderPer)}` : ''}`);
+    else if (p.per && !(f && f.kassa !== 0)) delar.push(`vikter ${dagKort(p.per)}`);
+    const kd = f?.kursDatum ?? D.kursDatum;
+    if (kd && kd === D.likviditetDatum) delar.push(`kurser och dagsvolym ${dagKort(kd)}`);
+    else {
+      if (kd) delar.push(`kurser ${dagKort(kd)}`);
+      delar.push(D.likviditetDatum ? `dagsvolym ${dagKort(D.likviditetDatum)}` : 'dagsvolymen inte hämtad än (kursjobbet, delen likviditet)');
+    }
+    const forsta = delar.join(', ');
+    $('sim-status').textContent = [
+      forsta ? `${forsta.charAt(0).toUpperCase()}${forsta.slice(1)}.` : '',
+      f && f.okanda.length ? `Affärer i ${f.okanda.join(', ')} efter depåbilden finns inte i portföljfilen och räknas inte.` : '',
+      p.faktisktSaknas ? `Det faktiska värdet går inte att räkna: ${p.faktisktSaknas}` : '',
+      p.riskIndex ? '' : `Serien för ${p.index ?? 'indexet'} saknas – beta och tracking error visas när den finns.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const ags = new Set(p.rader.map((r) => r.id));
+    $('lagg-lista').innerHTML = D.kandidater
+      .filter((k) => !ags.has(k.id) && !l.tillagda.includes(k.id))
+      .map((k) => `<option value="${esc(k.namn)}">${esc(k.kalla ?? '')}${finns(k.uppsida) ? ` · uppsida ${pe(k.uppsida, 0)}` : ''}</option>`)
+      .join('');
+  }
+
+  function allt(nyTabell = false) {
+    rakna();
+    ritaVarde();
+    if (nyTabell) ritaTabell();
+    uppdateraTabell();
+    ritaVarningar();
+    ritaNyckeltal();
+    ritaKontroller();
+    ritaAffarer();
+    ritaPlan();
+    ritaLikviditet();
+    ritaRisk();
+    ritaExponering();
+    ritaStil();
+    ritaJamforelse();
+    ritaForslag();
+  }
+  let timer: number | undefined;
+  const snart = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => allt(false), 120);
+  };
+
+  function bytPortfolj(id: string) {
+    pfId = id;
+    const u = new URL(location.href);
+    u.searchParams.set('portfolj', id);
+    u.searchParams.delete('scenario');
+    history.replaceState(null, '', u);
+    // Samma val i portföljväljaren under menyn och på de andra portföljsidorna.
+    try {
+      localStorage.setItem('noterat-portfolj', id);
+    } catch {
+      /* privat läge */
+    }
+    visaInstallningar();
+    allt(true);
+    ritaSparade();
+    visaUtkast();
+  }
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.sim-flik')) b.addEventListener('click', () => bytPortfolj(b.dataset.pf!));
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-portfoljval] [data-pf]'))
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || !pfIdn.includes(a.dataset.pf ?? '')) return;
+      e.preventDefault();
+      bytPortfolj(a.dataset.pf!);
+    });
+
+  $('sim-rader').addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.matches('input.mal')) {
+      const x = lasTal(t.value);
+      const id = t.dataset.id!;
+      if (x == null) delete L().mal[id];
+      else L().mal[id] = Math.max(0, Math.min(100, x));
+      sparaLager();
+      snart();
+    } else if (t.matches('input.adv-in')) {
+      const x = lasTal(t.value);
+      const id = t.dataset.id!;
+      if (x == null || x <= 0) delete L().importerat[id];
+      else L().importerat[id] = { ...(L().importerat[id] ?? {}), adv: x };
+      sparaLager();
+      snart();
+    }
+  });
+  $('sim-rader').addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.matches('input.adv-in') && L().importerat[t.dataset.id!]?.adv) allt(true);
+  });
+  $('sim-rader').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.rad-knapp');
+    if (!b) return;
+    const sattIn = (id: string, v: number | null) => {
+      if (v == null) delete L().mal[id];
+      else L().mal[id] = v;
+      const inp = document.querySelector<HTMLInputElement>(`input.mal[data-id="${CSS.escape(id)}"]`);
+      if (inp) inp.value = viktText(v == null ? (RS.find((r) => r.id === id)?.vikt ?? 0) : v);
+    };
+    if (b.dataset.regel) {
+      const rv = A.regelvikt[b.dataset.regel];
+      if (finns(rv)) sattIn(b.dataset.regel, rv);
+    } else if (b.dataset.noll) sattIn(b.dataset.noll, 0);
+    else if (b.dataset.ater) sattIn(b.dataset.ater, null);
+    else if (b.dataset.bort) {
+      const id = b.dataset.bort;
+      L().tillagda = L().tillagda.filter((x) => x !== id);
+      L().nya = L().nya.filter((x) => x.id !== id);
+      delete L().mal[id];
+      delete L().importerat[id];
+      sparaLager();
+      visaInstallningar();
+      allt(true);
+      return;
+    }
+    sparaLager();
+    allt(false);
+  });
+
+  $('inst-storlek').addEventListener('input', (e) => {
+    const x = lasTal((e.target as HTMLInputElement).value);
+    L().storlek = x != null && x > 0 ? x : null;
+    if (pf().faktiskt) {
+      L().vardeLage = 'eget';
+      L().vardeValt = true;
+    }
+    sparaLager();
+    snart();
+  });
+  /** Byt mellan det faktiska värdet och ett eget – fältet fylls med det faktiska första gången. */
+  function bytVarde(till: 'faktiskt' | 'eget') {
+    const l = L();
+    const p = pf();
+    if (!p.faktiskt) return;
+    l.vardeLage = till;
+    l.vardeValt = till === 'eget';
+    // Första gången (eller med ett gammalt värde från innan portföljen fick antal aktier) fylls fältet med det faktiska.
+    if (till === 'eget' && !finns(l.storlek)) l.storlek = Math.round(p.faktiskt.varde * 10) / 10;
+    sparaLager();
+    ritaVarde(true);
+    allt(false);
+    if (till === 'eget') {
+      const inp = $<HTMLInputElement>('inst-storlek');
+      inp.focus();
+      inp.select();
+    }
+  }
+  $('varde-byt').addEventListener('click', () => bytVarde(egetVarde() ? 'faktiskt' : 'eget'));
+  $('sim-hypo').addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-varde]')) bytVarde('faktiskt');
+  });
+  // Sortering: ett tryck på en rubrik sorterar (siffror störst först, namn i bokstavsordning), ett till vänder.
+  $('sim-huvud').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-sort]');
+    if (!b) return;
+    const kol = KOLUMNER.find((k) => k.id === b.dataset.sort);
+    if (!kol) return;
+    sortering = sortering?.kol === kol.id ? { kol: kol.id, fallande: !sortering.fallande } : { kol: kol.id, fallande: Boolean(kol.num) };
+    try {
+      localStorage.setItem(SORT_NYCKEL, JSON.stringify(sortering));
+    } catch {
+      /* privat läge */
+    }
+    ritaTabell();
+    uppdateraTabell();
+    $('sim-huvud').querySelector<HTMLButtonElement>(`button[data-sort="${kol.id}"]`)?.focus();
+  });
+  document.querySelector('.sim-plan-val')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-planvy]');
+    if (!b) return;
+    planVy = b.dataset.planvy === 'matris' ? 'matris' : 'order';
+    try {
+      localStorage.setItem(PLANVY_NYCKEL, planVy);
+    } catch {
+      /* privat läge */
+    }
+    ritaPlan();
+  });
+  $('plan-mer').addEventListener('click', () => {
+    planAlla = !planAlla;
+    ritaPlan();
+  });
+  $('sim-exp').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-exp]');
+    if (!b) return;
+    const k = b.dataset.exp!;
+    if (utfallda.has(k)) utfallda.delete(k);
+    else utfallda.add(k);
+    ritaExponering();
+    $('sim-exp').querySelector<HTMLButtonElement>(`button[data-exp="${k}"]`)?.focus();
+  });
+  // Metoden är hopfälld längst ner; en länk dit (#metod) fäller ut den.
+  const oppnaMetod = () => {
+    if (location.hash === '#metod') ($('metod') as HTMLDetailsElement).open = true;
+  };
+  window.addEventListener('hashchange', oppnaMetod);
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="#metod"]')) a.addEventListener('click', () => (($('metod') as HTMLDetailsElement).open = true));
+  oppnaMetod();
+  // Det som inte hunnit sparas på sajten skickas när sidan lämnas.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && smutsiga.size) void sparaServer(true);
+  });
+  $('inst-deltagande').addEventListener('input', (e) => {
+    const x = lasTal((e.target as HTMLInputElement).value);
+    if (x != null && x > 0 && x <= 100) {
+      L().deltagande = x;
+      sparaLager();
+      snart();
+    }
+  });
+  $('sim-inst').addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name === 'advbas') L().advBas = t.value as Lage['advBas'];
+    else if (t.name === 'ordning') L().ordning = t.value as Lage['ordning'];
+    else if (t.id === 'inst-kassa-tar') {
+      L().kassaTar = t.checked;
+      if (!t.checked) L().mal.rest = MAL.rest;
+    } else return;
+    sparaLager();
+    allt(false);
+  });
+
+  $('knapp-aterstall').addEventListener('click', () => {
+    if (!confirm('Återställa alla målvikter till dagens och ta bort de tillagda bolagen?')) return;
+    const l = L();
+    l.mal = {};
+    l.tillagda = [];
+    l.nya = [];
+    l.kassaTar = true;
+    sparaLager();
+    visaInstallningar();
+    allt(true);
+  });
+  $('knapp-regel').addEventListener('click', () => {
+    // Två varv: regelvikten beror på vilka som ägs, så ett andra varv stabiliserar.
+    for (let i = 0; i < 2; i++) {
+      for (const r of RS) if (r.slag !== 'rest' && finns(A.regelvikt[r.id])) L().mal[r.id] = A.regelvikt[r.id]!;
+      rakna();
+    }
+    sparaLager();
+    allt(true);
+  });
+  $('knapp-normera').addEventListener('click', () => {
+    const rest = L().kassaTar ? pf().rader.find((r) => r.slag === 'rest')!.vikt : (MAL.rest ?? 0);
+    const aktier = RS.filter((r) => r.slag !== 'rest');
+    const s = aktier.reduce((x, r) => x + (MAL[r.id] ?? 0), 0);
+    if (s <= 0) return;
+    const k = (100 - rest) / s;
+    for (const r of aktier) L().mal[r.id] = Math.round((MAL[r.id] ?? 0) * k * 100) / 100;
+    sparaLager();
+    allt(true);
+  });
+
+  function laggTill() {
+    const inp = $<HTMLInputElement>('lagg-sok');
+    const v = inp.value.trim().toLowerCase();
+    if (!v) return;
+    const k = D.kandidater.find((x) => x.namn.toLowerCase() === v || x.id === v || x.ticker.toLowerCase() === v) ?? D.kandidater.find((x) => x.namn.toLowerCase().startsWith(v));
+    if (!k) {
+      $('ny-form').hidden = false;
+      $('ny-form').querySelector<HTMLInputElement>('input[name="namn"]')!.value = inp.value.trim();
+      $('ny-status').textContent = 'Bolaget finns inte bland kandidaterna – fyll i det du vet.';
+      return;
+    }
+    if (pf().rader.some((r) => r.id === k.id)) {
+      inp.value = '';
+      return;
+    }
+    if (!L().tillagda.includes(k.id)) L().tillagda.push(k.id);
+    if (!finns(L().mal[k.id])) L().mal[k.id] = D.modell.golv;
+    inp.value = '';
+    sparaLager();
+    visaInstallningar();
+    allt(true);
+  }
+  $('lagg-knapp').addEventListener('click', laggTill);
+  $('lagg-sok').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      laggTill();
+    }
+  });
+  $('ny-knapp').addEventListener('click', () => {
+    $('ny-form').hidden = false;
+    $('ny-form').querySelector<HTMLInputElement>('input[name="namn"]')!.focus();
+  });
+  $('ny-avbryt').addEventListener('click', () => {
+    $('ny-form').hidden = true;
+  });
+  $('ny-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target as HTMLFormElement);
+    const namn = String(f.get('namn') ?? '').trim();
+    if (!namn) return;
+    let id = slug(namn);
+    const upptagna = new Set([...pf().rader.map((r) => r.id), ...L().nya.map((n) => n.id), ...D.kandidater.map((k) => k.id)]);
+    let i = 2;
+    const bas = id;
+    while (upptagna.has(id)) id = `${bas}-${i++}`;
+    const s = (k: string) => String(f.get(k) ?? '').trim();
+    const nr = (k: string) => {
+      const x = lasTal(s(k));
+      return x != null && x > 0 ? x : undefined;
+    };
+    const heltal15 = (k: string) => {
+      const x = Number(s(k));
+      return Number.isInteger(x) && x >= 1 && x <= 5 ? x : undefined;
+    };
+    const ny: Ny = {
+      id,
+      namn,
+      ...(s('ticker') ? { ticker: s('ticker').toUpperCase().replace(/\s+/g, '-') } : {}),
+      ...(s('sektor') ? { sektor: s('sektor') } : {}),
+      ...(s('land') ? { land: s('land') } : {}),
+      valuta: s('valuta') || 'SEK',
+      ...(nr('kurs') ? { kurs: nr('kurs') } : {}),
+      ...(nr('malkurs') ? { malkurs: nr('malkurs') } : {}),
+      ...(nr('adv') ? { adv_msek: nr('adv') } : {}),
+      ...(nr('borsvarde') ? { borsvarde_msek: nr('borsvarde') } : {}),
+      ...(nr('vol') ? { vol: nr('vol') } : {}),
+      ...(heltal15('overtygelse') ? { overtygelse: heltal15('overtygelse') } : {}),
+      ...(heltal15('risk_reward') ? { risk_reward: heltal15('risk_reward') } : {}),
+    };
+    L().nya.push(ny);
+    L().mal[id] = D.modell.golv;
+    (e.target as HTMLFormElement).reset();
+    $('ny-form').hidden = true;
+    sparaLager();
+    allt(true);
+  });
+
+
+  // ---------------------------------------------------------------- Förslaget: simuleringen som ett dokument att dela
+
+  const MAN_LANG = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+  const dagText = (isoDag: string | null) => (isoDag ? `${Number(isoDag.slice(8, 10))} ${MAN_LANG[Number(isoDag.slice(5, 7)) - 1]} ${isoDag.slice(0, 4)}` : '–');
+  const FL = (): ForslagLage => (L().forslag ??= {});
+  /** Bilagorna som går att välja: materialet för bolagen med en affär, i affärernas ordning. */
+  const forslagsMaterial = () => A.affarer.flatMap((a) => (D.material[a.id] ?? []).map((m) => ({ ...m, bolag: a.namn })));
+
+  /** Det dokumentet visar – allt ur simuleringen som den står nu, och mina ord som jag skrev dem. */
+  function forslagIn(): ForslagIn {
+    const l = L();
+    const p = pf();
+    const fo = l.forslag ?? {};
+    const st = storlekNu();
+    const f = A.fore;
+    const e = A.efter;
+    const ix = p.riskIndex;
+    const valda = new Set(fo.bilagor ?? []);
+    const affarer = A.affarer.map((a) => {
+      const r = RS.find((x) => x.id === a.id);
+      return {
+        id: a.id,
+        namn: a.namn,
+        ticker: r?.ticker ?? '',
+        riktning: a.riktning,
+        atgard: ATGARD(a),
+        fran: pe(a.fran, 2),
+        till: pe(a.till, 2),
+        delta: pp(a.delta, 2),
+        belopp: finns(a.msek) ? belopp(Math.abs(a.msek)) : '–',
+        aktier: finns(a.aktier) ? heltal(Math.abs(a.aktier)) : '–',
+        dagar: finns(a.dagar) ? tal(a.dagar, a.dagar < 10 ? 1 : 0) : '–',
+        varfor: (fo.varfor?.[a.id] ?? '').trim(),
+      };
+    });
+    const delar: string[] = [];
+    if (A.affarer.length) {
+      delar.push(`${A.affarer.length} ${A.affarer.length === 1 ? 'affär' : 'affärer'}`);
+      delar.push(finns(st) ? `köp ${belopp((A.kop / 100) * st)} ${enhet()}, sälj ${belopp((A.salj / 100) * st)} ${enhet()}` : `köp ${pe(A.kop)}, sälj ${pe(A.salj)}`);
+      delar.push(`omsättning ${pe(A.omsattning)} av portföljen`);
+      if (A.plan.dagar) delar.push(`omkring ${dagar(A.plan.dagar).replace('dag', 'handelsdag')} vid ${tal(l.deltagande, 0)} % av dagsvolymen`);
+      if (A.kostnadMsek != null && A.kostnadBp != null) delar.push(`uppskattad kostnad ${belopp(A.kostnadMsek)} ${enhet()} (${bpText(A.kostnadBp)} baspunkter av det som handlas)`);
+    }
+    const nyckeltal: ForslagIn['nyckeltal'] = [
+      { namn: 'Antal innehav', fore: String(f.antal), efter: String(e.antal) },
+      { namn: 'Största innehavet', fore: f.storsta ? `${f.storsta.namn} ${pe(f.storsta.vikt)}` : '–', efter: e.storsta ? `${e.storsta.namn} ${pe(e.storsta.vikt)}` : '–' },
+      { namn: 'De fem största', fore: pe(f.topp5), efter: pe(e.topp5) },
+      { namn: 'De tio största', fore: pe(f.topp10), efter: pe(e.topp10) },
+      { namn: 'Effektivt antal innehav', fore: tal(f.nEff), efter: tal(e.nEff) },
+      { namn: p.restNamn, fore: pe(A.rest.fore, 2), efter: pe(A.rest.efter, 2) },
+      { namn: 'Volatilitet per år', fore: f.vol != null ? pe(f.vol * 100) : '–', efter: e.vol != null ? pe(e.vol * 100) : '–' },
+    ];
+    if (ix)
+      nyckeltal.push(
+        { namn: `Beta mot ${ix}`, fore: tal(f.beta, 2), efter: tal(e.beta, 2) },
+        { namn: `Tracking error mot ${ix}`, fore: f.te != null ? pe(f.te * 100) : '–', efter: e.te != null ? pe(e.te * 100) : '–' },
+      );
+    if (finns(st)) nyckeltal.push({ namn: 'Handelsdagar till 90 % sålt', fore: d90(f.dagar90), efter: d90(e.dagar90), not: `vid ${tal(l.deltagande, 0)} % av dagsvolymen` });
+    if (e.uppsidaTackning >= 50 && f.uppsidaTackning >= 50)
+      nyckeltal.push({ namn: 'Vägd uppsida mot mina målkurser', fore: pe(f.uppsida, 0), efter: pe(e.uppsida, 0), not: `täcker ${pe(e.uppsidaTackning, 0)} av vikten` });
+
+    const matta = A.kontroller.filter((k) => k.efter !== 'na');
+    const regler = matta
+      .map((k) => ({ k, s: visad(k, 'efter') }))
+      .filter((x) => x.s === 'over' || x.s === 'varning' || x.s === 'nara')
+      .sort((a, b) => STATUS_ORDNING[a.s] - STATUS_ORDNING[b.s])
+      .map(({ k, s }) => {
+        const m = k.marginal;
+        const ord = (val: 'fore' | 'efter') => (m ? `${iEnhet(m, m[val])}${avstand(m, val) ? `, ${avstand(m, val)}` : ''}` : visad(k, val) === 'nara' ? 'nära gränsen' : STATUS_ORD[k[val]]);
+        return { namn: k.namn, text: k.text, fore: ord('fore'), efter: ord('efter'), niva: s as 'over' | 'varning' | 'nara' };
+      });
+    const brott = regler.filter((r) => r.niva !== 'nara').length;
+    const reglerText = !matta.length
+      ? ''
+      : !regler.length
+        ? `Alla ${matta.length} regler som mäts hålls efter affärerna${p.ucits ? ' – bland dem UCITS 5/10/40' : ''}.`
+        : brott
+          ? `Efter affärerna hålls ${matta.length - brott} av ${matta.length} regler${p.ucits ? ' (bland dem UCITS 5/10/40)' : ''}. Det som inte hålls eller ligger nära gränsen:`
+          : `Alla ${matta.length} regler hålls efter affärerna${p.ucits ? ' (bland dem UCITS 5/10/40)' : ''}, men dessa ligger nära gränsen:`;
+
+    const vikter = RS.filter((r) => r.slag !== 'rest' && (r.vikt > 0 || (MAL[r.id] ?? 0) > 0))
+      .sort((a, b) => (MAL[b.id] ?? 0) - (MAL[a.id] ?? 0) || b.vikt - a.vikt)
+      .map((r) => {
+        const m = MAL[r.id] ?? 0;
+        const a = affarFor(r.id);
+        return { namn: r.namn, fore: r.vikt > 0 ? pe(r.vikt, 2) : '–', efter: m > 0 ? pe(m, 2) : '–', delta: a ? pp(a.delta, 2) : '', riktning: (a?.riktning ?? '') as 'kop' | 'salj' | '' };
+      });
+    const restDelta = A.rest.efter - A.rest.fore;
+    vikter.push({ namn: p.restNamn, fore: pe(A.rest.fore, 2), efter: pe(A.rest.efter, 2), delta: Math.abs(restDelta) >= 0.005 ? pp(restDelta, 2) : '', riktning: '' });
+
+    return {
+      portfolj: p.namn,
+      rubrik: (fo.rubrik ?? '').trim() || `Förslag till ändringar i ${p.namn}`,
+      text: fo.text ?? '',
+      dag: dagText(D.idag),
+      dagIso: D.idag,
+      varde: finns(st) ? `${belopp(st)} ${enhet()}${egetVarde(l, p) ? ' (antaget)' : ''}` : 'inte angivet',
+      enhet: enhet(),
+      kursdag: dagText(p.faktiskt?.kursDatum ?? D.kursDatum),
+      affarer,
+      summering: delar.length ? `${delar.join(' · ')}.` : '',
+      nyckeltal,
+      regler,
+      reglerText,
+      sektorer: [...A.exponering.sektor]
+        .filter((x) => x.fore >= 0.05 || x.efter >= 0.05)
+        .sort((a, b) => b.efter - a.efter)
+        .map((x) => ({ namn: x.namn, fore: pe(x.fore), efter: pe(x.efter) })),
+      vikter,
+      bilagor: forslagsMaterial().filter((m) => valda.has(m.nyckel)),
+    };
+  }
+
+  let forslagStil = false;
+  function ritaForhand() {
+    const dok = $('forslag-dok');
+    if (dok.hidden) return;
+    if (!forslagStil) {
+      const stil = document.createElement('style');
+      stil.textContent = FORSLAG_CSS;
+      document.head.append(stil);
+      forslagStil = true;
+    }
+    const f = forslagIn();
+    dok.innerHTML = `${forslagHtml(f)}${f.bilagor.length ? `<p class="fd-not">Bilagornas text hämtas när dokumentet görs – Öppna i ny flik visar hela dokumentet.</p>` : ''}`;
+  }
+
+  /** Fälten i delen Förslaget: en rad varför per affär och bilagorna att välja. Det jag skriver i rörs inte. */
+  function ritaForslag() {
+    const fo = L().forslag ?? {};
+    const aktivt = document.activeElement;
+    const rubrik = $<HTMLInputElement>('forslag-rubrik');
+    const text = $<HTMLTextAreaElement>('forslag-text');
+    if (aktivt !== rubrik) rubrik.value = fo.rubrik ?? '';
+    if (aktivt !== text) text.value = fo.text ?? '';
+    const affarer = $('forslag-affarer');
+    if (!affarer.contains(aktivt)) {
+      affarer.innerHTML = A.affarer.length
+        ? `<p class="forslag-rubrik">Varför, per affär</p>${A.affarer
+            .map(
+              (a) =>
+                `<label class="forslag-rad"><span class="forslag-affar"><b>${esc(a.namn)}</b> <span class="${a.riktning === 'kop' ? 'pos' : 'neg'}">${esc(ATGARD_KORT(a))} ${pp(a.delta, 2)}</span> <span class="meta">${tal(a.fran, 2)} → ${tal(a.till, 2)} %</span></span><textarea rows="1" maxlength="1200" data-varfor="${esc(a.id)}" placeholder="Varför – en eller ett par meningar">${esc(fo.varfor?.[a.id] ?? '')}</textarea></label>`,
+            )
+            .join('')}`
+        : '<p class="sim-not">Inga affärer än – ändra en målvikt, så står affärerna här med en rad varför var.</p>';
+    }
+    const valda = new Set(fo.bilagor ?? []);
+    const material = A.affarer.map((a) => ({ a, lista: D.material[a.id] ?? [] }));
+    const utan = material.filter((x) => !x.lista.length).map((x) => x.a.namn);
+    $('forslag-bilagor').innerHTML = A.affarer.length
+      ? `<p class="forslag-rubrik">Bilagor</p>${material
+          .filter((x) => x.lista.length)
+          .map(
+            ({ a, lista }) =>
+              `<div class="forslag-bilaga"><b>${esc(a.namn)}</b>${lista
+                .map(
+                  (m) =>
+                    `<label class="forslag-val"><input type="checkbox" data-bilaga="${esc(m.nyckel)}"${valda.has(m.nyckel) ? ' checked' : ''} /> <span>${esc(m.slag)}${m.typ !== 'tankar' && m.titel !== a.namn ? ` – ${esc(m.titel)}` : ''}${m.datum ? ` <span class="meta">${esc(m.datum)}</span>` : ''}</span> <a href="${esc(m.href)}" target="_blank" rel="noopener" title="Öppna sidan">↗</a></label>`,
+                )
+                .join('')}</div>`,
+          )
+          .join('')}${utan.length ? `<p class="sim-not">Inget att bifoga på sajten än för ${esc(utan.join(', '))}.</p>` : ''}`
+      : '';
+    ritaForhand();
+  }
+
+  /** Det jag skriver sparas med utkastet; förhandsvisningen följer med. */
+  let forhandTimer: number | undefined;
+  function forslagAndrat() {
+    sparaLager();
+    clearTimeout(forhandTimer);
+    forhandTimer = window.setTimeout(ritaForhand, 250);
+  }
+  $('forslag-form').addEventListener('input', (e) => {
+    const t = e.target as HTMLElement;
+    const fo = FL();
+    if (t.id === 'forslag-rubrik') fo.rubrik = (t as HTMLInputElement).value;
+    else if (t.id === 'forslag-text') fo.text = (t as HTMLTextAreaElement).value;
+    else if (t instanceof HTMLTextAreaElement && t.dataset.varfor) {
+      (fo.varfor ??= {})[t.dataset.varfor] = t.value;
+      if (!t.value.trim()) delete fo.varfor[t.dataset.varfor];
+      // Rutan växer med texten.
+      t.style.height = 'auto';
+      t.style.height = `${t.scrollHeight + 2}px`;
+    } else if (t instanceof HTMLInputElement && t.dataset.bilaga) {
+      const valda = new Set(fo.bilagor ?? []);
+      if (t.checked) valda.add(t.dataset.bilaga);
+      else valda.delete(t.dataset.bilaga);
+      fo.bilagor = [...valda];
+    } else return;
+    forslagAndrat();
+  });
+  $('forslag-visa').addEventListener('click', () => {
+    const dok = $('forslag-dok');
+    dok.hidden = !dok.hidden;
+    const k = $('forslag-visa');
+    k.setAttribute('aria-expanded', String(!dok.hidden));
+    k.textContent = dok.hidden ? 'Förhandsvisa' : 'Dölj förhandsvisningen';
+    ritaForhand();
+  });
+
+  let forslagPagar = false;
+  /** Gör dokumentet och lämnar det som PDF, fil eller i en ny flik. Går PDF:en inte att göra erbjuds utskriften. */
+  async function gorForslag(hur: 'pdf' | 'fil' | 'flik') {
+    if (forslagPagar) return;
+    const status = $('forslag-status');
+    const visa = (t: string) => (status.textContent = t);
+    // Fliken öppnas direkt i klicket – annars stoppar webbläsaren den som ett popupfönster – och fylls när dokumentet är klart.
+    const flik = hur === 'flik' ? window.open('', '_blank') : null;
+    forslagPagar = true;
+    let d: Dokument | null = null;
+    try {
+      d = await forslagDokument(forslagIn(), visa);
+      const saknas = d.saknade.length ? ` Kunde inte hämta: ${d.saknade.join(', ')}.` : '';
+      if (hur === 'pdf') {
+        await forslagPdf(d, visa);
+        visa(`PDF:en är klar.${saknas}`);
+      } else if (hur === 'fil') {
+        forslagFil(d);
+        visa(`Sidan är nedladdad – en HTML-fil som går att öppna utan inloggning.${saknas}`);
+      } else {
+        const adress = URL.createObjectURL(new Blob([d.html], { type: 'text/html;charset=utf-8' }));
+        if (flik) flik.location.replace(adress);
+        else if (!forslagFlik(d)) throw new Error('webbläsaren stoppade den nya fliken');
+        window.setTimeout(() => URL.revokeObjectURL(adress), 120_000);
+        visa(`Dokumentet är öppnat i en ny flik.${saknas}`);
+      }
+    } catch (e) {
+      flik?.close();
+      const varfor = (e as Error).message || 'okänt fel';
+      status.textContent = hur === 'pdf' ? `PDF:en kunde inte göras av sajten (${varfor}). ` : `Det gick inte (${varfor}).`;
+      if (hur === 'pdf' && d) {
+        const dok = d;
+        const k = document.createElement('button');
+        k.type = 'button';
+        k.className = 'sim-lank';
+        k.textContent = 'Skriv ut som PDF i stället';
+        k.addEventListener('click', () => {
+          if (!forslagFlik(dok, true)) status.textContent = 'Webbläsaren stoppade den nya fliken – tillåt popupfönster för sajten.';
+        });
+        status.append(k);
+      }
+    } finally {
+      forslagPagar = false;
+    }
+  }
+  $('forslag-pdf').addEventListener('click', () => void gorForslag('pdf'));
+  $('forslag-fil').addEventListener('click', () => void gorForslag('fil'));
+  $('forslag-flik').addEventListener('click', () => void gorForslag('flik'));
+
+  $('plan-csv').addEventListener('click', planCsv);
+  $('spara-form').addEventListener('submit', spara);
+  $('import-knapp').addEventListener('click', lasImport);
+  $('import-rensa').addEventListener('click', () => {
+    L().importerat = {};
+    $('import-status').textContent = 'Det inklistrade är borttaget.';
+    sparaLager();
+    allt(true);
+  });
+  $('sim-sparade').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ladda]');
+    if (!b) return;
+    const s = sparadeFor().find((x) => x.id === b.dataset.ladda);
+    if (!s) return;
+    lagen[pfId] = lageUrSparad(s);
+    sparaLager();
+    visaInstallningar();
+    allt(true);
+    $('malvikter').scrollIntoView({ behavior: 'smooth' });
+  });
+  $('sim-sparade').addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset.jamfor) return;
+    const l = L();
+    l.jamfor = t.checked ? [...new Set([...l.jamfor, t.dataset.jamfor])].slice(-3) : l.jamfor.filter((x) => x !== t.dataset.jamfor);
+    sparaLager();
+    ritaSparade();
+  });
+
+  // Start: utkastet i webbläsaren direkt, sedan utkastet på sajten (det som ändrats sist gäller) – eller en sparad
+  // simulering ur adressen (?scenario=<id>), som då blir utkastet.
+  const hadeLokalt = new Set(Object.keys(sparat).filter((id) => pfIdn.includes(id)));
+  const scenario = q.get('scenario');
+  if (scenario) {
+    const s = [...lokala(), ...D.sparade].find((x) => x.id === scenario);
+    if (s) {
+      pfId = s.portfolj;
+      lagen[pfId] = lageUrSparad(s);
+      sparaLager();
+    }
+  }
+  visaInstallningar();
+  allt(true);
+  ritaSparade();
+  visaUtkast();
+  // Pröva i simuleringen från Möjligheter: ?lagg=<bolag> lägger kandidaten i utkastet – bara när utkastet på sajten
+  // gått att hämta, så att det nyaste utkastet gäller och ett äldre i webbläsaren aldrig skriver över det – och adressen
+  // städas, så att en omladdning inte lägger till den igen. Gick det inte att hämta står adressen kvar (en omladdning
+  // försöker igen) och bolaget står förifyllt i Lägg till.
+  const laggId = q.get('lagg');
+  function laggInteHamtat() {
+    if (!laggId) return;
+    const k = D.kandidater.find((x) => x.id === laggId);
+    if (!k || pf().rader.some((r) => r.id === k.id)) return;
+    $<HTMLInputElement>('lagg-sok').value = k.namn;
+    const el = document.getElementById('sim-utkast');
+    if (el) el.textContent = `Utkastet på sajten gick inte att hämta, så ${k.namn} är inte tillagd än – tryck Lägg till, eller ladda om sidan.`;
+  }
+  function laggFranAdress() {
+    if (!laggId) return;
+    const u = new URL(location.href);
+    u.searchParams.delete('lagg');
+    history.replaceState(null, '', u);
+    const k = D.kandidater.find((x) => x.id === laggId);
+    if (!k || pf().rader.some((r) => r.id === k.id)) return;
+    if (!L().tillagda.includes(k.id)) L().tillagda.push(k.id);
+    if (!finns(L().mal[k.id])) L().mal[k.id] = D.modell.golv;
+    sparaLager();
+    visaInstallningar();
+    allt(true);
+  }
+  void hamtaServer(hadeLokalt).then((ok) => (ok ? laggFranAdress() : laggInteHamtat()));
+</script>
+
+<style is:global>
+  /* Portföljsimuleringen. Sajtens formspråk: benvitt, mörkgrönt och mässing, Palatino i rubrikerna och systemsans i siffror
+     och knappar. Knapparna är sajtens piller – en fylld per vy (Spara i dagboken), konturer och tysta piller för resten –
+     och valen segment. Graferna talar ett språk: stapeln är läget efter omviktningen, strecket läget i dag (i riskbidraget
+     vikten), en streckad röd linje ett tak; rött är det som bryter mot en gräns och bärnsten det som ska ses över. */
+  .simsida {
+    --sim-tint: color-mix(in srgb, var(--paper) 93%, #b08d57);
+    --sim-hover: color-mix(in srgb, var(--paper) 94%, var(--gron));
+    --sim-rad1: 18px;
+    --sim-stapel: color-mix(in srgb, var(--gron) 72%, var(--paper));
+    --sim-spar: color-mix(in srgb, var(--line) 60%, var(--paper));
+  }
+  .simsida h2 {
+    font-size: 1.35rem;
+  }
+  .simsida h3 {
+    font-size: 1rem;
+  }
+  .simsida .liten-text {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+  .simsida .varn {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .simsida table .meta,
+  .sim-varn .meta {
+    font-size: inherit;
+  }
+
+  /* ---------- Huvudet: rubriken, ingressen och portföljerna som segment */
+  .sim-topp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.2rem 1.5rem;
+  }
+  .sim-topp h1 {
+    margin-bottom: 0.15em;
+  }
+  .sim-topp .ingress {
+    font-size: 1.1rem;
+    margin: 0 0 0.35rem;
+  }
+  .sim-topp .sim-flikar {
+    margin-bottom: 0.6rem;
+  }
+
+  /* ---------- Knapparna: sajtens piller (radknapp) som knappar, ett tyst piller och en textknapp */
+  .simsida .radknapp {
+    display: inline-block;
+    line-height: 1.5;
+  }
+  .simsida button.radknapp {
+    border: 0;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .simsida .radknapp--tyst {
+    background: var(--paper);
+    color: var(--gron);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+  .simsida .radknapp--tyst:hover {
+    background: var(--paper);
+    color: var(--gron);
+    box-shadow: inset 0 0 0 1px var(--gron);
+  }
+  .simsida .radknapp--liten {
+    font-size: 0.72rem;
+    padding: 0 9px;
+  }
+  .simsida .radknapp:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .sim-lank {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--gron) 35%, transparent);
+    text-underline-offset: 3px;
+  }
+  .sim-lank:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* ---------- Segmenten: radioknappar och tryckknappar i ett piller – det valda är fyllt */
+  .sim-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .sim-seg label {
+    position: relative;
+    display: block;
+    cursor: pointer;
+  }
+  .sim-seg input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .sim-seg label > span,
+  .sim-seg button {
+    display: block;
+    padding: 3px 11px;
+    border-radius: 999px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .sim-seg button {
+    font: inherit;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .sim-seg label:hover > span,
+  .sim-seg button:hover {
+    color: var(--gron);
+  }
+  .sim-seg input:checked + span,
+  .sim-seg button[aria-pressed='true'],
+  .sim-seg button[aria-selected='true'] {
+    background: var(--gron);
+    color: var(--benvit);
+  }
+  .sim-seg input:focus-visible + span {
+    outline: 2px solid var(--massing-text);
+    outline-offset: 1px;
+  }
+  .sim-flikar {
+    font-size: 0.92rem;
+  }
+  .sim-flikar .sim-flik {
+    padding: 4px 16px;
+  }
+  .sim-seg--liten {
+    font-size: 0.74rem;
+  }
+  .sim-seg--liten button {
+    padding: 1px 9px;
+  }
+
+  /* ---------- Inställningarna: en panel med etiketten över varje val */
+  .sim-inst {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.7rem 1.7rem;
+    margin: 0.4rem 0 0;
+    padding: 0.7rem 0.95rem 0.55rem;
+    background: var(--ground);
+    border-radius: 8px;
+    font-size: 0.84rem;
+  }
+  .sim-falt-grupp {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+  }
+  .sim-etikett {
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .sim-falt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 26px;
+  }
+  .sim-falt input {
+    width: 3.6rem;
+    font: inherit;
+    padding: 2px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+    text-align: right;
+  }
+  .sim-varde .sim-falt input {
+    width: 6.5rem;
+  }
+  .sim-varde-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 26px;
+  }
+  .sim-varde-tal {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .sim-varde-tal[hidden],
+  .sim-falt[hidden] {
+    display: none;
+  }
+  .sim-status {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+  /* En strömbrytare: kryssrutan som ett reglage – på är grönt. */
+  .sim-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 26px;
+    cursor: pointer;
+  }
+  .sim-switch input {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 18px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--line-strong);
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .sim-switch input::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(35, 38, 32, 0.3);
+    transition: transform 0.15s;
+  }
+  .sim-switch input:checked {
+    background: var(--gron);
+  }
+  .sim-switch input:checked::before {
+    transform: translateX(12px);
+  }
+  .sim-switch input:focus-visible {
+    outline: 2px solid var(--massing-text);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sim-switch input,
+    .sim-switch input::before {
+      transition: none;
+    }
+  }
+
+  /* ---------- Rubrikraderna: rubriken till vänster, status och verktyg på samma rad */
+  .sim-rubrikrad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1rem;
+    margin: 2.2rem 0 0.55rem;
+  }
+  .sim-rubrikrad h2,
+  .sim-rubrikrad h3 {
+    margin: 0;
+  }
+  .sim-rubrikrad--under {
+    margin: 1.1rem 0 0.4rem;
+  }
+  .sim-rubrikrad--under h3 {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .sim-verktyg {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sim-rubrikrad .sim-legend,
+  .sim-plan-val {
+    margin-left: auto;
+  }
+  .sim-not {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    margin: 0 0 0.5rem;
+  }
+  .sim-rubrikrad .sim-not {
+    margin: 0;
+  }
+  .sim-knapprad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0.5rem 0 0;
+  }
+  .sim-legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .leg-stapel {
+    display: inline-block;
+    width: 14px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--sim-stapel);
+    margin-right: 2px;
+  }
+  .leg-streck {
+    display: inline-block;
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--ink);
+    margin: 0 3px 0 9px;
+  }
+  .sim-plan-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ---------- Utkastets status: en prick i färg och orden */
+  .sim-utkast {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--sans);
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .sim-utkast::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--grey);
+  }
+  .sim-utkast:empty::before {
+    display: none;
+  }
+  .sim-utkast[data-lage='ok']::before {
+    background: var(--green);
+  }
+  .sim-utkast[data-lage='sparar']::before,
+  .sim-utkast[data-lage='hamtar']::before {
+    background: var(--amber-fill);
+  }
+  .sim-utkast[data-lage='fel']::before {
+    background: var(--red);
+  }
+
+  /* ---------- Ett annat portföljvärde och varningarna ovanför tabellen */
+  .sim-hypo {
+    font-size: 0.84rem;
+    margin: 0 0 0.5rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--paper) 86%, var(--amber-fill));
+  }
+  .sim-hypo button {
+    margin-left: 0.5rem;
+  }
+  .sim-varn {
+    font-size: 0.82rem;
+    margin: 0 0 0.5rem;
+  }
+  .sim-varn:empty {
+    display: none;
+  }
+  .sim-varn-lista {
+    list-style: none;
+    margin: 0 0 0.3rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--paper) 90%, var(--red));
+  }
+  .sim-varn-lista li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .sim-varn-lista li + li {
+    margin-top: 0.2rem;
+  }
+  .sim-varn-lista b {
+    color: var(--red);
+  }
+  .sim-varn-lista .varn b {
+    color: var(--amber);
+  }
+  .sim-ok {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    margin: 0;
+    color: var(--green);
+  }
+  .sim-varn > .meta {
+    margin: 0.2rem 0 0;
+  }
+  .ikon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    font-family: var(--sans);
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    position: relative;
+    top: 2px;
+  }
+  .ikon--over {
+    background: var(--red);
+  }
+  .ikon--varning {
+    background: var(--amber-fill);
+  }
+  .ikon--ok {
+    background: transparent;
+    color: var(--green);
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+
+  /* ---------- Målviktstabellen: kompakt (minst trettio rader på en skärm), rubrikerna i två rader – grupp och kolumn –
+     som står kvar när tabellen rullar, och bolagsnamnet kvar till vänster när den rullar i sidled. På bred skärm rullar
+     tabellen i sin egen ram när den är högre än fönstret. */
+  .sim-ram {
+    margin-top: 0.2rem;
+    /* Bolagskolumnen står kvar när tabellen rullar i sidled; ramen klipps vid tabellens vänsterkant, så att det som rullar
+       förbi inte skymtar i kanten till vänster om den. När tabellen inte rullar är kanten tom och klippet syns inte. */
+    clip-path: inset(0 0 0 var(--gutter));
+  }
+  @media screen and (min-width: 60rem) {
+    .sim-ram {
+      max-height: calc(100vh - 1.5rem);
+      overflow: auto;
+    }
+  }
+  .sim-tabell {
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+  table.tabell.sim-tabell th,
+  table.tabell.sim-tabell td {
+    padding: 1px 5px 1px 0;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  table.tabell.sim-tabell td {
+    background: var(--paper);
+  }
+  table.tabell.sim-tabell thead th {
+    position: sticky;
+    z-index: 3;
+    background: var(--paper);
+    border-bottom: 0;
+  }
+  .sim-tabell thead tr.grupprad th {
+    top: 0;
+    height: var(--sim-rad1);
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: calc(var(--sim-rad1) - 1px);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink-3);
+    text-align: center;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  /* Kolumnrubrikerna står på en rad när det finns plats och bryts – vid mellanslag och mjuka bindestreck ("Ägar-andel") –
+     när det blir trångt, innan tabellen behöver rullas i sidled. Raderna och siffrorna bryts aldrig. */
+  table.tabell.sim-tabell thead tr.kolrad th {
+    top: var(--sim-rad1);
+    padding-top: 2px;
+    padding-bottom: 3px;
+    box-shadow: inset 0 -1px 0 var(--line-strong);
+    white-space: normal;
+    vertical-align: bottom;
+    line-height: 1.15;
+    hyphens: manual;
+  }
+  table.tabell.sim-tabell tfoot td[colspan],
+  table.tabell.sim-tabell tfoot td.fot-summa {
+    white-space: normal;
+  }
+  .sim-tabell thead tr.grupprad th.gs,
+  .sim-tabell thead tr.kolrad th.gs {
+    box-shadow: inset 1px 0 0 var(--line), inset 0 -1px 0 var(--line-strong);
+  }
+  table.tabell.sim-tabell .gs {
+    padding-left: 5px;
+  }
+  .sim-tabell tbody td.gs,
+  .sim-tabell tfoot td.gs {
+    box-shadow: inset 1px 0 0 var(--line);
+  }
+  .sim-tabell th:first-child,
+  .sim-tabell td.c-bolag,
+  .sim-tabell tfoot td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  table.tabell.sim-tabell thead th:first-child {
+    z-index: 4;
+  }
+  .sim-tabell td.c-bolag {
+    min-width: 7rem;
+  }
+  .sim-namn {
+    display: inline-block;
+    max-width: 10.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+  .sim-marke {
+    margin-left: 0.35em;
+    font-size: 0.62rem;
+    color: var(--massing-text);
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 0 0.4em;
+    vertical-align: 1px;
+  }
+  .sim-tabell input.mal {
+    width: 3rem;
+    height: 1.3rem;
+    font: inherit;
+    text-align: right;
+    padding: 0 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #fff;
+  }
+  .sim-tabell input.mal:hover {
+    border-color: var(--grey);
+  }
+  .sim-tabell input.mal:focus-visible {
+    outline: 2px solid var(--massing-text);
+    outline-offset: 0;
+  }
+  .sim-tabell input.mal[readonly] {
+    background: var(--ground);
+    color: var(--ink-3);
+  }
+  .sim-tabell input.adv-in {
+    width: 3.1rem;
+    height: 1.2rem;
+    font: inherit;
+    text-align: right;
+    padding: 0 4px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 4px;
+  }
+  table.tabell.sim-tabell tr.kandidat td,
+  table.tabell.sim-tabell tr.ny td {
+    background: var(--sim-tint);
+  }
+  table.tabell.sim-tabell tr.rest td {
+    background: var(--ground);
+  }
+  @media (hover: hover) {
+    table.tabell.sim-tabell tbody tr:hover td {
+      background: var(--sim-hover);
+    }
+  }
+  .sim-tabell .avvik {
+    border-bottom: 1px dotted var(--amber);
+  }
+  .sim-tabell .knappar {
+    white-space: nowrap;
+  }
+  /* Radens knappar – regelvikten, sälj allt, tillbaka, ta bort – är tysta tecken som syns tydligt när man pekar på raden
+     (på en pekskärm alltid). */
+  .rad-knapp {
+    font: inherit;
+    font-size: 0.74rem;
+    width: 18px;
+    height: 17px;
+    padding: 0;
+    margin-left: 1px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-3);
+    line-height: 17px;
+    cursor: pointer;
+  }
+  .rad-knapp:hover,
+  .rad-knapp:focus-visible {
+    background: color-mix(in srgb, var(--paper) 82%, var(--gron));
+    color: var(--gron);
+  }
+  @media (hover: hover) {
+    .sim-tabell .rad-knapp {
+      opacity: 0.35;
+    }
+    .sim-tabell tr:hover .rad-knapp,
+    .sim-tabell .rad-knapp:focus-visible {
+      opacity: 1;
+    }
+  }
+  table.tabell.sim-tabell tfoot td {
+    border-top: 2px solid var(--line-strong);
+    font-size: 0.76rem;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  table.tabell.sim-tabell tfoot tr.ucits-rad td {
+    border-top: 0;
+    padding-top: 0;
+  }
+  /* Färgerna i tabellen: grönt och rött för uppsidan och köp och sälj, rött för det som bryter mot mina gränser och
+     bärnsten för det som ska bevakas (en fondvikt över 5 %, som räknas mot UCITS 40 %). */
+  .sim-tabell input.mal.u-grans {
+    border-color: var(--amber-fill);
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .sim-tabell input.mal.u-over {
+    border-color: var(--red);
+    color: var(--red);
+    font-weight: 600;
+  }
+
+  /* ---------- Lägg till bolag och formuläret för ett annat bolag */
+  .sim-lagg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.8rem;
+    margin: 0.7rem 0 0;
+    font-size: 0.84rem;
+  }
+  .sim-lagg input {
+    flex: 0 1 24rem;
+    min-width: 0;
+    font: inherit;
+    padding: 3px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--paper);
+  }
+  .sim-ny {
+    background: var(--ground);
+    border-radius: 8px;
+    padding: 0.7rem 0.95rem;
+    margin: 0.6rem 0 0;
+    font-size: 0.84rem;
+  }
+  .ny-falt {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 0.5rem 0.9rem;
+  }
+  .ny-falt label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+  .ny-falt input,
+  .ny-falt select {
+    font: inherit;
+    font-size: 0.84rem;
+    color: var(--ink);
+    padding: 3px 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+
+  /* ---------- Nyckeltalen: värdet efter stort, namnet och dagens värde under. Strecket ovanför blir rött över en gräns. */
+  .sim-kpi {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem 1.1rem;
+    font-family: var(--sans);
+  }
+  @media (min-width: 30rem) {
+    .sim-kpi {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 48rem) {
+    .sim-kpi {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  .sim-kpi.sim-kpi--liten {
+    grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+    gap: 0.7rem 0.9rem;
+    margin: 0.2rem 0 0.4rem;
+  }
+  .kpi {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: 0.35rem;
+    border-top: 2px solid var(--line);
+  }
+  .kpi-tal {
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--gron);
+    font-variant-numeric: tabular-nums;
+  }
+  .sim-kpi--liten .kpi-tal {
+    font-size: 1.02rem;
+  }
+  .kpi-namn {
+    margin-top: 2px;
+    font-size: 0.76rem;
+    color: var(--ink);
+  }
+  .kpi-not {
+    font-size: 0.7rem;
+    color: var(--ink-3);
+  }
+  .kpi--over {
+    border-top-color: var(--red);
+  }
+  .kpi--over .kpi-tal,
+  .kpi--over .kpi-not {
+    color: var(--red);
+  }
+  .kpi--varn {
+    border-top-color: var(--amber-fill);
+  }
+  .kpi--varn .kpi-tal,
+  .kpi--varn .kpi-not {
+    color: var(--amber);
+  }
+  /* De största förändringarna i exponeringen som små etiketter. */
+  .sim-skiften {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    font-size: 0.78rem;
+  }
+  .sim-skiften .skift {
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: var(--ground);
+    white-space: nowrap;
+  }
+  .sim-skiften .skift-rubrik {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+  }
+
+  /* ---------- Två spalter på bred skärm: affärerna och reglerna, handelsplanen och likviditeten, risken och stilen. */
+  .sim-rutnat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 3rem;
+  }
+  @media (min-width: 70rem) {
+    .sim-rutnat {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+
+  /* ---------- De täta tabellerna (affärerna, reglerna, handelsplanen, stilen, jämförelsen) */
+  table.tabell.sim-tat {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  table.tabell.sim-tat th,
+  table.tabell.sim-tat td {
+    padding: 3px 10px 3px 0;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  table.tabell.sim-tat :is(th, td):last-child {
+    padding-right: 0;
+  }
+  table.tabell.sim-tat thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .sim-tat .atgard {
+    font-size: 0.76rem;
+  }
+  .sim-tat .c-namn {
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sim-tat .c-logga {
+    width: 1%;
+    text-align: right;
+  }
+  /* Reglerna: problemen först med förklaringen under, det som hålls i tysthet. */
+  table.tabell.sim-kontroller td:first-child {
+    white-space: normal;
+  }
+  .sim-kontroller .c-st {
+    width: 1%;
+    text-align: left;
+  }
+  .k-namn {
+    display: block;
+  }
+  .k-ok .k-namn,
+  .k-na .k-namn {
+    color: var(--ink-2);
+  }
+  .k-text {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .st {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .st .ikon {
+    top: 0;
+  }
+  .st--ok .ikon--ok {
+    box-shadow: none;
+    font-size: 0.8rem;
+  }
+  .st--over {
+    color: var(--red);
+  }
+  .st--varning {
+    color: var(--amber);
+  }
+  .st--nara {
+    color: var(--amber);
+    font-weight: 500;
+  }
+  .ikon--nara {
+    background: transparent;
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .nara-not,
+  .sim-nara {
+    color: var(--amber);
+  }
+  /* Marginalen: en liten mätare – stapeln till värdet, strecket vid gränsen, pricken för i dag – och talen under. */
+  .sim-kontroller .c-marg {
+    width: 42%;
+    min-width: 10rem;
+    white-space: normal;
+  }
+  .matare {
+    position: relative;
+    display: block;
+    height: 6px;
+    margin: 4px 0 3px;
+    border-radius: 3px;
+    background: var(--ground);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .m-fyll {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 3px;
+    background: var(--green);
+    opacity: 0.75;
+  }
+  .m-nara .m-fyll,
+  .m-varning .m-fyll {
+    background: var(--amber-fill);
+    opacity: 1;
+  }
+  .m-over .m-fyll {
+    background: var(--red);
+    opacity: 1;
+  }
+  .m-grans {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--ink);
+  }
+  .m-fore {
+    position: absolute;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1.5px var(--ink-2);
+  }
+  .m-text {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+  }
+  .m-kvar--nara,
+  .m-kvar--varning {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .m-kvar--over {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .k-detalj {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+    margin-top: 1px;
+  }
+  .sim-kontroller .k-detalj--extra {
+    display: none;
+  }
+  .sim-kontroller.visa-alla span.k-detalj--extra {
+    display: block;
+  }
+  .sim-kontroller.visa-alla tr.k-detalj--extra {
+    display: table-row;
+  }
+  /* Det som ligger närmast gränsen: en egen rad under regeln, över hela bredden. */
+  table.tabell.sim-kontroller tr.k-har-detalj:not(.k-har-extra) td,
+  table.tabell.sim-kontroller.visa-alla tr.k-har-extra td {
+    border-bottom: 0;
+    padding-bottom: 1px;
+  }
+  table.tabell.sim-kontroller tr.k-detaljrad td {
+    padding-top: 0;
+    white-space: normal;
+  }
+  .k-detaljrad .k-detalj {
+    padding-left: 0.7rem;
+    border-left: 2px solid var(--line);
+  }
+  .k-detaljrad.k-nara .k-detalj,
+  .k-detaljrad.k-varning .k-detalj {
+    border-left-color: var(--amber-fill);
+  }
+  .k-detaljrad.k-over .k-detalj {
+    border-left-color: var(--red);
+  }
+  /* Handelsplanen: en rad per dag med summan, ordern under. */
+  .sim-plan tr.plan-dag th {
+    background: var(--ground);
+    color: var(--ink);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-bottom: 0;
+  }
+  .plan-summa {
+    font-weight: 400;
+    color: var(--ink-3);
+    margin-left: 0.7rem;
+  }
+  .sim-plan .c-klar {
+    text-align: right;
+  }
+  .sim-plan .kassa-rad td {
+    border-top: 1px solid var(--line-strong);
+    color: var(--ink-3);
+  }
+
+  /* ---------- Staplarna: stapeln är läget efter, strecket i dag (i riskbidraget vikten), den streckade linjen ett tak */
+  .bar-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+  }
+  .bar-rad {
+    display: grid;
+    grid-template-columns: var(--bar-namn, 8rem) minmax(2.5rem, 1fr) var(--bar-tal, 3rem) var(--bar-extra, 3rem);
+    align-items: center;
+    column-gap: 0.55rem;
+    min-height: 18px;
+  }
+  .bar-namn {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar-spar {
+    position: relative;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--sim-spar);
+  }
+  .bar-stapel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    min-width: 1px;
+    border-radius: 2px;
+    background: var(--sim-stapel);
+  }
+  .bar-streck {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--paper);
+  }
+  .bar-tak {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    margin-left: -1px;
+    border-left: 2px dotted var(--red);
+  }
+  .bar-tal {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-extra {
+    text-align: right;
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .bar-rad--over .bar-stapel {
+    background: var(--red);
+  }
+  .bar-rad--over .bar-namn,
+  .bar-rad--over .bar-tal {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .bar-rad--varn .bar-stapel {
+    background: var(--amber-fill);
+  }
+  .bar-lista--likv {
+    --bar-namn: 9.6rem;
+    --bar-tal: 2.6rem;
+    --bar-extra: 4.6rem;
+    gap: 7px;
+    font-size: 0.8rem;
+    margin: 0.2rem 0 1rem;
+  }
+  .bar-lista--likv .bar-spar {
+    height: 13px;
+  }
+  .bar-lista--risk {
+    --bar-namn: 8.5rem;
+    --bar-tal: 3.1rem;
+    --bar-extra: 2.4rem;
+  }
+  .bar-lista--exp {
+    --bar-namn: 7.4rem;
+    --bar-tal: 2.5rem;
+    --bar-extra: 2.5rem;
+  }
+
+  /* ---------- Exponeringarna: fyra i bredd på stor skärm, sex rader var och resten bakom en knapp */
+  .sim-exp {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1.2rem 2.4rem;
+  }
+  .exp-del h3 {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.35rem;
+  }
+  .exp-tak {
+    font-weight: 400;
+    font-size: 0.72rem;
+    color: var(--red);
+  }
+  .exp-fler {
+    font-size: 0.74rem;
+    margin-top: 0.3rem;
+  }
+
+  /* ---------- Förslaget: fälten; dokumentets egen stil står i src/lib/forslag.ts (FORSLAG_CSS) */
+  .sim-forslag {
+    max-width: 52rem;
+  }
+  .sim-forslag .forslag-rubrik {
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0.6rem 0 0.3rem;
+  }
+  .sim-forslag .forslag-rad {
+    display: grid;
+    grid-template-columns: minmax(11rem, 17rem) 1fr;
+    gap: 0.2rem 0.8rem;
+    align-items: start;
+    padding: 0.3rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .sim-forslag .forslag-affar {
+    padding-top: 5px;
+    line-height: 1.35;
+  }
+  .sim-forslag .forslag-rad textarea {
+    width: 100%;
+    min-height: 2.1rem;
+    resize: vertical;
+    box-sizing: border-box;
+  }
+  .sim-forslag .forslag-bilaga {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.1rem;
+    align-items: baseline;
+    padding: 0.3rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .sim-forslag .forslag-bilaga b {
+    flex-basis: 100%;
+  }
+  .sim-forslag .forslag-val {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: baseline;
+  }
+  .sim-forslag .forslag-val a {
+    text-decoration: none;
+    color: var(--ink-3);
+  }
+  .forslag-forhand {
+    max-width: 52rem;
+    margin-top: 1rem;
+    padding: 1.6rem 1.8rem;
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+  }
+  @media (max-width: 640px) {
+    .sim-forslag .forslag-rad {
+      grid-template-columns: 1fr;
+    }
+    .forslag-forhand {
+      padding: 1rem;
+    }
+  }
+
+  /* ---------- Spara och jämför */
+  .sim-spara {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 40rem;
+    font-size: 0.86rem;
+  }
+  .sim-spara input[name='namn'],
+  .sim-spara textarea,
+  .sim-fall textarea {
+    font: inherit;
+    padding: 5px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  .sim-spara .sim-knapprad {
+    margin-top: 0.1rem;
+  }
+  .sim-sparade-rubrik {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 1.4rem 0 0.3rem;
+  }
+  .sim-sparad-lista {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    max-width: 52rem;
+  }
+  .sim-sparad-lista li {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .sparad-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.7rem;
+  }
+  .sparad-jamfor {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    cursor: pointer;
+  }
+  .sparad-text {
+    white-space: pre-wrap;
+    margin: 0.2rem 0;
+  }
+  .sim-tom {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    margin: 1rem 0 0;
+  }
+  #sim-jamfor-ram {
+    margin-top: 0.8rem;
+  }
+
+  /* ---------- Det hopfällda längst ner: att klistra in volym och metoden */
+  .sim-fall {
+    margin: 2.4rem 0 0;
+    font-family: var(--sans);
+  }
+  .sim-fall + .sim-fall {
+    margin-top: 1rem;
+  }
+  .sim-fall > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 0.86rem;
+    color: var(--gron);
+  }
+  .sim-fall > summary::-webkit-details-marker {
+    display: none;
+  }
+  .sim-fall > summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  .sim-fall[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sim-fall > summary::before {
+      transition: none;
+    }
+  }
+  .sim-fall-text {
+    margin-top: 0.7rem;
+  }
+  .sim-fall textarea {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.78rem;
+  }
+  .sim-metod > summary {
+    font-family: var(--serif);
+    font-size: 1.35rem;
+  }
+  .sim-metod li {
+    margin: 0.4rem 0;
+  }
+
+  @media (max-width: 40rem) {
+    .sim-inst {
+      gap: 0.6rem 1.1rem;
+    }
+    .sim-verktyg {
+      margin-left: 0;
+    }
+    .bar-lista--exp {
+      --bar-namn: 6.4rem;
+    }
+    .bar-lista--likv {
+      --bar-namn: 8rem;
+      --bar-extra: 4.2rem;
+    }
+  }
+</style>

@@ -1,0 +1,141 @@
+# FOLO: Folksam LO Världen – global aktiefond (jämförelseindex MSCI World Net) som jag medförvaltar.
+namn: FOLO
+beskrivning: Folksam LO Världen – global aktiefond (jämförelseindex MSCI World Net) som jag medförvaltar.
+index: MSCI ACWI
+per: 2026-09-30
+not: 'Startbild ur fondbolagets offentliga kvartalsrapportering av innehaven per 30 september 2026 (publicerad 14 oktober
+  2026): bara de största innehaven, cirka 40 procent av fonden. Ersätt med hela bilden – "här är innehaven i FOLO".'
+innehav:
+- id: nvidia
+  bolag: Nvidia
+  ticker: NVDA
+  bors: Nasdaq
+  vikt: 6.39
+  vikt_text: 6,39 %
+  sektor: IT – halvledare (AI-acceleratorer)
+  drivare: 'Datacenterinvesteringarna hos de stora molnbolagen, nya plattformar och exportregler. Peers: AMD, Broadcom'
+  bevakning: Datacenterintäkterna och guidningen, nästa plattform och exportreglerna mot Kina.
+  alias: []
+- id: microsoft
+  bolag: Microsoft
+  ticker: MSFT
+  bors: Nasdaq
+  vikt: 5.42
+  vikt_text: 5,42 %
+  sektor: IT – mjukvara och moln
+  drivare: 'Azures tillväxt, Copilot och AI-kapaciteten, capex och marginaler. Peers: Alphabet, Amazon, Oracle'
+  bevakning: Azures tillväxt mot kapacitetstaket och avkastningen på AI-capex.
+  alias: []
+- id: apple
+  bolag: Apple
+  ticker: AAPL
+  bors: Nasdaq
+  vikt: 4.89
+  vikt_text: 4,89 %
+  sektor: IT – hårdvara och tjänster
+  drivare: 'iPhone-cykeln, tjänsteintäkterna, Kina och tullar, återköp. Peers: Samsung Electronics, Alphabet'
+  bevakning: iPhone-cykeln, tjänsterna och tullarna.
+  alias: []
+- id: alphabet
+  bolag: Alphabet
+  ticker: GOOGL
+  bors: Nasdaq
+  vikt: 3.97
+  vikt_text: 3,97 %
+  sektor: Kommunikationstjänster – sök, annonser och moln
+  drivare: 'Annonsmarknaden (Search, YouTube), Google Cloud och AI-investeringarna (capex, TPU). Peers: Meta, Microsoft, Amazon'
+  bevakning: AI-sökningens effekt på annonsintäkterna och Clouds marginal; capex-planen för 2027.
+  alias:
+  - Alphabet A
+  - Alphabet C
+  - Google
+- id: amazon
+  bolag: Amazon.com
+  ticker: AMZN
+  bors: Nasdaq
+  vikt: 3.08
+  vikt_text: 3,08 %
+  sektor: Sällanköp – e-handel och moln
+  drivare: 'AWS tillväxt och marginal, capex och kassaflöde, e-handelns lönsamhet och annonser. Peers: Microsoft, Alphabet,
+    Walmart'
+  bevakning: AWS tillväxt och fritt kassaflöde efter de ökade investeringarna.
+  alias:
+  - Amazon
+- id: broadcom
+  bolag: Broadcom
+  ticker: AVGO
+  bors: Nasdaq
+  vikt: 2.75
+  vikt_text: 2,75 %
+  sektor: IT – halvledare och infrastrukturmjukvara
+  drivare: 'Egna AI-kretsar (ASIC) och nätverk till molnbolagen, VMware. Peers: Nvidia, Marvell, Arista Networks'
+  bevakning: AI-intäkterna och nya ASIC-kunder; rapporten i december.
+  alias: []
+- id: jpmorgan
+  bolag: JPMorgan Chase
+  ticker: JPM
+  bors: NYSE
+  vikt: 2.51
+  vikt_text: 2,51 %
+  sektor: Finans – bank
+  drivare: 'Räntenetto, kreditförluster, investmentbanking och handel, kapital och återköp. Peers: Bank of America, Citigroup'
+  bevakning: Räntenettot, kreditkvaliteten och kapitalregler (Basel).
+  alias:
+  - JPMorgan
+- id: asml
+  bolag: ASML
+  ticker: ASML.AS
+  bors: Euronext Amsterdam
+  vikt: 2.34
+  vikt_text: 2,34 %
+  sektor: IT – halvledarutrustning
+  drivare: 'Orderingången för EUV, kundernas capex (TSMC, Samsung, Intel) och exportregler mot Kina. Peers: Applied Materials,
+    Lam Research'
+  bevakning: Orderingången för EUV och Kinas andel av försäljningen.
+  alias: []
+- id: arista
+  bolag: Arista Networks
+  ticker: ANET
+  bors: NYSE
+  vikt: 1.98
+  vikt_text: 1,98 %
+  sektor: IT – nätverksutrustning
+  drivare: 'Datacenternätverk för AI-kluster hos molnbolagen. Peers: Cisco, Nvidia, Broadcom'
+  bevakning: Molnkundernas AI-investeringar och konkurrensen från Nvidia.
+  alias:
+  - Arista
+- id: eli-lilly
+  bolag: Eli Lilly
+  ticker: LLY
+  bors: NYSE
+  vikt: 1.96
+  vikt_text: 1,96 %
+  sektor: Hälsovård – läkemedel
+  drivare: 'Fetma- och diabetesmedlen (tirzepatid, orforglipron), priser och kapacitet. Peers: Novo Nordisk'
+  bevakning: Volymerna för fetmamedlen, orforglipron och prispressen i USA.
+  alias:
+  - Lilly
+- id: tsmc
+  bolag: Taiwan Semiconductor Manufacturing
+  ticker: TSM
+  bors: NYSE (ADR) / Taiwan
+  vikt: 1.89
+  vikt_text: 1,89 %
+  sektor: IT – halvledartillverkning
+  drivare: 'AI-acceleratorernas efterfrågan på avancerade noder och packning (CoWoS), prissättning och kapacitetsutbyggnad.
+    Peers: Samsung Electronics, Intel'
+  bevakning: Månadsförsäljningen, CoWoS-kapaciteten och bruttomarginalen mot guidningen.
+  alias:
+  - TSMC
+  - Taiwan Semiconductor
+- id: costco
+  bolag: Costco Wholesale
+  ticker: COST
+  bors: Nasdaq
+  vikt: 1.88
+  vikt_text: 1,88 %
+  sektor: Dagligvaror – medlemsbaserad handel
+  drivare: 'Jämförbar försäljning, medlemsavgifterna och förnyelsegraden. Peers: Walmart, BJ''s Wholesale'
+  bevakning: Jämförbar försäljning och medlemsförnyelsen.
+  alias:
+  - Costco

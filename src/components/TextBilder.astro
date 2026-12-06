@@ -1,0 +1,55 @@
+---
+// Text ur YAML som den står – en motivering i Beslutsloggen – men med dagbokens inklistrade bilder,
+// ![…](/bilder/dagbok/…), som en liten bild som länkar till den stora i stället för som Markdown, och med
+// bifogade analyser, [Analys: …](/analyser/<id>/), som en länk till analysen.
+interface Props {
+  text?: string | null;
+}
+const { text = '' } = Astro.props;
+const t = text ?? '';
+const delar: ({ text: string } | { alt: string; src: string } | { lanktext: string; href: string })[] = [];
+let sist = 0;
+for (const m of t.matchAll(/!\[([^\]\n]*)\]\((\/bilder\/[^)\s]+)\)|\[([^\]\n]+)\]\((\/analyser\/[a-z0-9][a-z0-9-]*\/?)\)/g)) {
+  if (m.index! > sist) delar.push({ text: t.slice(sist, m.index) });
+  delar.push(m[2] ? { alt: m[1], src: m[2] } : { lanktext: m[3], href: m[4].endsWith('/') ? m[4] : `${m[4]}/` });
+  sist = m.index! + m[0].length;
+}
+if (sist < t.length) delar.push({ text: t.slice(sist) });
+---
+{
+  delar.map((d) =>
+    'src' in d ? (
+      <a class="textbild" href={d.src} target="_blank" rel="noopener">
+        <img src={d.src} alt={d.alt} loading="lazy" />
+      </a>
+    ) : 'href' in d ? (
+      <a class="textanalys" href={d.href}>
+        {d.lanktext}
+      </a>
+    ) : (
+      d.text
+    ),
+  )
+}
+<style>
+  .textbild {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 6px 0;
+  }
+  .textbild img {
+    display: block;
+    max-width: 100%;
+    max-height: 180px;
+    width: auto;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: #ffffff;
+  }
+  .textanalys {
+    font-style: normal;
+    font-weight: 600;
+  }
+</style>

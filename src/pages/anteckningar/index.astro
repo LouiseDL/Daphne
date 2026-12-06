@@ -1,0 +1,70 @@
+---
+// Anteckningar (en egen rubrik i menyn sedan 18 november 2026, förut under Bolag): anteckningsboken – mina anteckningar
+// om bolagen och allt annat, det som förut stod i OneNote, ordnade som en anteckningsbok (sedan 17 november 2026; förut
+// en lista per månad). Överst flikarna jag har öppna, i var sin färg. Till vänster flikarna – Allmänt (sidorna utan bolag
+// och flik), Veckoplanering, Analytikermöten, Breda tankar och mina egna (+ Ny flik, src/lib/flikar.ts) – och bolagen,
+// sökbara och uppdelade på portföljerna, analyslistan, bevakningslistan, de sålda och övriga; i mitten flikens eller
+// bolagets sidor och till höger den öppna sidan. På mobilen en del i taget. ?bolag=<id>&sida=<anteckningens id> öppnar
+// en flik och en sida (bolag=alla: alla anteckningar, bolag=-: Allmänt, bolag=flik-…: en flik), och ?ny=1 en ny sida. På datorn är sidan till höger själva redigeraren – rutan (AnteckningRuta) står i
+// sidan och sparar sig själv; på mobilen öppnas den som skrivläget.
+//
+// Fliken Analyser (sedan 18 november 2026) har mina analyser i Analysdatabanken: analysen skrivs om i AnalysRuta, som
+// står som sidan till höger i stället för anteckningsrutan (src/lib/analysruta.ts), och hämtas när den öppnas
+// (/anteckningar/analys/<bolag>.json); ?bolag=flik-analyser&sida=analys-<bolag> öppnar den.
+//
+// Sidan bäddar in bokens data (src/lib/anteckningsbok.ts) och skriptet ritar boken (src/lib/bok.ts); texten hämtas när
+// en sida öppnas (/anteckningar/<id>.json). Anteckningarna är inlägg i dagboken (typ anteckning) –
+// src/lib/anteckningar.ts.
+import Base from '../../layouts/Base.astro';
+import AnteckningRuta from '../../components/AnteckningRuta.astro';
+import AnalysRuta from '../../components/AnalysRuta.astro';
+import { bok } from '../../lib/anteckningsbok';
+import { SORTER, SORT_NAMN } from '../../lib/anteckningar';
+import '../../styles/anteckningar.css';
+import '../../styles/anteckningsbok.css';
+
+const data = await bok();
+---
+<Base titel="Anteckningar" aktiv="anteckningar" bred sokbar={false}>
+  <div class="anteckningsbok" data-bok data-niva="1">
+    <h1 class="bok-rubrik">Anteckningar</h1>
+    <nav class="bok-flikar ej-utskrift" aria-label="Flikarna – Alla och flikarna och bolagen jag har öppna" data-bok-flikar></nav>
+    <div class="bok-rutor" data-bok-rutor>
+      <section class="bok-bolagdel ej-utskrift" aria-label="Flikarna och bolagen">
+        <input type="search" class="bok-sok" placeholder="Sök bolag eller flik" aria-label="Sök bolag eller flik" autocomplete="off" enterkeyhint="go" data-bok-bolagsok />
+        <label class="bok-bara sans"><input type="checkbox" data-bok-bara /> Bara bolag med anteckningar</label>
+        <div class="bok-bolaglista sans" data-bok-bolaglista></div>
+      </section>
+      <section class="bok-sidordel ej-utskrift" aria-label="Sidorna" data-bok-sidordel>
+        <div class="bok-sidhuvud">
+          <a class="bok-bak sans" href="/anteckningar/" data-bok-ga data-bok-bak1>‹ Bolag</a>
+          <h2 class="bok-sektion" data-bok-sektion>Alla anteckningar</h2>
+          <p class="bok-sektionlankar sans" data-bok-sektionlankar></p>
+          <div class="bok-verktyg sans">
+            <button type="button" class="an-oppna" data-bok-ny>+ Ny sida</button>
+            <select class="bok-sortval" aria-label="Visa en sort" data-bok-sort>
+              <option value="">Alla sorter</option>
+              {SORTER.map((s) => <option value={s}>{SORT_NAMN[s]}</option>)}
+            </select>
+          </div>
+          <input type="search" class="bok-sok bok-sidsok" placeholder="Sök i alla anteckningar" aria-label="Sök i sidorna" autocomplete="off" data-bok-sidsok />
+        </div>
+        <div class="bok-sidlista sans" data-bok-sidlista></div>
+        <div data-bok-borttagna></div>
+      </section>
+      <article class="bok-sidan" aria-label="Sidan" data-bok-sidan>
+        <div data-bok-sidan-fore></div>
+        <AnteckningRuta id="anteckning-ny" nyckel="ny:anteckningar" rubrik="Ny sida" />
+        <AnalysRuta />
+        <div class="bok-tillagg" data-bok-tillagg></div>
+      </article>
+    </div>
+    <script type="application/json" data-bok-data set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  </div>
+</Base>
+
+<script>
+  import { anteckningsbok } from '../../lib/bok';
+
+  anteckningsbok();
+</script>

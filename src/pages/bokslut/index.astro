@@ -1,0 +1,121 @@
+---
+// Bokslut: förvaltarbokslutet kvartal för kvartal per portfölj – var resultatet kom ifrån (val av bolag och storlek)
+// och vad affärerna gav. Räknat i src/lib/bokslut.ts; ett kvartal per sida under /bokslut/<år>-q<n>/.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import { bokslut } from '../../lib/bokslut';
+
+const B = await bokslut();
+const senaste = B.kvartal[0] ?? null;
+const pe = (x: number | null | undefined) =>
+  x == null ? '–' : `${Math.abs(x) < 0.05 ? '±' : x > 0 ? '+' : '−'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+const klass = (x: number | null | undefined) => (x == null || Math.abs(x) < 0.05 ? undefined : x > 0 ? 'pos' : 'neg');
+---
+<Base titel="Bokslut" aktiv="bokslut" bred>
+  <p class="sans tillbaka"><a href="/skicklighet/">Skicklighet</a></p>
+  <h1>Bokslut</h1>
+  <SaRaknas>
+    <p>
+    Kvartalet i siffror, per portfölj: var resultatet mot index kom ifrån – <strong>val av bolag</strong> (det likaviktade snittet av innehaven mot index)
+    och <strong>storlek</strong> (det viktade mot det likaviktade) – och vad <strong>affärerna</strong> gav, mot index från affärens dag till kvartalets slut.
+    Ett avslutat kvartal räknas med vikterna som gällde då; det pågående med portföljfilen. Siffrorna i procentenheter (pe) är mot portföljens index.
+  </p>
+  </SaRaknas>
+  {senaste && (
+    <p class="sans">
+      <a class="radknapp" href={senaste.href}>
+        {senaste.namn}{senaste.pagaende ? ' – pågår' : ''} →
+      </a>
+    </p>
+  )}
+
+  {
+    B.portfoljer.map((p) => {
+      const lista = B.per.get(p.id) ?? [];
+      return (
+        <section class="sektion">
+          <div class="sektion-huvud">
+            <h2>{p.namn}</h2>
+            <span class="antal">
+              mot {p.indexNamn || 'index'}
+              {p.avslutad && ' · avslutad'}
+            </span>
+          </div>
+          <div class="tabell-ram">
+            <table class="tabell kvartal">
+              <thead>
+                <tr>
+                  <th>Kvartal</th>
+                  <th class="num">Mot index</th>
+                  <th class="num">Val av bolag</th>
+                  <th class="num">Storlek</th>
+                  <th class="num">Affärer</th>
+                  <th class="num">Rätt till slutet</th>
+                  <th class="num">Snitt per affär</th>
+                  <th class="num">Lärdomar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((b) => (
+                  <tr>
+                    <td>
+                      <a href={`${b.kvartal.href}#${p.id}`}>{b.kvartal.namn}</a>
+                      {b.kvartal.pagaende && <span class="meta"> pågår</span>}
+                    </td>
+                    <td class:list={['num', 'siffra', klass(b.niva?.mot)]}>{b.niva ? `${pe(b.niva.mot)} pe` : '–'}</td>
+                    <td class:list={['num', 'siffra', klass(b.niva?.val)]}>{b.niva ? `${pe(b.niva.val)} pe` : '–'}</td>
+                    <td class:list={['num', 'siffra', klass(b.niva?.storlek)]}>{b.niva ? `${pe(b.niva.storlek)} pe` : '–'}</td>
+                    <td class="num siffra">{b.affarer.length || '–'}</td>
+                    <td class="num siffra">{b.slut.n ? `${b.slut.traffar} av ${b.slut.n}` : '–'}</td>
+                    <td class:list={['num', 'siffra', klass(b.slut.snitt)]}>{b.slut.n ? `${pe(b.slut.snitt)} pe` : '–'}</td>
+                    <td class="num siffra">{b.lardomar.length || '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      );
+    })
+  }
+
+  <section class="sektion om sans">
+    <h2>Så räknas bokslutet</h2>
+    <ul>
+      <li>
+        <strong>Mot index = val av bolag + storlek.</strong> Val av bolag: snittet av innehavens avkastning, lika viktade, mot index. Storlek: portföljen viktad
+        minus det likaviktade snittet – positivt när de stora innehaven gick bättre än de små.
+      </li>
+      <li>
+        <strong>Vikterna</strong> vid kvartalets slut sparas av kursjobbet första körningen efter kvartalet (<code>bokslut/ÅÅÅÅ-Qn.yaml</code>) och ändras inte;
+        de räknas om till kvartalets start med kurserna. Affärer under kvartalet syns därför inte i portföljsiffran – de mäts för sig, under Affärerna.
+      </li>
+      <li>
+        <strong>Affärerna</strong> mäts som på sidan Skicklighet: mot index från stängningen på affärens dag, plus är rätt (ett köp som slagit index, en
+        försäljning där aktien gått sämre). Till kvartalets slut, och hittills.
+      </li>
+      <li>Övertygelse och risk/reward är dina siffror när affären gjordes – inga sannolikheter.</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .inledning {
+    max-width: var(--read);
+  }
+  .num {
+    text-align: right;
+  }
+  .om ul {
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+    max-width: var(--read);
+  }
+  .om li {
+    margin: 0.4rem 0;
+  }
+</style>

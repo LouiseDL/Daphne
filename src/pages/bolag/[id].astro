@@ -1,0 +1,1962 @@
+---
+import Base from '../../layouts/Base.astro';
+import PunktKort from '../../components/PunktKort.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import TextBilder from '../../components/TextBilder.astro';
+import NivaLista from '../../components/NivaLista.astro';
+import DagbokPost from '../../components/DagbokPost.astro';
+import FragorOchTeser from '../../components/FragorOchTeser.astro';
+import GillarBlock from '../../components/GillarBlock.astro';
+import MalkursKnapp from '../../components/MalkursKnapp.astro';
+import BolagsLinje from '../../components/BolagsLinje.astro';
+import { linjeFor } from '../../lib/linje';
+import { markeringar, bolagskandidater } from '../../lib/markeringar';
+import { analyslista } from '../../lib/analyslista';
+import { fragorFor } from '../../lib/fragor';
+import Md from '../../components/Md.astro';
+import KursGraf from '../../components/KursGraf.astro';
+import Nyckeltal from '../../components/Nyckeltal.astro';
+import { lankaPunkterHtml } from '../../lib/md';
+import { punktKarta } from '../../lib/punkter';
+import { getCollection } from 'astro:content';
+import { data, url, kort, kortAr, omnamnanden, FLAGG_NAMN, FLAGG_KLASS, saknarMotivering, dagbokFor, dagbokMotivering, ANLEDNING, TESEN, TESEN_FRAS, STATUS_NAMN, STATUS_PLURAL, STATUS_ORDNING, MALKURS_METOD } from '../../lib/data';
+import { senasteKurs, perioder, iKronor, lokal, nivaLagen, procent, kursText, teckenKlass, kursfiler, kursfilFore, andring, indexUtveckling } from '../../lib/kurser';
+import { oversynLage, oversynerFor, allaMalkurser, skrivOversyn, uppsidaText, malkursKalla, malkursLaget, spannText, MARKE, type Malkurs } from '../../lib/oversyn';
+import { lardomar, BEDOMNING_KORT, BEDOMNING_KLASS } from '../../lib/lardomar';
+import { dcfData, iDag } from '../../lib/dcfdata';
+import { domFor, sidUrl as rsUrl, DOM as RS_DOM } from '../../lib/rapportsasong';
+import { tidslinjeFor, nyttSedan, GRUPP_NAMN, KALLA_NAMN, type Grupp } from '../../lib/korpus';
+import { moten } from '../../lib/moten';
+import { manadsnamn, STEG, PRIORITET } from '../../lib/data';
+import { forstudier, SLUTSATS, SLUTSATS_TAGG } from '../../lib/forstudie';
+import { djupdykningar, SLUTSATS as DJUP_SLUTSATS, SLUTSATS_TAGG as DJUP_TAGG } from '../../lib/djupdykning';
+import { analysFor, STATUS as ANALYS_STATUS, STATUS_TAGG as ANALYS_TAGG, LAGE as ANALYS_LAGE } from '../../lib/analysdatabank';
+import { aiAnalyserFor, interaktivFil, interaktivaDelar } from '../../lib/aianalyser';
+import { senasteVersion } from '../../lib/analysversioner';
+import { render } from 'astro:content';
+import { bolagsidor, bolagsbild, bolagsnamn } from '../../lib/bolagsbild';
+import { rapportsidorFor, lastaRapporter, rapportUrl, periodText, aktiva } from '../../lib/rapportlasning';
+import { rapportraderFor, tecken as teckenPct, avvikelseText, GUIDNING, kortnamn } from '../../lib/rapportutfall';
+import { moteUrl, SLAG as MOTE_SLAG } from '../../lib/moten';
+import { lasvartFor, lasvartUrl, SLAG as LV_SLAG, synPa as lvSyn } from '../../lib/lasvart';
+import { pe as pct } from '../../lib/konstruktion';
+import BevakaKnapp from '../../components/BevakaKnapp.astro';
+import BevakaRuta from '../../components/BevakaRuta.astro';
+import MotesForberedelse from '../../components/MotesForberedelse.astro';
+import { klusterFor, klusterHref } from '../../lib/kluster';
+import { bevakadFor, kopplingarTill, bevakningslista, motesforberedelser, ROLL, NIVA, utvText, utvKlass, multipel, borsvardeText } from '../../lib/bevakningslista';
+import { senasteBevRapport } from '../../lib/bevakningsrapporter';
+import AnteckningRuta from '../../components/AnteckningRuta.astro';
+import AnteckningKort from '../../components/AnteckningKort.astro';
+import { anteckningarFor } from '../../lib/anteckningar';
+import { onepager, kursNu } from '../../lib/onepager';
+
+export async function getStaticPaths() {
+  // Vilka bolag som har en sida står i bolagsbild.ts, så att Alla bolag listar samma bolag.
+  return (await bolagsidor()).map((id) => ({ params: { id } }));
+}
+const { id } = Astro.params;
+const d = await data();
+// Bolaget kan finnas i flera portföljer – ett innehav per portfölj.
+const innehav = d.innehav.filter((x) => x.data.bolag_id === id);
+const i = innehav[0];
+const beskrivningar = [...new Map(innehav.map((x) => [`${x.data.drivare}|${x.data.bevakning}`, x])).values()];
+const beslut = d.beslut.filter((b) => b.data.bolag_id === id);
+// Lärdomarna om bolaget ur lärdomsbanken (uppföljningar, tankar märkta dit och Claudes vid facit).
+const bolagLardomar = (await lardomar()).filter((l) => l.bolag.includes(id!));
+// Namnet: innehavet, Beslutsloggen, annars listan över bolagen sajten känner (analyslistan, teserna).
+const namn = i?.data.bolag ?? beslut[0]?.data.bolag ?? (await bolagskandidater()).find((k) => k.id === id)?.namn ?? id;
+// Mina frågor och teser om bolaget (FragorOchTeser.astro) – räknas här för fliken.
+const fragor = await fragorFor(id!);
+// Bolagsbilden (src/lib/bolagsbild.ts): min bedömning och portföljrollen per portfölj – samma tal som
+// Portföljkonstruktion, Möjligheter och Portföljsimulering – och bolagets rapporter och möten.
+const bild = await bolagsbild(id!);
+// Linjen överst: stegen, nästa steg, det i kön som gäller bolaget och den gällande synen (src/lib/linje.ts).
+const linje = await linjeFor(id!);
+const rapportSidor = await rapportsidorFor(id!);
+const lastaRap = await lastaRapporter();
+// Siffrorna per rapport (utfall och guidning mot konsensus, Claudes 12-månadersrevidering, kursen) – samma som sidan Rapporter.
+const rapSiffror = new Map((await rapportraderFor(id!)).map((r) => [r.id, r.siffror]));
+const bolagsMoten = (await moten()).filter((m) => m.data.bolag.includes(id!)).sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime());
+// Annat läsvärt om bolaget (lasvart/): analyshusens rapporter, expertsamtal och annat jag lagt i Drive, med Claudes sammanfattning.
+const bolagsLasvart = await lasvartFor(id!);
+const tal = (x: number | null | undefined, dec = 1) => (x == null || !Number.isFinite(x) ? '–' : x.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+const dagarText = (x: number) => (x < 1 ? 'under en dag' : `${Math.round(x)} ${Math.round(x) === 1 ? 'dag' : 'dagar'}`);
+const taggNamn = (karta: Map<string, string>, ids: string[]) => ids.map((x) => karta.get(x) ?? x).join(', ');
+// Ett bolag utan innehav och utan affärer (på analyslistan, eller bara frågor): fliken Beslut och dagbok öppnas först.
+const baraFragor = innehav.length === 0 && beslut.length === 0;
+const tes = d.teser.find((t) => t.data.innehav_id === id);
+// Senaste rapportsäsongens dom mot tesen (agenten Rapportsäsongen), när syntesen tar upp bolaget.
+const rs = await domFor(id!);
+const analyser = d.analyser.filter((a) => a.data.bolag_id === id);
+// En egen analys omskriven i anteckningsboken (src/lib/egenanalys.ts) – dagen för den senaste versionen.
+const omskrivna = new Map(await Promise.all(analyser.map(async (a) => [a.id, await senasteVersion(a.id)] as const)));
+const omskriven = (aid: string) => {
+  const v = omskrivna.get(aid);
+  return v ? `omskriven ${kortAr(v.datum)}` : '';
+};
+// Caset ur Tes-banken: texten före och efter punkterna, hopfällt under tesen.
+// Tesens prosa med punkterna utskrivna i stället för ID:n.
+const tesHtml = lankaPunkterHtml(tes?.rendered?.html ?? '', await punktKarta());
+const [tesFore, tesEfter] = tesHtml.includes('<!-- punkter -->') ? tesHtml.split('<!-- punkter -->') : [tesHtml, ''];
+const tesGrupper = tes && tes.data.grupper.length > 0 ? tes.data.grupper : [{ id: '_', titel: '', citat: undefined }];
+const punkterI = (g: string) => (tes ? tes.data.punkter.filter((p) => (tes.data.grupper.length > 0 ? p.grupp === g : true)) : []);
+const statusRakning = tes ? STATUS_ORDNING.map((st) => [st, tes.data.punkter.filter((p) => p.status === st).length] as const).filter(([, n]) => n > 0) : [];
+const omn = (await omnamnanden()).get(id!) ?? [];
+// Senaste kurs, utvecklingen under månaden och kursnivåerna ur analysen.
+const sk = await senasteKurs(id!);
+const allaPerioder = await perioder();
+const period = allaPerioder.find((x) => x.id === 'manad') ?? allaPerioder[0] ?? null;
+const kr = period && iKronor(period.fran, id!) && iKronor(period.till, id!) ? iKronor(period.till, id!)! / iKronor(period.fran, id!)! - 1 : null;
+const lf = period ? lokal(period.fran, id!) : null;
+const lt = period ? lokal(period.till, id!) : null;
+const rLokal = lf && lt && lf.valuta === lt.valuta && lf.valuta !== 'SEK' ? lt.kurs / lf.kurs - 1 : null;
+const nivaer = (await nivaLagen()).filter((n) => n.niva.data.bolag === id);
+// Markeringarna med kommentar visas under Mina frågor och teser (FragorOchTeser.astro), inte som dagboksinlägg här –
+// och anteckningarna under sin egen flik (varje version är ett inlägg i dagboken).
+const dagbok = (await dagbokFor(id!)).filter((p) => p.data.typ !== 'tillagg' && p.data.typ !== 'markering' && p.data.typ !== 'anteckning');
+// Mina anteckningar om bolaget (src/lib/anteckningar.ts) – fliken Anteckningar, med rutan för en ny.
+const bolagAnteckningar = await anteckningarFor(id!);
+const anteckningNamn: Record<string, string> = {};
+for (const b of new Set(bolagAnteckningar.flatMap((a) => a.bolag))) anteckningNamn[b] = await bolagsnamn(b);
+const iDagboken = new Map(await Promise.all(beslut.map(async (b) => [b.id, await dagbokMotivering(b.id, b.data.dagbok)] as const)));
+// Målkurs och översyn: läget för ett innehav som följs upp, och historiken med kursen varje gång.
+const lage = await oversynLage(id!);
+// Målkursen för vilket bolag som helst (också på analyslistan och sålda) – rutan Sätt målkurs i faktaspalten sätter den
+// direkt, utan översyn och utan DCF (src/components/MalkursKnapp.astro).
+const mkL = await malkursLaget(id!);
+const mkFor = (m: Malkurs | null) => (m ? { kurs: m.kurs, valuta: m.valuta, lag: m.lag, hog: m.hog, metod: m.metod } : null);
+const mkSpann = spannText(mkL.malkurs);
+// DCF:n: den senast sparade räknad med dagens kurs, eller en länk till förslaget ur Börsdatas historik.
+const dcfBolag = (await dcfData()).bolag.find((x) => x.id === id) ?? null;
+// Utan utgångsläge ur Börsdata (investmentbolagen saknar omsättning) och utan sparad DCF finns inget att visa.
+const dcf = dcfBolag && (dcfBolag.bas || dcfBolag.sparade.length > 0) ? dcfBolag : null;
+const dcfSparad = dcf?.sparade[0] ?? null;
+const dcfNu = dcf && dcfSparad ? iDag(dcf, dcfSparad) : null;
+const filer = await kursfiler();
+const kursDen = (dag: Date) => {
+  let k = null;
+  for (const f of filer) {
+    if (f.data.datum > dag) break;
+    k = lokal(f, id!) ?? k;
+  }
+  return k;
+};
+// Historiken: översynerna, och affärerna (beslut, kompletteringar, affärer lämnade i chatten) som satte en målkurs,
+// senaste först – med kursen den dagen.
+type HistorikRad = { id: string; href: string; datum: Date; skriven: Date; varfor: string; tesen: string | null; malkurs: { kurs: number; valuta: string } | null };
+const historikRader: HistorikRad[] = [
+  ...(await oversynerFor(id!)).map((p) => ({
+    id: p.id,
+    href: url.dagbok(p.id),
+    datum: p.data.datum,
+    skriven: p.data.skriven,
+    varfor: p.data.anledning ? `Översyn: ${ANLEDNING[p.data.anledning].toLowerCase()}` : 'Översyn',
+    tesen: p.data.tesen ? TESEN[p.data.tesen] : null,
+    malkurs: p.data.malkurs && p.data.valuta ? { kurs: p.data.malkurs, valuta: p.data.valuta.toUpperCase() } : null,
+  })),
+  ...(await allaMalkurser(id!))
+    .filter((m) => m.kalla !== 'oversyn')
+    .map((m) => ({
+      id: m.id,
+      href: m.href,
+      datum: m.datum,
+      skriven: m.skriven,
+      varfor:
+        m.kalla === 'komplettering'
+          ? 'Komplettering av en affär'
+          : m.kalla === 'bedomning'
+            ? `Bedömning${m.post?.data.vardetillvaxt != null ? ` – värdetillväxt ${String(m.post.data.vardetillvaxt).replace('.', ',')} % per år` : ''}`
+            : m.kalla === 'dcf'
+              ? 'DCF'
+              : m.kalla === 'malkurs'
+                ? `Målkurs satt direkt${m.metod ? ` – ${(MALKURS_METOD[m.metod] ?? m.metod).toLowerCase()}` : ''}${spannText(m) ? `, ${spannText(m)}` : ''}`
+                : `Affär: ${(m.post?.data.atgard ?? d.beslut.find((b) => b.id === m.id)?.data.atgard ?? '').toLowerCase()}`,
+      tesen: null,
+      malkurs: { kurs: m.kurs, valuta: m.valuta },
+    })),
+].sort((a, b) => b.datum.getTime() - a.datum.getTime() || b.skriven.getTime() - a.skriven.getTime());
+const historik = historikRader.map((rad) => ({ rad, kurs: kursDen(rad.datum) }));
+// I år och sedan första köpet i Beslutsloggen, mot portföljens jämförelseindex.
+const arPeriod = allaPerioder.find((x) => x.id === 'ar') ?? null;
+const iAr = arPeriod ? andring(id!, arPeriod.fran, arPeriod.till) : null;
+const forstaKop = [...beslut].filter((b) => b.data.typ === 'kop').sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime())[0];
+const kopFil = forstaKop && sk ? await kursfilFore(id!, forstaKop.data.datum) : null;
+const sedanKop = kopFil && sk && kopFil.id !== sk.fil.id ? andring(id!, kopFil, sk.fil) : null;
+const kopIndexNamn = forstaKop ? (d.portfoljer.find((p) => p.id === forstaKop.data.portfolj)?.data.index ?? null) : null;
+const kopIndex = sedanKop && kopIndexNamn ? indexUtveckling(kopIndexNamn, kopFil!, sk!.fil) : null;
+// Utdelningarna ur Börsdata: nästa ex-dag, annars den senaste.
+const idag = new Date();
+const utd = (await getCollection('utdelningar')).filter((u) => u.data.bolag === id).sort((a, b) => a.data.exdag.getTime() - b.data.exdag.getTime());
+const nastaUtd = utd.find((u) => u.data.exdag >= new Date(Date.UTC(idag.getUTCFullYear(), idag.getUTCMonth(), idag.getUTCDate())));
+const visadUtd = nastaUtd ?? utd.at(-1);
+const utdSammaDag = visadUtd ? utd.filter((u) => u.data.exdag.getTime() === visadUtd.data.exdag.getTime()) : [];
+// Sedan analysen: kursen och index från tesens analysdatum, antalet rapporter sedan dess och senaste prövningen.
+const analysdag = tes?.data.analysdatum ?? null;
+const analysFil = analysdag && sk ? await kursfilFore(id!, analysdag) : null;
+const sedanAnalys = analysFil && sk && analysFil.id !== sk.fil.id ? andring(id!, analysFil, sk.fil) : null;
+const analysIndexNamn = i ? (d.portfoljer.find((p) => p.id === i.data.portfolj)?.data.index ?? null) : null;
+const analysIndex = sedanAnalys && analysIndexNamn ? indexUtveckling(analysIndexNamn, analysFil!, sk!.fil) : null;
+const rapporterSedan = analysdag ? (await getCollection('rapporter')).filter((r) => r.data.bolag === id && r.data.datum > analysdag && r.data.datum <= new Date()).length : 0;
+// Läget i mitt huvud (bolagslage/<bolag>.md, körningen Bolagsläget) och det som tillkommit sedan det skrevs.
+const lageDok = (await getCollection('bolagslage')).find((l) => l.data.bolag === id) ?? null;
+const LageInnehall = lageDok ? (await render(lageDok)).Content : null;
+const lageNytt = lageDok ? await nyttSedan(id!, lageDok.data.underlag_till) : [];
+// Allt om bolaget i tidsordning (src/lib/korpus.ts): fliken Allt.
+const tidslinje = await tidslinjeFor(id!);
+const grupper = (Object.keys(GRUPP_NAMN) as Grupp[]).map((g) => [g, tidslinje.filter((p) => p.grupp === g).length] as const).filter(([, n]) => n > 0);
+const manader: { ym: string; poster: typeof tidslinje }[] = [];
+for (const p of tidslinje) {
+  const ym = p.datum.getTime() > 0 ? p.datum.toISOString().slice(0, 7) : '';
+  const sist = manader.at(-1);
+  if (sist && sist.ym === ym) sist.poster.push(p);
+  else manader.push({ ym, poster: [p] });
+}
+const sokHref = `/sok/?lage=betydelse&bolag=${id}`;
+const affarer = beslut.map((b) => ({
+  datum: b.data.datum,
+  typ: b.data.typ,
+  text: `${b.data.typ === 'kop' ? 'Köp' : 'Sälj'} ${kortAr(b.data.datum)}: ${b.data.atgard}`,
+  href: url.beslut(b.id),
+}));
+// Faktaspalten (till höger på bred skärm, under rubriken på mobilen): positionen, kursen och utvecklingen, målkursen,
+// DCF:n, översynen, nästa rapport och utdelningen – det som gäller oavsett flik och står kvar när man rullar. Också
+// analyslistan och förstudien, så att ett bolag utanför portföljerna har sitt läge här.
+const paListan = (await analyslista()).find((x) => x.id === id && x.steg !== 'raderad') ?? null;
+const forstudie = (await forstudier()).find((n) => n.data.bolag === id) ?? null;
+// Den senaste djupdykningen (djupdykningar/, bolagen i Djupanalys) – Claudes förslag till min dom.
+const djupdykning = (await djupdykningar()).find((n) => n.data.bolag === id) ?? null;
+// Min analys i Analysdatabanken (analysdatabank/) – den godkända, eller den under arbete.
+const databankAnalys = await analysFor(id);
+// Den senaste AI-analysen av bolaget (ai-analyser/) – Claudes, inte mina; alla står i fliken Allt och under AI-analyser.
+const aiAnalys = (await aiAnalyserFor(id!))[0] ?? null;
+// Bevakningslistan (src/lib/bevakningslista.ts): rollen, kopplingen, nivån och varför för ett bolag på listan, och
+// kursjobbets siffror för det; för ett innehav bolagen på listan som pekar på det (peers, kunder, leverantörer).
+const bev = await bevakadFor(id!);
+const bevL = await bevakningslista();
+const kopplade = i ? await kopplingarTill(id!) : [];
+// Klustren bolaget står i (bevakningslista/kluster.yaml, src/lib/kluster.ts) – länkar till klustret på bevakningslistan.
+const bolagKluster = await klusterFor(id!);
+const bevTal = bev?.tal ?? null;
+// Bevakningslistans senaste rapport med kursreaktionen (src/lib/bevakningsrapporter.ts) – raden på sidan Rapporter.
+const bevSenaste = bev ? await senasteBevRapport(id!) : null;
+const rapportlistan = (q: string) => `/rapportlasning/?portfolj=bevakning&status=alla&q=${encodeURIComponent(q)}`;
+const bevMal = (x: string) =>
+  d.innehav.find((y) => y.data.bolag_id === x)
+    ? { namn: d.innehav.find((y) => y.data.bolag_id === x)!.data.bolag, href: `/bolag/${x}/` }
+    : { namn: bevL.index.find((y) => y.id === x)?.namn ?? d.teser.find((y) => y.id === x)?.data.bolag ?? x, href: d.teser.find((y) => y.id === x) ? `/tesbank/${x}/` : '/bevakningslista/' };
+// Förberedelserna inför möten (knappen Förbered möte, motesforberedelser/): den senaste visas under Möten.
+const forberedelser = (await motesforberedelser()).filter((f) => f.data.bolag === id);
+const senasteForb = forberedelser[0] ?? null;
+const ForbInnehall = senasteForb ? (await render(senasteForb)).Content : null;
+const stor = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// One-pagern (src/lib/onepager.ts): märkena vid namnet – PDF:en, delningslänken och one-pagerns sida med tidslinjen. Ett
+// innehav utan one-pager har en sida att skriva den första på.
+const op = await onepager(id!);
+const opSida = Boolean(i && !i.data.salt && (await kursNu(id!)));
+const iKronorRader = Boolean((period && kr !== null) || iAr?.kr != null || sedanAnalys?.kr != null || sedanKop?.kr != null);
+const medLokal = rLokal !== null || iAr?.lokal != null || sedanAnalys?.lokal != null || sedanKop?.lokal != null;
+---
+<Base titel={namn} aktiv="bolagssida" bred anteckningBolag={id}>
+  <div class="bolagssida">
+  <div class="bs-topp">
+    <p class="sans tillbaka"><a href="/bolag/alla/">Alla bolag</a></p>
+    <h1>
+      <span class={i ? 'innehav-namn' : undefined}>{namn}</span>
+      {op && (
+        <a class="onepager sans" href={op.pdf} target="_blank" rel="noopener" title={`One-pager för ${namn} – caset på en sida (PDF), version ${op.nr}`}>
+          PDF
+        </a>
+      )}
+      {op?.dela && (
+        <a class="onepager dela sans" href={op.dela} target="_blank" rel="noopener" data-dela title={`Delningslänk till one-pagern för ${namn} – går att läsa utan inloggning och visar alltid den senaste versionen. Ett tryck kopierar länken.`}>
+          Dela
+        </a>
+      )}
+      {op && (
+        <a class="onepager dela sans" href={op.sida} title={`One-pagern för ${namn}: version ${op.nr}, tidslinjen över ${op.antal === 1 ? 'versionen' : `de ${op.antal} versionerna`} och Skriv om`}>
+          One-pager v{op.nr}
+        </a>
+      )}
+      {!op && opSida && (
+        <a class="onepager dela sans" href={`/onepager/${id}/#redigera`} title={`Skriv en one-pager för ${namn} – caset på en sida`}>
+          + One-pager
+        </a>
+      )}
+    </h1>
+    <BolagsLinje linje={linje} namn={namn} />
+  </div>
+
+  <aside class="bs-fakta sans" aria-label={`Fakta om ${namn}`}>
+    {
+      i ? (
+        <>
+          <p class="bs-id">
+            <b>{i.data.ticker}</b> på {i.data.bors}
+            <span class="bs-sektor">{i.data.sektor}</span>
+          </p>
+          <ul class="portfoljer">
+            {innehav.map((x) => (
+              <li>
+                <PortfoljMarke portfolj={x.data.portfolj} /> vikt <span class="siffra">{x.data.vikt_text}</span>
+                {x.data.salt && <span class="meta"> – sålt {kortAr(x.data.salt)}</span>}
+                {x.data.utkast && (
+                  <span class="meta"> – raden är ett utkast; bekräfta drivare och bevakningspunkt i {`portfolj/${x.data.portfolj}.yaml`}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p class="bs-id meta">Finns inte i någon portfölj.</p>
+      )
+    }
+    {
+      (sk || iKronorRader) && (
+        <dl class="bs-tal">
+          {sk && (
+            <div>
+              <dt>Kurs</dt>
+              <dd>
+                <span class="siffra">{kursText(sk.kurs)}</span> <span class="meta">stängning {kort(sk.fil.data.datum)}</span>
+              </dd>
+            </div>
+          )}
+          {period && kr !== null && (
+            <div>
+              <dt>{stor(period.namn)}</dt>
+              <dd>
+                <span class:list={['siffra', teckenKlass(kr)]}>{procent(kr)}</span>
+                {rLokal !== null && <span class="meta"> ({procent(rLokal)} i {lt!.valuta})</span>}
+              </dd>
+            </div>
+          )}
+          {iAr && iAr.kr !== null && arPeriod && arPeriod.fran.id !== period?.fran.id && (
+            <div>
+              <dt>I år</dt>
+              <dd>
+                <span class:list={['siffra', teckenKlass(iAr.kr)]}>{procent(iAr.kr)}</span>
+                {iAr.lokal !== null && <span class="meta"> ({procent(iAr.lokal)} i {iAr.valuta})</span>}
+              </dd>
+            </div>
+          )}
+          {sedanAnalys && sedanAnalys.kr !== null && (
+            <div>
+              <dt>
+                Sedan <a href={url.tes(tes!.id)}>analysen</a>
+              </dt>
+              <dd>
+                <span class:list={['siffra', teckenKlass(sedanAnalys.kr)]}>{procent(sedanAnalys.kr)}</span>
+                {sedanAnalys.lokal !== null && <span class="meta"> ({procent(sedanAnalys.lokal)} i {sedanAnalys.valuta})</span>}
+                <span class="meta bs-under">
+                  {kortAr(analysdag!)}
+                  {analysIndex !== null && ` · ${analysIndexNamn} ${procent(analysIndex)}`}
+                  {' · '}
+                  {rapporterSedan === 0 ? 'ingen rapport sedan dess' : rapporterSedan === 1 ? 'en rapport sedan dess' : `${rapporterSedan} rapporter sedan dess`}
+                  {lage?.sist ? `, tesen senast prövad ${kortAr(lage.sist)}` : ', ingen översyn sedan dess'}
+                </span>
+              </dd>
+            </div>
+          )}
+          {sedanKop && sedanKop.kr !== null && (
+            <div>
+              <dt>Sedan köpet</dt>
+              <dd>
+                <span class:list={['siffra', teckenKlass(sedanKop.kr)]}>{procent(sedanKop.kr)}</span>
+                {sedanKop.lokal !== null && <span class="meta"> ({procent(sedanKop.lokal)} i {sedanKop.valuta})</span>}
+                <span class="meta bs-under">
+                  första köpet i loggen {kortAr(forstaKop!.data.datum)}
+                  {kopIndex !== null && ` · ${kopIndexNamn} ${procent(kopIndex)}`}
+                </span>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )
+    }
+    {
+      (i || dcf || paListan || forstudie || djupdykning || databankAnalys || aiAnalys) && (
+        <dl class="bs-tal">
+          {(i || mkL.kurs || mkL.malkurs) && (
+            <div>
+              <dt>Målkurs</dt>
+              <dd>
+                {mkL.malkurs ? (
+                  <a class="siffra bs-stark" href={i ? '#oversyn' : mkL.malkurs.href} data-mk-visa="mal" data-mk-bolag={id}>
+                    {kursText(mkL.malkurs)}
+                  </a>
+                ) : (
+                  <span class="meta" data-mk-visa="mal" data-mk-bolag={id}>
+                    ingen ännu
+                  </span>
+                )}{' '}
+                <span data-mk-visa="upp" data-mk-bolag={id} data-mk-form="lang" data-mk-kurs={mkL.kurs?.kurs.kurs} data-mk-kursvaluta={mkL.kurs?.kurs.valuta}>
+                  {mkL.kvar !== null && (
+                    <span class:list={['siffra', teckenKlass(mkL.kvar), { nara: lage?.nara, nadd: lage?.nadd }]}>
+                      {lage?.nadd
+                        ? `nådd – kursen ${procent(Math.abs(mkL.kvar / (1 + mkL.kvar)), 1, false)} ${lage.riktning === 'ned' ? 'under' : 'över'}`
+                        : uppsidaText(mkL.kvar)}
+                    </span>
+                  )}
+                </span>
+                <MalkursKnapp bolag={id!} namn={namn} kurs={mkL.kurs?.kurs ?? null} malkurs={mkFor(mkL.malkurs)} oversyn={i ? skrivOversyn(id!) : undefined} />
+                <span class="meta bs-under" data-mk-visa="spann" data-mk-bolag={id} hidden={!mkSpann}>
+                  {mkSpann}
+                </span>
+              </dd>
+            </div>
+          )}
+          {dcf && (
+            <div>
+              <dt>DCF</dt>
+              <dd>
+                {dcfSparad && dcfNu?.r.giltig ? (
+                  <>
+                    <a class="siffra" href={dcfSparad.href}>
+                      {kursText({ kurs: Math.round(dcfNu.r.vardeKurs * 100) / 100, valuta: dcfNu.bas.kursvaluta })}
+                    </a>{' '}
+                    <span class:list={['siffra', teckenKlass(dcfNu.r.uppsida)]}>{procent(dcfNu.r.uppsida)}</span>
+                    {dcfNu.irr != null && Number.isFinite(dcfNu.irr) && (
+                      <span class="meta bs-under">
+                        implicit avkastning {dcfNu.irr.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % per år · {dcfSparad.datumText}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <a href={dcf.href}>Värdera i DCF:n</a>
+                )}
+              </dd>
+            </div>
+          )}
+          {lage && (
+            <div>
+              <dt>Översyn</dt>
+              <dd>
+                {lage.sist ? (
+                  <>
+                    <a href={url.dagbok(lage.senaste!.id)}>{kortAr(lage.sist)}</a>
+                    {lage.dagarSedan !== null && <span class="meta"> · {lage.dagarSedan} dagar sedan</span>}
+                  </>
+                ) : (
+                  <span class="meta">ingen ännu</span>
+                )}
+                {lage.paminnelser.length > 0 && (
+                  <a class="bs-under bs-folj" href={skrivOversyn(id!, lage.paminnelser[0])}>
+                    Följ upp – {lage.paminnelser.length === 1 ? 'en påminnelse' : `${lage.paminnelser.length} påminnelser`}
+                  </a>
+                )}
+              </dd>
+            </div>
+          )}
+          {lage?.nastaRapport && (
+            <div>
+              <dt>Nästa rapport</dt>
+              <dd>
+                <a href="/rapporter/">{kortAr(lage.nastaRapport.data.datum)}</a>{' '}
+                <span class="meta">
+                  {lage.nastaRapport.data.rapport}
+                  {!lage.nastaRapport.data.bekraftad && ' · obekräftat'}
+                </span>
+              </dd>
+            </div>
+          )}
+          {lage?.nastaCmd && (
+            <div>
+              <dt>Kapitalmarknadsdag</dt>
+              <dd>
+                <a href="/rapporter/">{kortAr(lage.nastaCmd.data.datum)}</a>
+                {lage.nastaCmd.data.tid && ` kl. ${lage.nastaCmd.data.tid}`}{' '}
+                <span class="meta">
+                  {lage.nastaCmd.data.rapport.replace(/^Kapitalmarknadsdag\s*\(([^)]*)\)$/, '$1').replace(/^Kapitalmarknadsdag$/, '')}
+                  {!lage.nastaCmd.data.bekraftad && ' · obekräftat'}
+                </span>
+              </dd>
+            </div>
+          )}
+          {rapportSidor[0] && (
+            <div>
+              <dt>Senaste rapport</dt>
+              <dd>
+                <a href={rapportUrl(rapportSidor[0].id)}>{rapportSidor[0].period ? periodText(rapportSidor[0].period) : kortAr(rapportSidor[0].datum)}</a>{' '}
+                <span class="meta">
+                  {kortAr(rapportSidor[0].datum)}
+                  {lastaRap.get(rapportSidor[0].id)?.last ? ' · läst' : ''}
+                </span>
+              </dd>
+            </div>
+          )}
+          {visadUtd && (
+            <div>
+              <dt>{nastaUtd ? 'Nästa utdelning' : 'Senaste utdelning'}</dt>
+              <dd title="Per aktie, ur Börsdata">
+                {utdSammaDag.map((u, k) => (
+                  <>
+                    {k > 0 && ' och '}
+                    <span class="siffra">
+                      {kursText({ kurs: u.data.belopp, valuta: (u.data.valuta ?? 'SEK').toUpperCase() })}
+                      {u.data.typ === 'extra' ? ' extra' : ''}
+                    </span>
+                  </>
+                ))}{' '}
+                <span class="meta">ex-dag {kortAr(visadUtd.data.exdag)}</span>
+              </dd>
+            </div>
+          )}
+          {paListan && (
+            <div>
+              <dt>Analyslistan</dt>
+              <dd>
+                <a href="/analyslista/#listan">{STEG[paListan.steg] ?? paListan.steg}</a>
+                {paListan.steg === 'lista' && paListan.prioritet && <span class="meta"> · {PRIORITET[paListan.prioritet] ?? `prioritet ${paListan.prioritet}`}</span>}
+              </dd>
+            </div>
+          )}
+          {forstudie && (
+            <div>
+              <dt>Förstudie</dt>
+              <dd>
+                <a href={`/forstudie/${forstudie.id}/`}>{kortAr(forstudie.data.datum)}</a>{' '}
+                <span class:list={['tagg', SLUTSATS_TAGG[forstudie.data.slutsats]]}>{SLUTSATS[forstudie.data.slutsats]}</span>
+              </dd>
+            </div>
+          )}
+          {djupdykning && (
+            <div>
+              <dt>Djupdykning</dt>
+              <dd>
+                <a href={`/djupdykning/${djupdykning.id}/`}>{kortAr(djupdykning.data.datum)}</a>{' '}
+                <span class:list={['tagg', DJUP_TAGG[djupdykning.data.slutsats]]}>{DJUP_SLUTSATS[djupdykning.data.slutsats]}</span>
+              </dd>
+            </div>
+          )}
+          {bild.modell && (
+            <div>
+              <dt>Excelmodell</dt>
+              <dd>
+                uppladdad {kortAr(bild.modell.uppladdad)} <span class="meta">· {bild.modell.filnamn}</span>
+              </dd>
+            </div>
+          )}
+          {databankAnalys && (
+            <div>
+              <dt>Min analys</dt>
+              <dd>
+                <a href={databankAnalys.href}>{databankAnalys.godkand ? `godkänd ${kortAr(databankAnalys.godkand.data.datum)}` : kortAr(databankAnalys.aktuell.datum)}</a>{' '}
+                <span class:list={['tagg', ANALYS_TAGG[databankAnalys.status]]}>{ANALYS_STATUS[databankAnalys.status]}</span>
+                {databankAnalys.lage && <span class="meta"> · {ANALYS_LAGE[databankAnalys.lage]}</span>}
+              </dd>
+            </div>
+          )}
+          {aiAnalys && (
+            <div>
+              <dt>AI-analys</dt>
+              <dd>
+                <a href={url.aiAnalys(aiAnalys.id)} title={aiAnalys.data.titel}>
+                  {kortAr(aiAnalys.data.datum)}
+                </a>{' '}
+                <span class="meta">· {aiAnalys.data.av}</span>
+                {(interaktivaDelar(aiAnalys.id) || interaktivFil(aiAnalys.id)) && (
+                  <>
+                    {' '}
+                    <span class="meta">·</span>{' '}
+                    <a href={interaktivaDelar(aiAnalys.id) ? `${url.aiAnalys(aiAnalys.id)}#interaktiv` : url.aiAnalysInteraktiv(aiAnalys.id)}>interaktiv</a>
+                  </>
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )
+    }
+    <dl class="bs-tal bs-bevakning">
+      {bev && (
+        <div>
+          <dt>Bevakas</dt>
+          <dd>
+            {bev.niva === 'noga' && <span class="bs-noga" title="Följ noga – nyckelpeer i morgonbriefen">◆ </span>}
+            <a href="/bevakningslista/">{ROLL[bev.roll]}</a>
+            {bev.till.length > 0 && (
+              <span class="meta">
+                {' '}
+                ·{' '}
+                {bev.till.map((x, k) => (
+                  <>
+                    {k > 0 && ', '}
+                    <a href={bevMal(x).href}>{bevMal(x).namn}</a>
+                  </>
+                ))}
+              </span>
+            )}
+            <span class="meta"> · {NIVA[bev.niva]}</span>
+            <span class="bs-under">
+              {bev.varfor ? <span class="citat">{bev.varfor}</span> : <span class="meta">{bev.utkast?.kalla === 'drivare' ? `Ur drivare${bev.utkast.not ? ` – ${bev.utkast.not}` : ''} – skriv varför med Ändra` : 'Utan ord ännu'}</span>}
+            </span>
+            <span class="bs-under">
+              <BevakaKnapp bolag={id!} namn={namn} bevakad={bev} stil="liten" />
+            </span>
+          </dd>
+        </div>
+      )}
+      {bev && bevTal && !sk && (
+        <>
+          {bevTal.kurs != null && (
+            <div>
+              <dt>Kurs</dt>
+              <dd>
+                <span class="siffra">{bevTal.kurs.toLocaleString('sv-SE', { maximumFractionDigits: 2 })} {bevTal.valuta ?? ''}</span>
+                {bevTal.kursdag && <span class="meta"> {kortAr(new Date(`${bevTal.kursdag}T12:00:00Z`))}</span>}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Utveckling</dt>
+            <dd>
+              <span class:list={['siffra', utvKlass(bevTal.utv_1m)]}>{utvText(bevTal.utv_1m)}</span> <span class="meta">1 mån ·</span>{' '}
+              <span class:list={['siffra', utvKlass(bevTal.utv_ar)]}>{utvText(bevTal.utv_ar)}</span> <span class="meta">i år ·</span>{' '}
+              <span class:list={['siffra', utvKlass(bevTal.utv_12m)]}>{utvText(bevTal.utv_12m)}</span> <span class="meta">12 mån</span>
+            </dd>
+          </div>
+          {(bevTal.pe != null || bevTal.evebit != null || bevTal.borsvarde != null) && (
+            <div>
+              <dt>Värdering</dt>
+              <dd>
+                <span class="siffra">P/E {multipel(bevTal.pe)}</span> <span class="meta">·</span> <span class="siffra">EV/EBIT {multipel(bevTal.evebit)}</span>
+                {bevTal.borsvarde != null && <span class="bs-under meta">Börsvärde {borsvardeText(bevTal.borsvarde, bevTal.valuta)}</span>}
+              </dd>
+            </div>
+          )}
+          {bevSenaste && (
+            <div>
+              <dt>Senaste rapport</dt>
+              <dd>
+                <a href={rapportlistan(bevSenaste.kortnamn)}>{kortAr(bevSenaste.datum)}</a>
+                <span class="meta"> · {bevSenaste.period}</span>
+                {bevSenaste.kurs && (
+                  <span class="bs-under">
+                    kursen <span class:list={['siffra', utvKlass(bevSenaste.kurs.bolag / 100)]}>{utvText(bevSenaste.kurs.bolag / 100)}</span>
+                    {bevSenaste.kurs.index != null && (
+                      <span class="meta">
+                        {' '}
+                        ({bevSenaste.kurs.indexNamn} {utvText(bevSenaste.kurs.index / 100)})
+                      </span>
+                    )}
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
+          {bevTal.rapport && (
+            <div>
+              <dt>Nästa rapport</dt>
+              <dd>
+                {kortAr(new Date(`${bevTal.rapport}T12:00:00Z`))}
+                {bevTal.rapport_typ && <span class="meta"> · {bevTal.rapport_typ}</span>}
+              </dd>
+            </div>
+          )}
+        </>
+      )}
+      {kopplade.length > 0 && (
+        <div>
+          <dt>Peers</dt>
+          <dd>
+            {kopplade.map((b, k) => (
+              <>
+                {k > 0 && ', '}
+                <a href={`/bolag/${b.id}/`} title={b.varfor ?? `${ROLL[b.roll]} · ${NIVA[b.niva]}`}>
+                  {b.niva === 'noga' && '◆ '}
+                  {b.namn}
+                </a>
+              </>
+            ))}
+            <span class="bs-under meta">
+              <a href="/bevakningslista/">på bevakningslistan</a> · <a href={rapportlistan(kortnamn(namn, i?.data.alias ?? []))}>deras rapporter</a>
+            </span>
+          </dd>
+        </div>
+      )}
+      {bolagKluster.length > 0 && (
+        <div>
+          <dt>Kluster</dt>
+          <dd>
+            {bolagKluster.map((k, n) => (
+              <>
+                {n > 0 && ', '}
+                <a href={klusterHref(k.id)} title={k.fraga ?? undefined}>{k.namn}</a>
+              </>
+            ))}
+            <span class="bs-under meta">{bolagKluster.map((k) => `${k.bolag.length} bolag`).join(' · ')} att jämföra med</span>
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>Möte</dt>
+        <dd>
+          <MotesForberedelse bolag={id!} namn={namn} stil="lank" />
+          {senasteForb && <span class="meta"> · senast <a href="#moten">{kortAr(senasteForb.data.datum)}</a></span>}
+          {!bev && !i && (
+            <span class="bs-under">
+              <BevakaKnapp bolag={id!} namn={namn} bevakad={null} stil="liten" />
+            </span>
+          )}
+        </dd>
+      </div>
+    </dl>
+    {
+      bild.roller.map((r) => (
+        <dl class="bs-tal bs-roll">
+          <div>
+            <dt>{bild.roller.length > 1 ? <PortfoljMarke portfolj={r.portfolj} /> : 'Bedömning'}</dt>
+            <dd>
+              {r.poang != null ? (
+                <a class="siffra bs-stark" href={r.hrefKonstruktion} title="Övertygelse × risk/reward – Portföljkonstruktion" data-bed-tal={`${id}:${r.bedomsPlats}`}>
+                  {r.overtygelse} × {r.riskReward} = {r.poang}
+                </a>
+              ) : (
+                <a href={r.hrefBedomning} data-bed-tal={`${id}:${r.bedomsPlats}`}>Skriv bedömning</a>
+              )}
+              <span class="meta bs-under">
+                övertygelse × risk/reward
+                {r.bedomning ? (
+                  <>
+                    {' · '}
+                    <a href={r.bedomning.href}>{r.bedomning.text}</a>
+                  </>
+                ) : (
+                  ' · ingen bedömning ännu'
+                )}
+              </span>
+            </dd>
+          </div>
+          {r.malvikt != null && (
+            <div>
+              <dt>Målvikt</dt>
+              <dd>
+                <a class="siffra" href={r.hrefKonstruktion} title="Portföljkonstruktions målvikt ur övertygelse × risk/reward">
+                  {pct(r.malvikt)}
+                </a>{' '}
+                <span class="meta">mot vikten {pct(r.vikt)}</span>
+              </dd>
+            </div>
+          )}
+          {r.forvantad != null && (
+            <div>
+              <dt>Förväntad</dt>
+              <dd>
+                <a class:list={['siffra', teckenKlass(r.forvantad)]} href={r.hrefMojligheter} title="Förväntad avkastning per år – Möjligheter">
+                  {tal(r.forvantad)} % per år
+                </a>
+                <span class="meta bs-under">
+                  krav {tal(r.krav)} %{r.kravDirekt ? ' (satt direkt)' : ''}
+                  {r.omvardering != null ? ` · omvärdering ${tal(r.omvardering)} %` : ' · ingen målkurs'}
+                </span>
+              </dd>
+            </div>
+          )}
+          {r.dagarHela != null && (
+            <div>
+              <dt>Likviditet</dt>
+              <dd>
+                <a class:list={['siffra', { neg: r.dagarHela > r.langsam }]} href={r.hrefSimulering ?? undefined} title={r.hrefSimulering ? 'Handelsdagar att sälja hela posten – Portföljsimulering' : 'Handelsdagar att sälja hela posten'}>
+                  {dagarText(r.dagarHela)} att sälja
+                </a>
+                <span class="meta bs-under">
+                  hela posten vid {r.deltagande} % av dagsvolymen
+                  {r.agarandel != null && (
+                    <>
+                      {' · '}
+                      <span class:list={{ neg: r.agarandel > r.agarandelFlagga }}>{tal(r.agarandel, 2)} % av bolaget</span>
+                    </>
+                  )}
+                </span>
+              </dd>
+            </div>
+          )}
+          {(r.korg || r.vardedrivare.length > 0 || r.faktorer.length > 0) && (
+            <div>
+              <dt>Korg</dt>
+              <dd>
+                {r.korg ? (bild.namn.korgar.get(r.korg) ?? r.korg) : <span class="meta">ingen</span>}
+                <span class="meta bs-under">
+                  {[r.vardedrivare.length ? `drivare: ${taggNamn(bild.namn.vardedrivare, r.vardedrivare)}` : '', r.faktorer.length ? `faktorer: ${taggNamn(bild.namn.faktorer, r.faktorer)}` : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {r.taggUtkast ? ' · Claudes utkast' : ''}
+                </span>
+              </dd>
+            </div>
+          )}
+        </dl>
+      ))
+    }
+    {
+      bild.kandidat && bild.kandidat.forvantad != null && (
+        <dl class="bs-tal bs-roll">
+          <div>
+            <dt>Förväntad</dt>
+            <dd>
+              <a class:list={['siffra', teckenKlass(bild.kandidat.forvantad)]} href={bild.kandidat.href}>
+                {tal(bild.kandidat.forvantad)} % per år
+              </a>
+              <span class="meta bs-under">
+                krav {tal(bild.kandidat.krav)} %{bild.kandidat.kravDirekt ? ' (satt direkt)' : ''}
+                {bild.kandidat.omvardering != null ? ` · omvärdering ${tal(bild.kandidat.omvardering)} %` : ' · ingen målkurs'} – på Möjlighetstavlan som kandidat
+              </span>
+            </dd>
+          </div>
+        </dl>
+      )
+    }
+    <p class="bs-lankar">
+      {tes && (
+        <>
+          <a href={url.tes(tes.id)}>Tesen</a>
+          {' · '}
+        </>
+      )}
+      {bild.roller.find((r) => r.hrefSimulering) && (
+        <>
+          <a href={bild.roller.find((r) => r.hrefSimulering)!.hrefSimulering!}>Pröva i simuleringen</a>
+          {' · '}
+        </>
+      )}
+      <a href="#anteckning-ny">Anteckna</a>
+      {' · '}
+      <a href={url.skriv({ typ: 'tanke', bolag: id! })}>Skriv om {namn}</a>
+      {' · '}
+      <a href={sokHref}>Fråga</a>
+    </p>
+    {iKronorRader && <p class="bs-not">Utvecklingen i kronor{medLokal ? ', i lokal valuta inom parentes' : ''}.</p>}
+  </aside>
+
+  <div class="bs-huvud">
+  {
+    lageDok && LageInnehall ? (
+      <section class="lage-ruta" id="lage">
+        <div class="sektion-huvud">
+          <h2>Läget i mitt huvud</h2>
+          <a class="antal" href={sokHref}>
+            Fråga om {namn}
+          </a>
+        </div>
+        <div class="prosa lage-text">
+          <LageInnehall />
+        </div>
+        <p class="meta lage-meta">
+          Sammanställt av Claude {kortAr(lageDok.data.datum)}
+          {lageDok.data.underlag ? ` ur ${lageDok.data.underlag} poster` : ''} – mina ord inom citattecken.
+          {lageNytt.length > 0 ? (
+            <>
+              {' '}
+              <a href="#allt">{lageNytt.length === 1 ? 'En ny post' : `${lageNytt.length} nya poster`} sedan dess</a> – läget skrivs om i kväll.
+            </>
+          ) : (
+            ' Inget nytt sedan dess.'
+          )}
+        </p>
+      </section>
+    ) : (
+      tidslinje.length > 0 && (
+        <p class="meta lage-saknas sans">
+          Läget i mitt huvud skrivs av körningen Bolagsläget i kväll. Till dess: <a href="#allt">allt om {namn}</a> eller{' '}
+          <a href={sokHref}>fråga om {namn}</a>.
+        </p>
+      )
+    )
+  }
+
+  <GillarBlock lage={bild.gillar} bolagId={id!} namn={namn} />
+
+  {
+    bild.checklista.length > 0 && (
+      <p class="checklista-rad sans">
+        <a class="checklista-rubrik" href="/checklista/">Mot min checklista</a>
+        {bild.checklista.map((k) => (
+          <a
+            class={`checklista-kat checklista-kat--${k.gron > k.rod ? 'gron' : k.rod > k.gron ? 'rod' : 'blandat'}`}
+            href={`/checklista/#${k.id}`}
+            title={`${k.namn}: ${k.gron} ${k.gron === 1 ? 'grön' : 'gröna'}, ${k.rod} ${k.rod === 1 ? 'röd' : 'röda'} om ${namn}`}
+          >
+            {k.namn} <span class="checklista-tal">{k.gron}·{k.rod}</span>
+          </a>
+        ))}
+      </p>
+    )
+  }
+
+  <nav class="flikar sans" aria-label="Delar av bolagssidan" data-flikar data-start={baraFragor && (fragor.length > 0 || dagbok.length > 0) ? 'beslut' : undefined}>
+    <a href="#laget" class="aktiv">Läget</a>
+    <a href="#anteckningar">Anteckningar{bolagAnteckningar.length > 0 && <span class="antal"> {bolagAnteckningar.length}</span>}</a>
+    {tidslinje.length > 0 && <a href="#allt">Allt <span class="antal">{tidslinje.length}</span></a>}
+    {tes && <a href="#tes">Tesen</a>}
+    {i && <a href="#nyckeltal-flik">Nyckeltal</a>}
+    {rapportSidor.length > 0 && <a href="#rapporter">Rapporter <span class="antal">{rapportSidor.length}</span></a>}
+    {bolagsLasvart.length > 0 && <a href="#lasvart">Läsvärt <span class="antal">{bolagsLasvart.length}</span></a>}
+    {(bolagsMoten.length > 0 || senasteForb) && <a href="#moten">Möten <span class="antal">{bolagsMoten.length + forberedelser.length}</span></a>}
+    <a href="#beslut">Beslut och dagbok <span class="antal">{beslut.length + dagbok.length + fragor.length}</span></a>
+    {analyser.length > 0 && <a href="#analyser">Analyser <span class="antal">{analyser.length}</span></a>}
+    <a href="#briefer">Briefer <span class="antal">{omn.length}</span></a>
+  </nav>
+
+  <div class="flik-panel" id="laget">
+  {
+    i && (
+      <>
+        <KursGraf
+          id={id!}
+          namn={namn}
+          nivaer={nivaer}
+          malkurs={lage?.malkurs ?? null}
+          affarer={affarer}
+          anteckningar={bolagAnteckningar.map((a) => ({ datum: a.datum, titel: a.titel, href: a.href }))}
+        />
+        {(lage || historik.length > 0) && (
+          <section class="malkurs-ruta" id="oversyn">
+            <div class="sektion-huvud">
+              <h2>Målkurs och översyn</h2>
+              <span class="huvud-knappar">
+                <MalkursKnapp bolag={id!} namn={namn} kurs={mkL.kurs?.kurs ?? null} malkurs={mkFor(mkL.malkurs)} stil="knapp" oversyn={skrivOversyn(id!)} />
+                <a class="radknapp" href={skrivOversyn(id!, lage?.paminnelser[0])}>
+                  {lage?.paminnelser.length ? 'Följ upp' : 'Skriv översyn'}
+                </a>
+              </span>
+            </div>
+            {lage && (
+              <p class="sans lage">
+                {lage.malkurs ? (
+                  <>
+                    Målkurs <strong class="siffra" data-mk-visa="mal" data-mk-bolag={id}>{kursText(lage.malkurs)}</strong>{' '}
+                    <span class="meta" data-mk-visa="kalla" data-mk-bolag={id}>
+                      sedan <a href={lage.malkurs.href}>{kortAr(lage.malkurs.datum)}</a> ({malkursKalla(lage.malkurs)})
+                    </span>
+                    {lage.forraMalkurs && <span class="meta" data-mk-visa="dold" data-mk-bolag={id}> (förut {kursText(lage.forraMalkurs)})</span>}
+                    {' '}
+                    ·{' '}
+                    <span data-mk-visa="upp" data-mk-bolag={id} data-mk-form="lang" data-mk-kurs={lage.kurs?.kurs.kurs} data-mk-kursvaluta={lage.kurs?.kurs.valuta}>
+                      {lage.kvar !== null ? (
+                        <span class:list={['siffra', teckenKlass(lage.kvar), { nara: lage.nara, nadd: lage.nadd }]}>
+                          {lage.nadd
+                            ? `nådd – kursen ${procent(Math.abs(lage.kvar / (1 + lage.kvar)), 1, false)} ${lage.riktning === 'ned' ? 'under' : 'över'}`
+                            : uppsidaText(lage.kvar)}
+                        </span>
+                      ) : (
+                        <span class="meta">–</span>
+                      )}
+                    </span>
+                    <span class="meta led-spann" data-mk-visa="spann" data-mk-bolag={id} hidden={!mkSpann}>
+                      {mkSpann}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span data-mk-visa="dold" data-mk-bolag={id}>Ingen målkurs ännu – sätt en direkt med Sätt målkurs, eller i en översyn.</span>
+                    <span data-mk-visa="visa" data-mk-bolag={id} hidden>
+                      Målkurs <strong class="siffra" data-mk-visa="mal" data-mk-bolag={id} /> <span class="meta" data-mk-visa="kalla" data-mk-bolag={id} /> ·{' '}
+                      <span data-mk-visa="upp" data-mk-bolag={id} data-mk-form="lang" data-mk-kurs={lage.kurs?.kurs.kurs} data-mk-kursvaluta={lage.kurs?.kurs.valuta} />{' '}
+                      <span class="meta led-spann" data-mk-visa="spann" data-mk-bolag={id} hidden />
+                    </span>
+                  </>
+                )}
+                <br />
+                {lage.sist ? (
+                  <>
+                    Senaste översynen <a href={url.dagbok(lage.senaste!.id)}>{kortAr(lage.sist)}</a>
+                    {lage.dagarSedan !== null && <span class="meta"> ({lage.dagarSedan} dagar sedan)</span>}
+                    {lage.tesen && ` – ${TESEN_FRAS[lage.tesen]}`}.
+                  </>
+                ) : (
+                  'Ingen översyn ännu.'
+                )}
+                {lage.nastaRapport && (
+                  <span class="meta">
+                    {' '}
+                    Nästa rapport: {lage.nastaRapport.data.rapport} {kortAr(lage.nastaRapport.data.datum)}
+                    {!lage.nastaRapport.data.bekraftad && ' (obekräftat)'}.
+                  </span>
+                )}
+                {lage.nastaCmd && (
+                  <span class="meta">
+                    {' '}
+                    {lage.nastaCmd.data.rapport} {kortAr(lage.nastaCmd.data.datum)}
+                    {!lage.nastaCmd.data.bekraftad && ' (obekräftat)'}.
+                  </span>
+                )}
+              </p>
+            )}
+            {dcf && (
+              <p class="sans dcf-rad">
+                {dcfSparad && dcfNu?.r.giltig ? (
+                  <>
+                    DCF <a href={dcfSparad.href}>{dcfSparad.datumText}</a>: <strong class="siffra">{kursText({ kurs: Math.round(dcfNu.r.vardeKurs * 100) / 100, valuta: dcfNu.bas.kursvaluta })}</strong> per aktie,{' '}
+                    <span class:list={['siffra', teckenKlass(dcfNu.r.uppsida)]}>{procent(dcfNu.r.uppsida)}</span> mot kursen
+                    {dcfNu.irr != null && Number.isFinite(dcfNu.irr) && <span class="meta"> · implicit avkastning {dcfNu.irr.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % per år</span>}
+                    {dcfNu.nyttAr && <span class="meta"> · nytt helår i Börsdata</span>} · <a href={dcf.href}>Öppna DCF:n</a>
+                  </>
+                ) : (
+                  <>
+                    <a href={dcf.href}>Värdera i DCF:n</a> <span class="meta">– Börsdatas årsrapporter och ett förslag ur historiken</span>
+                  </>
+                )}
+              </p>
+            )}
+            {lage && lage.paminnelser.length > 0 && (
+              <ul class="varfor sans">
+                {lage.paminnelser.map((p) => (
+                  <li>
+                    {p.viktig && <span class="tagg tagg--varning">Viktig</span>}{' '}
+                    <span class:list={['tagg', MARKE[p.typ].klass]}>{MARKE[p.typ].text}</span> {p.href ? <a href={p.href}>{p.rubrik}</a> : p.rubrik}
+                    {p.text && <Md as="span" class="varfor-text" text={p.text} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {historik.length > 0 && (
+              <div class="tabell-ram">
+                <table class="tabell historik">
+                  <thead>
+                    <tr>
+                      <th>Datum</th>
+                      <th>Varför</th>
+                      <th>Tesen</th>
+                      <th class="num">Målkurs</th>
+                      <th class="num">Kursen då</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {historik.map(({ rad, kurs }) => (
+                      <tr>
+                        <td>
+                          <a href={rad.href}>{kortAr(rad.datum)}</a>
+                        </td>
+                        <td>{rad.varfor}</td>
+                        <td>{rad.tesen ?? <span class="meta">–</span>}</td>
+                        <td class="num siffra">{rad.malkurs ? kursText(rad.malkurs) : <span class="meta">oförändrad</span>}</td>
+                        <td class="num siffra">{kurs ? kursText(kurs) : <span class="meta">–</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+        {nivaer.length > 0 && (
+          <>
+            <h2>Kursnivåer i analysen</h2>
+            <NivaLista nivaer={nivaer} />
+          </>
+        )}
+      </>
+    )
+  }
+  {
+    beskrivningar.length > 0 && (
+      <section class="sektion drivare">
+        <h2>Drivare och bevakning</h2>
+        {beskrivningar.map((x) => (
+          <>
+            <p>
+              <span class="etikett-liten">Nyckeldrivare och read-across{beskrivningar.length > 1 && <> <PortfoljMarke portfolj={x.data.portfolj} /></>}</span>
+              <br />
+              {x.data.drivare}
+            </p>
+            <p>
+              <span class="etikett-liten">Aktuell bevakningspunkt{beskrivningar.length > 1 && <> <PortfoljMarke portfolj={x.data.portfolj} /></>}</span>
+              <br />
+              {x.data.bevakning}
+            </p>
+          </>
+        ))}
+        {rs && (
+          <p>
+            <span class="etikett-liten">Rapportsäsongen {rs.s.data.period}</span>
+            <br />
+            <a href={rsUrl(rs.s, id)}>{RS_DOM[rs.dom]}</a> – Claudes syntes av kvartalets rapporter, {kortAr(rs.s.data.datum)}.
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  </div>
+
+  {
+    i && (
+      <div class="flik-panel" id="nyckeltal-flik">
+        <Nyckeltal id={id!} sektor={i.data.sektor} />
+        {dcf && (
+          <p class="sans dcf-lank">
+            <a class="radknapp" href={dcf.href}>
+              DCF med Börsdatas årsrapporter →
+            </a>
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  {
+    tes && (
+      <section class="sektion tes flik-panel" id="tes">
+        <div class="sektion-huvud">
+          <h2>Tesen</h2>
+          <span class="antal">
+            {statusRakning.map(([st, n], k) => `${k > 0 ? ', ' : ''}${n} ${n === 1 ? STATUS_NAMN[st] : STATUS_PLURAL[st]}`).join('')}
+          </span>
+        </div>
+        <p class="ingress tes-ingress">”{tes.data.ingress}”</p>
+        {tesGrupper.map((g) => (
+          <div class="grupp">
+            {g.titel && (
+              <h3>
+                {g.titel}
+                {g.citat && (
+                  <>
+                    {' – '}
+                    <span class="citat">{g.citat}</span>
+                  </>
+                )}
+              </h3>
+            )}
+            {punkterI(g.id).map((p) => (
+              <PunktKort punkt={p} kompakt />
+            ))}
+          </div>
+        ))}
+        <details class="caset">
+          <summary>Caset i sin helhet – så ser det ut, det som måste stämma, kopplingar och historik</summary>
+          <div class="prosa" set:html={tesFore} />
+          {tes.data.grundplan && (
+            <>
+              <h3>Grundplan</h3>
+              <p class="citat">{tes.data.grundplan}</p>
+            </>
+          )}
+          <div class="prosa efter" set:html={tesEfter} />
+          <p class="lagg-till">
+            <a href={url.tes(tes.id)}>Tesen i Tes-banken</a> – förslag, kalender och källor.
+          </p>
+        </details>
+      </section>
+    )
+  }
+
+  {/* Rapporterna: bolagets egna rapporter och presentationer (rapportdokument/) och Claudes läsning med mina
+      PDF-markeringar (rapportlasning/) – samma sidor som Läsning → Rapporter, senaste först. */}
+  {
+    rapportSidor.length > 0 && (
+      <section class="sektion flik-panel" id="rapporter">
+        <div class="sektion-huvud">
+          <h2>Rapporter</h2>
+          <a class="antal" href="/rapportlasning/">
+            Alla rapporter
+          </a>
+        </div>
+        <ul class="rader">
+          {rapportSidor.map((s) => {
+            const last = lastaRap.get(s.id)?.last;
+            const delar = [
+              s.dokument.some((x) => x.data.slag === 'rapport') && 'rapporten',
+              s.dokument.some((x) => x.data.slag === 'presentation') && 'presentationen',
+              Boolean(s.transkript) && 'rapportcallet',
+              Boolean(s.lasning?.body?.trim()) && 'Claudes läsning',
+              s.lasning && aktiva(s.lasning).length > 0 && `${aktiva(s.lasning).length} markeringar i PDF:en`,
+            ].filter(Boolean) as string[];
+            return (
+              <li>
+                <div class="rad-huvud">
+                  <a class="titel" href={rapportUrl(s.id)}>
+                    {s.period ? periodText(s.period) : s.titel}
+                  </a>
+                  <span class="meta">{kortAr(s.datum)}</span>
+                  {last && <span class="tagg tagg--ljus">Läst</span>}
+                </div>
+                {delar.length > 0 && <p class="rad-text meta">{delar.join(' · ')}</p>}
+                {(() => {
+                  const x = rapSiffror.get(s.id);
+                  if (!x) return null;
+                  const tal = [
+                    x.huvud && x.huvud.avvikelse != null && `${x.huvud.matt.charAt(0).toLowerCase()}${x.huvud.matt.slice(1)} ${avvikelseText(x.huvud)} mot konsensus`,
+                    x.guidning?.andring && `guidning ${GUIDNING[x.guidning.andring].toLowerCase()}`,
+                    x.revision?.eps != null && `estimat 12 m ${teckenPct(x.revision.eps, 0)} (Claude)`,
+                    x.kurs && `kursreaktion ${teckenPct(x.kurs.bolag)}`,
+                  ].filter(Boolean) as string[];
+                  const text = tal.join(' · ');
+                  return text ? <p class="rad-text meta">{text.charAt(0).toUpperCase() + text.slice(1)}</p> : null;
+                })()}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    )
+  }
+  {/* Mötena med bolaget (moten/, körningen Bolagsläget) – mina anteckningar, Granolas sammanfattning och Claudes läsning. */}
+  {
+    (bolagsMoten.length > 0 || senasteForb) && (
+      <section class="sektion flik-panel" id="moten">
+        <div class="sektion-huvud">
+          <h2>Möten</h2>
+          <a class="antal" href="/moten/">
+            Alla möten
+          </a>
+        </div>
+        {senasteForb && ForbInnehall && (
+          <details class="bs-forb" open={!bolagsMoten.length || senasteForb.data.datum >= bolagsMoten[0].data.datum}>
+            <summary class="sans">
+              <strong>Inför mötet</strong> <span class="meta">– Claudes frågeguide {kortAr(senasteForb.data.datum)}{forberedelser.length > 1 ? ` (${forberedelser.length} förberedelser)` : ''}</span>
+            </summary>
+            {senasteForb.data.fokus && <p class="meta sans">Fokus: <span class="citat">{String(senasteForb.data.fokus)}</span></p>}
+            <div class="prosa bs-forb-text">
+              <ForbInnehall />
+            </div>
+          </details>
+        )}
+        <ul class="rader">
+          {bolagsMoten.map((m) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={moteUrl(m.id)}>
+                  {m.data.titel}
+                </a>
+                <span class="meta">
+                  {kortAr(m.data.datum)} · {MOTE_SLAG[m.data.slag] ?? m.data.slag}
+                </span>
+              </div>
+              {m.data.fragor_kvar && m.data.fragor_kvar.length > 0 && (
+                <p class="rad-text meta">
+                  {m.data.fragor_kvar.length === 1 ? 'En fråga kvar' : `${m.data.fragor_kvar.length} frågor kvar`} – under Mina frågor och teser.
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+  {/* Annat läsvärt om bolaget (lasvart/, körningen Läsvärt) – Claudes sammanfattning och länken till dokumentet i Drive. */}
+  {
+    bolagsLasvart.length > 0 && (
+      <section class="sektion flik-panel" id="lasvart">
+        <div class="sektion-huvud">
+          <h2>Annat läsvärt</h2>
+          <a class="antal" href="/lasvart/">
+            Allt läsvärt
+          </a>
+        </div>
+        <ul class="rader">
+          {bolagsLasvart.map((l) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={lasvartUrl(l.id)}>
+                  {l.data.titel}
+                </a>
+                <span class="meta">
+                  {kortAr(l.data.datum)} · {l.data.utgivare ? `${l.data.utgivare} · ` : ''}
+                  {LV_SLAG[l.data.slag]}
+                  {lvSyn(l, id!).title && ` · ${lvSyn(l, id!).title}`}
+                </span>
+                <a class="meta" href={l.data.drive.url}>
+                  Drive ↗
+                </a>
+              </div>
+              <p class="rad-text">{l.data.ingress}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+  <section class="sektion flik-panel" id="anteckningar" data-an-lista data-bolag={id} data-pagefind-ignore>
+    <div class="sektion-huvud">
+      <h2>Anteckningar om {namn}</h2>
+      <button type="button" class="an-oppna ej-utskrift" data-an-oppna="anteckning-ny">+ Ny anteckning</button>
+    </div>
+    <AnteckningRuta id="anteckning-ny" nyckel={`ny:${id}`} bolag={id} rubrik={`Ny anteckning om ${namn}`} />
+    <p class="meta" data-an-tom hidden={bolagAnteckningar.length > 0}>
+      Inga anteckningar om {namn} än – tankar, egna analyser, bolagsmöten, kvartalsuppföljningar och spontana tankar samlas här.
+    </p>
+    <div class="an-kortlista" data-an-kortlista>
+      {bolagAnteckningar.map((a) => <AnteckningKort a={a} namn={anteckningNamn} utom={id} />)}
+    </div>
+    <p class="lagg-till sans">
+      <a href={`/anteckningar/?bolag=${id}`}>Öppna {namn} i anteckningsboken</a>
+    </p>
+  </section>
+
+  <div class="flik-panel" id="beslut">
+  {
+    beslut.length > 0 && (
+      <section class="sektion">
+        <h2>Beslut</h2>
+        <ul class="rader">
+          {beslut.map((b) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.beslut(b.id)}>
+                  {kortAr(b.data.datum)}
+                </a>
+                <span>{b.data.atgard}</span>
+                <PortfoljMarke portfolj={b.data.portfolj} />
+              </div>
+              {saknarMotivering(b.data.motivering) ? (
+                iDagboken.get(b.id) ? (
+                  <p class="rad-text">
+                    <span class="citat"><TextBilder text={iDagboken.get(b.id)!.body?.trim()} /></span>{' '}
+                    <a class="meta" href={url.dagbok(iDagboken.get(b.id)!.id)}>
+                      ur dagboken
+                    </a>
+                  </p>
+                ) : (
+                  <p class="rad-text meta">
+                    Motivering saknas – affären kommer ur transaktionslistan. <a href={url.skriv({ beslut: b.id })}>Skriv motivering</a>
+                  </p>
+                )
+              ) : (
+                <p class="rad-text citat"><TextBilder text={b.data.motivering} /></p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    bolagLardomar.length > 0 && (
+      <section class="sektion">
+        <div class="sektion-huvud">
+          <h2>Lärdomar</h2>
+          <a class="antal" href="/lardomar/">
+            Lärdomsbanken
+          </a>
+        </div>
+        <ul class="rader">
+          {bolagLardomar.map((l) => (
+            <li>
+              <div class="rad-huvud">
+                {l.bedomning ? (
+                  <span class:list={['tagg', BEDOMNING_KLASS[l.bedomning]]}>{BEDOMNING_KORT[l.bedomning]}</span>
+                ) : (
+                  <span class="tagg">{l.kalla === 'tanke' ? 'Tanke' : l.kalla === 'anteckning' ? 'Anteckning' : 'Claude vid facit'}</span>
+                )}
+                <a class="titel" href={`/lardomar/#${l.id}`}>
+                  {kortAr(l.datum)}
+                </a>
+                <PortfoljMarke portfolj={l.portfolj} />
+              </div>
+              <p class:list={['rad-text', { citat: l.egen }]}>{l.mening}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <FragorOchTeser bolagId={id!} namn={namn} />
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>I dagboken</h2>
+      <a class="antal" href={url.skriv({ typ: 'tanke', bolag: id! })}>
+        Skriv om {namn}
+      </a>
+    </div>
+    {dagbok.length === 0 && <p class="meta">Inget i dagboken om bolaget ännu.</p>}
+    {dagbok.slice(0, 12).map((p) => <DagbokPost post={p} kompakt utanBolag />)}
+    {
+      dagbok.length > 12 && (
+        <p class="lagg-till">
+          <a href="/dagbok/">Hela dagboken</a>
+        </p>
+      )
+    }
+  </section>
+  </div>
+
+  {
+    analyser.length > 0 && (
+      <section class="sektion flik-panel" id="analyser">
+        <h2>Analyser</h2>
+        <ul class="rader">
+          {analyser.map((a) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.analys(a.id)}>
+                  {a.data.titel}
+                </a>
+                <span class="meta">{a.data.datum ? kortAr(a.data.datum) : a.data.datum_text}</span>
+                {a.data.status && <span class="tagg">{a.data.status}</span>}
+                {omskriven(a.id) && <span class="tagg tagg--massing">{omskriven(a.id)}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    tidslinje.length > 0 && (
+      <section class="sektion flik-panel" id="allt" data-pagefind-ignore>
+        <div class="sektion-huvud">
+          <h2>Allt om {namn}</h2>
+          <a class="antal" href={sokHref}>
+            Sök i betydelse
+          </a>
+        </div>
+        <p class="allt-filter sans ej-utskrift" role="group" aria-label="Visa">
+          <button type="button" data-grupp="alla" aria-pressed="true">
+            Allt <span class="antal-liten">{tidslinje.length}</span>
+          </button>
+          {grupper.map(([g, n]) => (
+            <button type="button" data-grupp={g} aria-pressed="false">
+              {GRUPP_NAMN[g]} <span class="antal-liten">{n}</span>
+            </button>
+          ))}
+          <label class="allt-egna">
+            <input type="checkbox" data-egna /> Bara mina ord
+          </label>
+        </p>
+        {manader.map((m) => (
+          <div class="allt-manad" data-manad>
+            <h3 class="allt-manadsrubrik sans">{m.ym ? manadsnamn(m.ym) : 'Utan datum'}</h3>
+            <ul class="rader allt-rader">
+              {m.poster.map((p) => (
+                <li data-grupp={p.grupp} data-kalla={p.kalla}>
+                  <div class="rad-huvud">
+                    <span class="meta allt-dag">{p.datum.getTime() > 0 ? kort(p.datum) : ''}</span>
+                    <span class:list={['tagg', p.kalla === 'egen' || p.kalla === 'mote' ? 'tagg--massing' : undefined]}>{p.typNamn}</span>
+                    {p.tagg && <span class="tagg">{p.tagg}</span>}
+                    <a class="titel" href={p.href}>
+                      {p.titel}
+                    </a>
+                  </div>
+                  {p.utdrag && <p class="rad-text">{p.utdrag}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <p class="meta">
+          Märkt i mässing: mina egna ord och mötena. {KALLA_NAMN.claude} och agenterna i grått. Allt finns också i sökningen på betydelse.
+        </p>
+      </section>
+    )
+  }
+
+  <section class="sektion flik-panel" id="briefer">
+    <div class="sektion-huvud">
+      <h2>I dagsbrieferna</h2>
+      <span class="antal">{omn.length} briefer</span>
+    </div>
+    {omn.length === 0 && <p class="meta">Inte nämnd i någon dagsbrief.</p>}
+    <ul class="rader">
+      {
+        omn.map((o) => (
+          <li>
+            <div class="rad-huvud">
+              <a class="titel" href={url.dag(o.brief.id)}>
+                {kort(o.brief.data.datum!)} {o.brief.data.datum!.getUTCFullYear()}
+                {o.brief.data.upplaga === 'kväll' ? ' kväll' : ''}
+              </a>
+              {o.flagga && <span class={`tagg ${FLAGG_KLASS[o.flagga]}`}>{FLAGG_NAMN[o.flagga]}</span>}
+            </div>
+            <p class="rad-text">{o.utdrag}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+  </div>
+  </div>
+  <BevakaRuta />
+</Base>
+
+<script>
+  // Märket Dela vid one-pagern: ett tryck kopierar delningslänken (hela adressen) i stället för att öppna den.
+  document.querySelectorAll<HTMLAnchorElement>('a[data-dela]').forEach((a) => {
+    a.addEventListener('click', async (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || !navigator.clipboard) return;
+      e.preventDefault();
+      try {
+        await navigator.clipboard.writeText(a.href);
+        const text = a.textContent;
+        a.textContent = 'Länken kopierad';
+        setTimeout(() => (a.textContent = text), 1800);
+      } catch {
+        window.open(a.href, '_blank', 'noopener');
+      }
+    });
+  });
+</script>
+
+<script>
+  import { anteckningar } from '../../lib/anteckna';
+  // Flikarna: en del av sidan i taget. Utan skript visas allt. En länk till #oversyn eller #tes öppnar rätt flik.
+  const nav = document.querySelector<HTMLElement>('[data-flikar]');
+  if (nav) {
+    const paneler = [...document.querySelectorAll<HTMLElement>('.flik-panel')];
+    const lankar = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+    document.body.classList.add('flikar-pa');
+    const visa = (id: string, rulla = false) => {
+      const mal = document.getElementById(id);
+      const panel = mal?.closest<HTMLElement>('.flik-panel') ?? paneler[0];
+      if (!panel) return;
+      for (const p of paneler) p.classList.toggle('aktiv', p === panel);
+      for (const a of lankar) a.classList.toggle('aktiv', a.getAttribute('href') === `#${panel.id}`);
+      if (rulla && mal) (mal === panel ? nav : mal).scrollIntoView({ block: 'start' });
+    };
+    // Sidan börjar överst – namnet, faktan och Läget i mitt huvud; bara en länk till en del (#tes, #oversyn) rullar dit.
+    visa(location.hash.slice(1) || nav.dataset.start || paneler[0].id, location.hash.length > 1);
+    for (const a of lankar)
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        history.replaceState(null, '', a.getAttribute('href'));
+        visa(a.getAttribute('href')!.slice(1));
+      });
+    window.addEventListener('hashchange', () => visa(location.hash.slice(1), true));
+  }
+  // Fliken Anteckningar: rutan för en ny anteckning (+ Ny anteckning, Anteckna och #anteckning-ny) och det jag sparat
+  // efter bygget (src/lib/anteckna.ts).
+  anteckningar();
+  // Fliken Allt: filtret på grupp och "Bara mina ord" (mina ord och mötena).
+  const allt = document.getElementById('allt');
+  if (allt) {
+    const knappar = [...allt.querySelectorAll<HTMLButtonElement>('button[data-grupp]')];
+    const egna = allt.querySelector<HTMLInputElement>('input[data-egna]');
+    let grupp = 'alla';
+    const filtrera = () => {
+      for (const k of knappar) k.setAttribute('aria-pressed', String(k.dataset.grupp === grupp));
+      for (const li of allt.querySelectorAll<HTMLElement>('li[data-grupp]')) {
+        const ok = (grupp === 'alla' || li.dataset.grupp === grupp) && (!egna?.checked || li.dataset.kalla === 'egen' || li.dataset.kalla === 'mote');
+        li.hidden = !ok;
+      }
+      for (const m of allt.querySelectorAll<HTMLElement>('[data-manad]')) m.hidden = !m.querySelector('li[data-grupp]:not([hidden])');
+    };
+    for (const k of knappar)
+      k.addEventListener('click', () => {
+        grupp = k.dataset.grupp ?? 'alla';
+        filtrera();
+      });
+    egna?.addEventListener('change', filtrera);
+  }
+</script>
+
+<style>
+  /* Raden Mot min checklista under Gillar · Gillar inte: egenskaperna jag markerat för bolaget (src/lib/checklista.ts). */
+  .checklista-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    margin: 0.2rem 0 0.8rem;
+    font-size: 0.78rem;
+  }
+  .checklista-rubrik {
+    color: var(--ink-3);
+    margin-right: 2px;
+  }
+  .checklista-kat {
+    border: 1px solid var(--line-strong);
+    border-left-width: 3px;
+    border-radius: 3px;
+    padding: 1px 7px;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .checklista-kat--gron {
+    border-left-color: #4aa762;
+  }
+  .checklista-kat--rod {
+    border-left-color: #dc4a3a;
+  }
+  .checklista-kat--blandat {
+    border-left-color: var(--massing);
+  }
+  .checklista-tal {
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Bolagssidan i två spalter, som startsidan: rubriken, Läget i mitt huvud och flikarna i lässpalten, faktan i en
+     spalt till höger som följer med när man rullar. På mobilen står faktan under rubriken. */
+  .bs-fakta {
+    background: var(--ground);
+    border-radius: 6px;
+    padding: 0.85rem 1rem 0.75rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    margin: 0.6rem 0 0.4rem;
+    overflow-wrap: break-word;
+  }
+  @media screen and (min-width: 1000px) {
+    .bolagssida {
+      display: grid;
+      grid-template-columns: minmax(0, var(--read)) minmax(17rem, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'topp fakta'
+        'huvud fakta';
+      column-gap: 3.5rem;
+      align-items: start;
+    }
+    .bs-topp {
+      grid-area: topp;
+    }
+    .bs-huvud {
+      grid-area: huvud;
+      min-width: 0;
+    }
+    .bs-fakta {
+      grid-area: fakta;
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      margin: 0.35rem 0 0;
+    }
+  }
+  @media screen and (min-width: 1000px) and (max-width: 1149px) {
+    .bolagssida {
+      column-gap: 2.25rem;
+    }
+  }
+  /* En låg skärm: faktan står still i stället för att rulla inuti sig själv. */
+  @media screen and (min-width: 1000px) and (max-height: 700px) {
+    .bs-fakta {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+  .bs-id {
+    margin: 0 0 0.45rem;
+    color: var(--ink-2);
+  }
+  .bs-id b {
+    color: var(--ink);
+  }
+  .bs-sektor {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+  }
+  .bs-fakta .portfoljer {
+    margin: 0 0 0.55rem;
+  }
+  .bs-tal {
+    margin: 0;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--line-strong);
+    display: grid;
+    gap: 0.28rem;
+  }
+  .bs-tal > div {
+    display: grid;
+    grid-template-columns: 6.9rem minmax(0, 1fr);
+    gap: 0 0.6rem;
+    align-items: baseline;
+  }
+  .bs-tal dt {
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .bs-tal dt a {
+    color: inherit;
+  }
+  .bs-tal dd {
+    margin: 0;
+  }
+  .bs-tal dd a {
+    text-decoration: none;
+  }
+  .bs-tal dd a:hover {
+    text-decoration: underline;
+  }
+  .bs-tal .meta {
+    font-size: 0.78rem;
+  }
+  .bs-noga {
+    color: var(--massing-text);
+    font-size: 0.85em;
+  }
+  .bs-forb {
+    margin: 0.4rem 0 1rem;
+    padding: 8px 12px 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--ground);
+  }
+  .bs-forb summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .bs-forb-text {
+    font-size: 0.95rem;
+  }
+  .bs-forb-text :global(h2) {
+    font-size: 1rem;
+    margin: 0.9rem 0 0.3rem;
+  }
+  .bs-under {
+    display: block;
+    line-height: 1.35;
+    margin-top: 1px;
+  }
+  .bs-stark {
+    font-weight: 600;
+  }
+  .bs-fakta .nara {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .bs-fakta .nadd {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .bs-folj {
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .bs-lankar {
+    margin: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line-strong);
+    font-size: 0.84rem;
+  }
+  .bs-not {
+    margin: 0.35rem 0 0;
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  /* Smal bred skärm: etiketterna tar mindre plats, så att talen får plats på raden. */
+  @media screen and (min-width: 1000px) and (max-width: 1149px) {
+    .bs-tal > div {
+      grid-template-columns: 6rem minmax(0, 1fr);
+    }
+  }
+  .flikar {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 1.2rem calc(-1 * var(--gutter)) 1rem;
+    padding: 0 var(--gutter);
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 0.86rem;
+  }
+  .flikar::-webkit-scrollbar {
+    display: none;
+  }
+  .flikar a {
+    color: var(--ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 6px 0 8px;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+  }
+  .flikar a:hover {
+    color: var(--gron);
+  }
+  .flikar a.aktiv {
+    color: var(--gron);
+    font-weight: 600;
+    border-bottom-color: var(--gron);
+  }
+  .flikar .antal {
+    font-size: 0.74rem;
+    color: var(--dampat);
+    margin-left: 2px;
+  }
+  :global(body.flikar-pa) .flik-panel:not(.aktiv) {
+    display: none;
+  }
+  .flik-panel > :global(.sektion:first-child),
+  .flik-panel.sektion {
+    margin-top: 0.4rem;
+  }
+  .portfoljer {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+  }
+  .portfoljer li {
+    margin: 2px 0;
+  }
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  h2 a {
+    color: inherit;
+  }
+  .malkurs-ruta {
+    margin: 1.4rem 0 0.6rem;
+  }
+  .malkurs-ruta .sektion-huvud {
+    align-items: center;
+  }
+  .malkurs-ruta h2 {
+    margin: 0;
+  }
+  /* Spannet efter uppsidan i raden med målkursen: "+17,0 % uppsida · spann 180–262,50 kr". */
+  .led-spann::before {
+    content: ' · ';
+  }
+  .huvud-knappar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .malkurs-ruta .lage {
+    line-height: 1.7;
+  }
+  .malkurs-ruta .nara {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .malkurs-ruta .nadd {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .dcf-rad {
+    font-size: 0.9rem;
+    margin: 0.2rem 0 0.6rem;
+  }
+  .dcf-lank {
+    margin: 0.8rem 0 0;
+  }
+  .varfor {
+    list-style: none;
+    padding: 0;
+    margin: 0.4rem 0 0.8rem;
+    font-size: 0.9rem;
+  }
+  .varfor li {
+    margin: 5px 0;
+  }
+  .varfor :global(.varfor-text) {
+    display: block;
+    margin: 2px 0 0;
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .historik {
+    max-width: 40rem;
+  }
+  .tes-ingress {
+    font-size: 1.15rem;
+    margin: 0.4rem 0 0.6rem;
+  }
+  .grupp h3 {
+    margin-top: 1.4rem;
+    font-size: 1.05rem;
+  }
+  .caset {
+    margin-top: 1.2rem;
+  }
+  .caset > summary {
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    color: var(--gron);
+  }
+  .caset[open] > summary {
+    margin-bottom: 0.6rem;
+  }
+  .caset :global(h2) {
+    font-size: 1.15rem;
+    margin-top: 1.4rem;
+  }
+  .caset .efter :global(ul) {
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--ink-2);
+  }
+  .drivare p {
+    font-size: 0.98rem;
+  }
+  .lage-ruta {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 16px 6px;
+    margin: 1rem 0 0.4rem;
+  }
+  .lage-ruta .sektion-huvud {
+    align-items: center;
+  }
+  .lage-ruta h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .lage-text :global(ul) {
+    margin: 0.4rem 0;
+    padding-left: 1.1rem;
+  }
+  .lage-text :global(li) {
+    margin: 4px 0;
+  }
+  .lage-meta {
+    font-size: 0.8rem;
+    margin: 0.4rem 0 0.2rem;
+  }
+  .lage-saknas {
+    font-size: 0.86rem;
+    margin: 0.8rem 0 0;
+  }
+  .allt-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0.4rem 0 0.8rem;
+  }
+  .allt-filter button {
+    font: inherit;
+    font-size: 0.84rem;
+    padding: 4px 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .allt-filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    font-size: 0.76rem;
+    opacity: 0.75;
+  }
+  .allt-egna {
+    font-size: 0.84rem;
+    margin-left: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .allt-manadsrubrik {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 1.2rem 0 0.2rem;
+  }
+  .allt-dag {
+    min-width: 3.6rem;
+  }
+  .etikett-liten {
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+</style>

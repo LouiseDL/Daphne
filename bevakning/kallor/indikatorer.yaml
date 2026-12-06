@@ -1,0 +1,21 @@
+# Ledande indikatorer som källjobbet hämtar (scripts/kallor.py, delen "indikatorer") till bevakning/data/indikatorer.yaml.
+# Agenten Tesvakten (bevakning/agenter/tesvakten.md) läser dem; trösklarna står i bevakning/data/tesvakt.yaml.
+#
+# Alla källor är öppna och kräver ingen nyckel:
+#   fred      St. Louis Fed – fredgraph.csv?id=<serie>
+#   eurostat  Eurostats statistik-API (JSON-stat) – <dataset> med filtren i `filter`
+#   sec_capex SEC XBRL (companyconcept) – investeringar i anläggningstillgångar per kalenderkvartal, för `bolag`
+#             (CIK och koncept i ordning; det första som finns används), ur de ackumulerade kassaflödena.
+#   ine       Spaniens statistikbyrå INE, Tempus-API – en serie (`serie`)
+#   owid      Our World in Datas grafer som CSV (`graf`, `kolumn`) – används när källans eget API saknar serien
+#   ctgov     ClinicalTrials.gov API v2 – antal studier per hel månad som uppfyller `villkor`
+#   bls       BLS API v1 (utan nyckel; begränsat antal anrop per dag) – en serie (`serie`)
+#   jobtech   Arbetsförmedlingens Platsbanken (JobSearch, utan nyckel) – annonser ute just nu per arbetsgivare
+#             (organisationsnummer); historiken byggs upp månad för månad från `fran`
+#
+# kluster = faktorns id i konstruktion/regler.yaml (samma id som Portföljkonstruktion använder).
+# Bolagsserier: bolag_id = innehaven serien gäller, tespunkt = punktens id i tesbank/teser/ när serien leder en punkt.
+# En ny serie: lägg till en rad här, commit "Indikatorer: <serie>", och kör källjobbet med -f delar=indikatorer
+# (först -f provkorning=true). Serier som inte går att hämta blir en lucka i notisen – ingen gissning.
+
+serier: []

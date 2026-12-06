@@ -1,0 +1,613 @@
+---
+// Rutan Bevaka (en gång per sida, med knapparna BevakaKnapp.astro): bolagets roll, vad den pekar på, nivån och varför –
+// eller borttagningen från listan. Spara skickar ett inlägg av typen bevakningslista till dagboken (Workern,
+// POST /api/dagbok); det senaste per bolag gäller (src/lib/bevakningslista.ts) när sajten byggts om, några minuter senare.
+// Tills dess står det jag sparat i webbläsaren (noterat-bevakning) och ritas in på knapparna och raderna
+// (data-bv-rad="<id>"), och kvittensen bevakning:<id> i noterat-klart döljer bolaget i kön Bevakningslistan (Base.astro).
+// Valen – innehaven, indexen, teserna och bolagen sajten känner – står i JSON nedan, en gång per sida.
+import { data } from '../lib/data';
+import { bevakningslista, ROLL, NIVA } from '../lib/bevakningslista';
+import { bolagskandidater } from '../lib/markeringar';
+
+const d = await data();
+const L = await bevakningslista();
+const innehav = [...new Map(d.innehav.filter((i) => !i.data.salt).map((i) => [i.data.bolag_id, i.data.bolag])).entries()]
+  .map(([id, namn]) => ({ id, namn }))
+  .sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+const index = L.index.map((x) => ({ id: x.id, namn: x.namn }));
+const teser = d.teser.map((t) => ({ id: t.id, namn: t.data.bolag ?? t.id })).sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+const kanda = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+for (const b of L.alla) if (!kanda.has(b.id)) kanda.set(b.id, b.namn);
+const val = {
+  roller: ROLL,
+  nivaer: NIVA,
+  innehav,
+  index,
+  teser,
+  kanda: [...kanda.entries()].map(([id, namn]) => ({ id, namn })),
+};
+---
+<script type="application/json" id="bv-val" set:html={JSON.stringify(val)} />
+
+<script>
+  type Val = { id: string; namn: string };
+  type Valen = { roller: Record<string, string>; nivaer: Record<string, string>; innehav: Val[]; index: Val[]; teser: Val[]; kanda: Val[] };
+  type Sparad = { roll?: string; till?: string[]; niva?: string; borttagen?: boolean; varfor?: string; namn?: string; tid: string };
+  const LAGRING = 'noterat-bevakning';
+  const valen: Valen = JSON.parse(document.getElementById('bv-val')?.textContent ?? '{}');
+  const SVENSKA: Record<string, string> = { å: 'a', ä: 'a', ö: 'o', é: 'e', ü: 'u', è: 'e' };
+  /** Samma id som src/lib/analyslista.ts (listId) och Workern: namnet i gemener med bindestreck. */
+  const listId = (namn: string) =>
+    namn
+      .toLowerCase()
+      .replace(/[åäöéüè]/g, (c) => SVENSKA[c])
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const las = (nyckel: string): Record<string, any> => {
+    try {
+      return JSON.parse(localStorage.getItem(nyckel) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const skriv = (nyckel: string, k: Record<string, any>) => {
+    try {
+      localStorage.setItem(nyckel, JSON.stringify(k));
+    } catch {
+      /* privat läge: ändringen syns ändå när sajten byggts om */
+    }
+  };
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const allaMal: (Val & { slag: string })[] = [
+    ...valen.innehav.map((x) => ({ ...x, slag: 'innehav' })),
+    ...valen.index.map((x) => ({ ...x, slag: 'index' })),
+    ...valen.teser.map((x) => ({ ...x, id: x.id, namn: `${x.namn}`, slag: 'tes' })),
+  ];
+  const malNamn = (id: string) => {
+    const m = allaMal.find((x) => x.id === id);
+    return m ? `${m.namn}${m.slag === 'index' ? ' (index)' : m.slag === 'tes' ? ' (tes)' : ''}` : id;
+  };
+
+  let vy: HTMLDialogElement | null = null;
+  let knapp: HTMLElement | null = null;
+  let till: string[] = [];
+
+  function bygg(): HTMLDialogElement {
+    const d = document.createElement('dialog');
+    d.className = 'bv-vy';
+    d.setAttribute('aria-labelledby', 'bv-rubrik');
+    const roller = Object.entries(valen.roller)
+      .map(([k, v]) => `<label class="bv-chip"><input type="radio" name="roll" value="${k}"><span>${esc(v)}</span></label>`)
+      .join('');
+    const nivaer = Object.entries(valen.nivaer)
+      .map(([k, v]) => `<label class="bv-chip"><input type="radio" name="niva" value="${k}"><span>${esc(v)}</span></label>`)
+      .join('');
+    const alternativ = allaMal.map((x) => `<option value="${esc(malNamn(x.id))}"></option>`).join('');
+    const kandaAlt = valen.kanda.map((x) => `<option value="${esc(x.namn)}"></option>`).join('');
+    d.innerHTML = `
+      <form class="bv-form" method="dialog" novalidate>
+        <p class="bv-rad1"><span class="bv-etikett">Bevakningslistan</span> <span id="bv-rubrik" class="bv-namn"></span></p>
+        <div class="bv-nytt">
+          <label class="bv-falt bv-falt--namn"><span>Bolag</span><input name="namn" list="bv-kanda" autocomplete="off" placeholder="t.ex. Bufab"></label>
+          <label class="bv-falt bv-falt--ticker"><span>Ticker <span class="meta">– Yahoo-formen</span></span><input name="ticker" autocomplete="off" placeholder="BUFAB.ST"></label>
+          <datalist id="bv-kanda">${kandaAlt}</datalist>
+        </div>
+        <fieldset class="bv-val">
+          <legend>Roll</legend>
+          ${roller}
+        </fieldset>
+        <div class="bv-till">
+          <label class="bv-falt"><span>Kopplad till <span class="meta">– innehaven, indexet eller tesen</span></span><input name="till" list="bv-mal" autocomplete="off" placeholder="Skriv ett innehav …"></label>
+          <datalist id="bv-mal">${alternativ}</datalist>
+          <p class="bv-chips" aria-live="polite"></p>
+        </div>
+        <fieldset class="bv-val">
+          <legend>Nivå <span class="meta">– följ noga gör bolaget till nyckelpeer (◆) i morgonbriefen</span></legend>
+          ${nivaer}
+        </fieldset>
+        <label class="bv-falt bv-varfor"><span>Varför <span class="meta bv-varfor-krav">– mina ord, en rad räcker</span></span><textarea name="text" rows="3" maxlength="1200" placeholder="Vad vill jag hålla koll på?"></textarea></label>
+        <label class="bv-falt bv-ticker-andra"><span>Ticker <span class="meta">– Yahoo-formen, om kursen saknas</span></span><input name="ticker2" autocomplete="off"></label>
+        <p class="bv-fel" role="alert" hidden></p>
+        <div class="bv-fot">
+          <button type="button" class="bv-bort">Ta bort från listan</button>
+          <span class="bv-knappar">
+            <button type="button" class="bv-avbryt">Avbryt</button>
+            <button type="submit" class="bv-spara">Spara</button>
+          </span>
+        </div>
+      </form>`;
+    document.body.append(d);
+    const form = d.querySelector('form')!;
+    const tillFalt = form.querySelector<HTMLInputElement>('[name="till"]')!;
+    const laggTill = () => {
+      const v = tillFalt.value.trim();
+      if (!v) return;
+      const m = allaMal.find((x) => malNamn(x.id).toLowerCase() === v.toLowerCase() || x.id === v.toLowerCase() || x.namn.toLowerCase() === v.toLowerCase());
+      if (!m) return;
+      if (!till.includes(m.id)) till.push(m.id);
+      tillFalt.value = '';
+      ritaChips();
+    };
+    tillFalt.addEventListener('change', laggTill);
+    tillFalt.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        laggTill();
+      }
+    });
+    d.querySelector('.bv-avbryt')!.addEventListener('click', () => d.close());
+    d.querySelector('.bv-bort')!.addEventListener('click', () => taBort());
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      skicka();
+    });
+    return d;
+  }
+
+  function ritaChips() {
+    const p = vy!.querySelector<HTMLElement>('.bv-chips')!;
+    p.innerHTML = till.length
+      ? till.map((id) => `<span class="bv-mal">${esc(malNamn(id))}<button type="button" data-bv-ta="${esc(id)}" aria-label="Ta bort ${esc(malNamn(id))}">×</button></span>`).join('')
+      : '<span class="meta">Ingen koppling – frivilligt för möte, tema och väntar på läge.</span>';
+    for (const b of p.querySelectorAll<HTMLButtonElement>('[data-bv-ta]'))
+      b.addEventListener('click', () => {
+        till = till.filter((x) => x !== b.dataset.bvTa);
+        ritaChips();
+      });
+  }
+
+  const falt = (namn: string) => vy!.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${namn}"]`)!;
+  const visaFel = (t: string) => {
+    const fel = vy!.querySelector<HTMLElement>('.bv-fel')!;
+    fel.textContent = t;
+    fel.hidden = false;
+  };
+
+  function oppna(k: HTMLElement) {
+    knapp = k;
+    vy = vy ?? bygg();
+    const id = k.dataset.bvBolag ?? '';
+    const nytt = !id;
+    const pa = k.dataset.bvPa === '1';
+    vy.querySelector<HTMLElement>('#bv-rubrik')!.textContent = nytt ? 'Nytt bolag' : (k.dataset.bvNamn ?? id);
+    vy.querySelector<HTMLElement>('.bv-nytt')!.hidden = !nytt;
+    vy.querySelector<HTMLElement>('.bv-ticker-andra')!.hidden = nytt || !pa;
+    vy.querySelector<HTMLElement>('.bv-bort')!.hidden = !pa;
+    vy.querySelector<HTMLElement>('.bv-varfor-krav')!.textContent = pa ? '– mina ord; lämna som det är om inget ändrats' : '– mina ord, en rad räcker (krävs)';
+    // Ett nytt bolag från en idé i idégenereringen kommer med namnet och tickern ifyllda (IdeDom.astro).
+    (falt('namn') as HTMLInputElement).value = nytt ? (k.dataset.bvNamn ?? '') : '';
+    (falt('ticker') as HTMLInputElement).value = nytt ? (k.dataset.bvTicker ?? '') : '';
+    (falt('ticker2') as HTMLInputElement).value = k.dataset.bvTicker ?? '';
+    for (const r of vy.querySelectorAll<HTMLInputElement>('input[name="roll"]')) r.checked = r.value === (k.dataset.bvRoll ?? (nytt ? '' : 'peer'));
+    for (const r of vy.querySelectorAll<HTMLInputElement>('input[name="niva"]')) r.checked = r.value === (k.dataset.bvNiva ?? 'folj');
+    (falt('text') as HTMLTextAreaElement).value = k.dataset.bvVarfor ?? '';
+    till = (k.dataset.bvTill ?? '').split(' ').filter(Boolean);
+    ritaChips();
+    const fel = vy.querySelector<HTMLElement>('.bv-fel')!;
+    fel.hidden = true;
+    const spar = vy.querySelector<HTMLButtonElement>('.bv-spara')!;
+    spar.disabled = false;
+    spar.textContent = 'Spara';
+    vy.showModal();
+    (nytt ? falt('namn') : falt('text')).focus();
+  }
+
+  async function posta(body: Record<string, unknown>) {
+    const svar = await fetch('/api/dagbok', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+    const j = await svar.json().catch(() => ({}));
+    if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+    return j;
+  }
+
+  function minns(id: string, s: Omit<Sparad, 'tid'>) {
+    const nu = new Date().toISOString();
+    const lokal = las(LAGRING);
+    lokal[id] = { ...s, tid: nu };
+    skriv(LAGRING, lokal);
+    const klart = las('noterat-klart');
+    klart[`bevakning:${id}`] = nu;
+    skriv('noterat-klart', klart);
+    rita(id, { ...s, tid: nu });
+  }
+
+  async function skicka() {
+    if (!vy || !knapp) return;
+    const nytt = !knapp.dataset.bvBolag;
+    const pa = knapp.dataset.bvPa === '1';
+    let id = knapp.dataset.bvBolag ?? '';
+    let namn = knapp.dataset.bvNamn ?? '';
+    let ticker = '';
+    if (nytt) {
+      namn = (falt('namn') as HTMLInputElement).value.trim();
+      if (!namn) return visaFel('Skriv bolagets namn.');
+      const kand = valen.kanda.find((x) => x.namn.toLowerCase() === namn.toLowerCase());
+      id = kand?.id ?? listId(namn);
+      if (!id) return visaFel('Namnet behöver minst en bokstav eller siffra.');
+      ticker = (falt('ticker') as HTMLInputElement).value.trim();
+    } else {
+      ticker = (falt('ticker2') as HTMLInputElement).value.trim();
+      if (ticker === (knapp.dataset.bvTicker ?? '')) ticker = '';
+    }
+    const roll = vy.querySelector<HTMLInputElement>('input[name="roll"]:checked')?.value;
+    if (!roll) return visaFel('Välj rollen.');
+    const niva = vy.querySelector<HTMLInputElement>('input[name="niva"]:checked')?.value ?? 'folj';
+    const text = (falt('text') as HTMLTextAreaElement).value.trim();
+    const forut = (knapp.dataset.bvVarfor ?? '').trim();
+    if (!pa && !text) return visaFel('Skriv varför – med dina ord, så att du vet om ett år varför bolaget står här.');
+    if (['peer', 'kund', 'leverantor'].includes(roll) && !till.length) return visaFel('Välj innehavet bolaget är kopplat till.');
+    const spar = vy.querySelector<HTMLButtonElement>('.bv-spara')!;
+    spar.disabled = true;
+    spar.textContent = 'Sparar …';
+    try {
+      await posta({
+        typ: 'bevakningslista',
+        datum: idag(),
+        bolag: [id],
+        roll,
+        till,
+        niva,
+        ...(text && text !== forut ? { text } : {}),
+        ...(nytt ? { namn } : {}),
+        ...(ticker ? { ticker } : {}),
+      });
+      minns(id, { roll, till: [...till], niva, ...(text ? { varfor: text } : {}), namn });
+      vy.close();
+      kvittens(`${namn || id} är ${pa ? 'ändrat' : 'lagt'} på bevakningslistan – det syns överallt när sajten byggts om, om några minuter.`);
+      knapp.focus();
+    } catch (err) {
+      spar.disabled = false;
+      spar.textContent = 'Spara';
+      visaFel(`Gick inte att spara: ${(err as Error).message}`);
+    }
+  }
+
+  async function taBort() {
+    if (!vy || !knapp) return;
+    const id = knapp.dataset.bvBolag ?? '';
+    const namn = knapp.dataset.bvNamn ?? id;
+    if (!id || !confirm(`Ta bort ${namn} från bevakningslistan? Det som skrivits om bolaget står kvar i dagboken och på bolagssidan.`)) return;
+    const text = (falt('text') as HTMLTextAreaElement).value.trim();
+    const forut = (knapp.dataset.bvVarfor ?? '').trim();
+    try {
+      await posta({ typ: 'bevakningslista', datum: idag(), bolag: [id], borttagen: true, ...(text && text !== forut ? { text } : {}) });
+      minns(id, { borttagen: true, namn });
+      vy.close();
+      kvittens(`${namn} är borttaget från bevakningslistan.`);
+    } catch (err) {
+      visaFel(`Gick inte att ta bort: ${(err as Error).message}`);
+    }
+  }
+
+  /** Det jag sparat efter bygget, på knapparna och raderna. */
+  function rita(id: string, s: Sparad) {
+    for (const k of document.querySelectorAll<HTMLElement>('[data-bv-bolag]')) {
+      if (k.dataset.bvBolag !== id) continue;
+      if (s.borttagen) {
+        delete k.dataset.bvPa;
+        k.textContent = '+ Bevaka';
+      } else {
+        k.dataset.bvPa = '1';
+        if (s.roll) k.dataset.bvRoll = s.roll;
+        if (s.niva) k.dataset.bvNiva = s.niva;
+        k.dataset.bvTill = (s.till ?? []).join(' ');
+        if (s.varfor) k.dataset.bvVarfor = s.varfor;
+        if (k.classList.contains('bv-knapp--knapp') || k.classList.contains('bv-knapp--liten')) k.textContent = 'Ändra';
+      }
+    }
+    for (const r of document.querySelectorAll<HTMLElement>(`[data-bv-rad="${CSS.escape(id)}"]`)) {
+      r.classList.toggle('bv-rad--borta', Boolean(s.borttagen));
+      r.classList.toggle('bv-rad--sparad', !s.borttagen);
+      const n = r.querySelector<HTMLElement>('[data-bv-nivavisa]');
+      if (n && s.niva && !s.borttagen) n.textContent = valen.nivaer[s.niva] ?? s.niva;
+    }
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-bv-visa="${CSS.escape(id)}"]`)) el.hidden = Boolean(s.borttagen);
+  }
+
+  /** En kort rad nederst på skärmen som försvinner av sig själv. */
+  function kvittens(t: string) {
+    let el = document.querySelector<HTMLElement>('.bv-kvittens');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'bv-kvittens sans';
+      el.setAttribute('role', 'status');
+      document.body.append(el);
+    }
+    el.textContent = t;
+    el.classList.add('bv-kvittens--synlig');
+    clearTimeout(Number(el.dataset.timer));
+    el.dataset.timer = String(setTimeout(() => el!.classList.remove('bv-kvittens--synlig'), 6000));
+  }
+
+  // Det jag sparat sedan bygget ritas in vid varje sidladdning.
+  for (const [id, s] of Object.entries(las(LAGRING)) as [string, Sparad][]) if (Date.parse(s.tid) > byggd) rita(id, s);
+
+  document.addEventListener('click', (e) => {
+    const k = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-bv-bolag]') : null;
+    if (!k) return;
+    e.preventDefault();
+    oppna(k);
+  });
+</script>
+
+<style is:global>
+  .bv-knapp {
+    font: inherit;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--gron);
+  }
+  button.bv-knapp.radknapp {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    padding: 2px 12px;
+  }
+  .bv-knapp--lank {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+  }
+  .bv-knapp--ikon {
+    margin-left: 2px;
+    padding: 0 3px;
+    font-family: var(--sans);
+    font-size: 0.85em;
+    line-height: 1;
+    color: var(--ink-3);
+    border-radius: 4px;
+  }
+  .bv-knapp--ikon:hover,
+  .bv-knapp--ikon:focus-visible {
+    color: var(--gron);
+    background: var(--ground);
+  }
+  .bv-knapp--liten {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 8px;
+    line-height: 1.6;
+  }
+  .bv-knapp--liten:hover,
+  .bv-knapp--liten:focus-visible {
+    color: var(--gron);
+    border-color: var(--gron);
+  }
+  .bv-rad--borta {
+    opacity: 0.45;
+  }
+  .bv-rad--borta .bv-knapp {
+    pointer-events: none;
+  }
+  .bv-rad--sparad {
+    background: var(--ground);
+  }
+
+  /* Rutan */
+  .bv-vy {
+    width: min(33rem, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--gutter));
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 12px 40px rgba(20, 22, 18, 0.25);
+  }
+  .bv-vy::backdrop {
+    background: rgba(20, 22, 18, 0.35);
+  }
+  .bv-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px 14px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+  }
+  .bv-form p {
+    margin: 0;
+  }
+  .bv-rad1 {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .bv-etikett {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .bv-namn {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .bv-nytt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bv-nytt[hidden],
+  .bv-ticker-andra[hidden],
+  .bv-bort[hidden] {
+    display: none;
+  }
+  .bv-falt {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .bv-falt input,
+  .bv-falt textarea {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--ink);
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: #fff;
+    min-width: 0;
+  }
+  .bv-falt textarea {
+    resize: vertical;
+    line-height: 1.45;
+  }
+  .bv-falt input:focus,
+  .bv-falt textarea:focus {
+    outline: 2px solid var(--gron);
+    outline-offset: 0;
+    border-color: var(--gron);
+  }
+  .bv-falt--namn {
+    flex: 2 1 12rem;
+  }
+  .bv-falt--ticker {
+    flex: 1 1 8rem;
+  }
+  .bv-val {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bv-val legend {
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    margin-bottom: 4px;
+    padding: 0;
+  }
+  .bv-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .bv-chip span {
+    display: inline-block;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-size: 0.84rem;
+    cursor: pointer;
+    background: #fff;
+  }
+  .bv-chip input:checked + span {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: #fff;
+  }
+  .bv-chip input:focus-visible + span {
+    outline: 2px solid var(--gron);
+    outline-offset: 2px;
+  }
+  .bv-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px !important;
+    font-size: 0.84rem;
+  }
+  .bv-mal {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px 1px 10px;
+    border-radius: 999px;
+    background: var(--ground);
+    border: 1px solid var(--line);
+  }
+  .bv-mal button {
+    font: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ink-3);
+    padding: 0 4px;
+  }
+  .bv-fel {
+    color: var(--red);
+    font-size: 0.86rem;
+  }
+  .bv-fot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .bv-knappar {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .bv-fot button {
+    font: inherit;
+    font-size: 0.86rem;
+    border-radius: 6px;
+    padding: 5px 14px;
+    cursor: pointer;
+  }
+  .bv-avbryt {
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+  }
+  .bv-spara {
+    border: 1px solid var(--gron);
+    background: var(--gron);
+    color: #fff;
+    font-weight: 600;
+  }
+  .bv-spara:disabled {
+    opacity: 0.6;
+  }
+  .bv-bort {
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 5px 0 !important;
+  }
+  .bv-kvittens {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translate(-50%, 20px);
+    max-width: min(34rem, calc(100vw - 32px));
+    margin: 0;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.86rem;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+    z-index: 50;
+  }
+  .bv-kvittens--synlig {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+</style>

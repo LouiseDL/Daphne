@@ -1,0 +1,122 @@
+# Påminnelser per innehav – reglerna. Sajten räknar påminnelserna vid varje bygge (minst varje morgon,
+# när morgonbriefen sparas) ur rapportkalendern, briefernas flaggor, kurserna i kurser/, dagbokens översyner
+# och agenternas signaler. En påminnelse försvinner när en översyn av bolaget skrivits i dagboken samma dag
+# eller senare.
+# Ändra talen här om påminnelserna blir för många eller för få.
+
+portfoljer: [fond1, fond2, fond3]   # vilka portföljers innehav som följs upp – översyner, påminnelser, målkurser och
+                               # bedömningar i köerna (id:na är filnamnen i portfolj/)
+
+rapport:
+  dagar_bakat: 45              # utan översyn: rapporter äldre än så räknas inte
+
+handelse:
+  flaggor: [atgard]            # briefens flaggor som räknas som något viktigt (atgard = 🔴; lägg till bevaka för 🟡)
+  dagar_bakat: 30              # utan översyn: flaggor äldre än så räknas inte
+
+kurs:
+  sedan_oversyn: 10            # procent sedan senaste översynen (utan översyn: sedan jamfor_dagar)
+  jamfor_dagar: 30
+  en_dag: 7                    # procent mellan två handelsdagar i rad
+
+malkurs:
+  nara: 5                      # procent kvar som räknas som nära målkursen (visas i tabellen, ingen påminnelse)
+
+oversyn:
+  senast_dagar: 100            # påminn när det gått så här många dagar sedan senaste översynen
+
+# Uppföljning av stora utfall (kön "Stora utfall" på Att göra): beslut som gått mycket bättre eller sämre än
+# portföljens index, räknat i beslutets riktning (ett köp som slagit index är rätt, en försäljning av en aktie som
+# sedan gått sämre än index är rätt). Tillköp inom 45 dagar räknas som ett beslut, som på sidan Skicklighet.
+# Ett beslut kommer upp vid varje horisont där utfallet är minst gränsen åt något håll, och ligger i kön så här
+# många dagar efter horisonten – sedan faller det bort, så att kön aldrig växer. Höj gränserna om de blir för många.
+stora_utfall:
+  grans: { 3m: 20, 6m: 30, 12m: 40 }   # procentenheter mot index efter 3, 6 och 12 månader
+  fonster_dagar: 60
+
+# Rapporterna jag ska läsa (kön "Läs rapporterna" på Att göra och raden under Väntar på mig): varje kvartalsrapport för
+# innehaven i de här portföljerna, publicerad från och med fran (en portfölj i fran_portfolj från sin egen dag), tills jag bockat av den som läst
+# med knappen Läst på rapportens sida (/rapportlasning/<id>/) eller i listan. En rapport som inte gått att hämta står
+# med i listan ändå, med länk till bolaget. Ett innehav som sålts faller ur listan.
+rapportlasning:
+  portfoljer: [fond1, fond2, fond3]   # ett bolag i flera räknas en gång
+  fran: 2026-12-01
+
+# Kön – allt som väntar på mig (Att göra, startsidans Väntar på mig och morgonbriefens rad vantar; src/lib/koer.ts).
+# Ändra talen här om dagens fem blir fel eller backloggen för stor eller liten.
+kon:
+  dagens: 5                    # så många saker i Dagens fem
+  per_ko: 2                    # högst så många ur samma kö i Dagens fem – resten står ihopslagna under
+  ihop_fran: 3                 # så här många saker av samma slag blir en ihopslagen rad ("38 olästa sparringsvar")
+  # Uppskattad tid per sak, i minuter, per kö – summan står vid Dagens fem och vid varje ihopslagen rad.
+  minuter:
+    punkter: 5                 # en utlöst punkt att svara på
+    rapporter: 20              # en kvartalsrapport att läsa
+    oversyn: 15                # en översyn
+    sparring: 2                # ett svar i sparringen
+    uppfoljning: 2             # ett beslut att följa upp – ett klick och en mening
+    utfall: 2                  # ett stort utfall att följa upp
+    komplettera: 4             # ett beslut att komplettera
+    motivera: 3                # en motivering
+    forstudier: 10             # en förstudie att besluta om
+    djupdykningar: 20          # en djupdykning att döma
+    analyser: 30               # en analys att skriva klart
+    djupanalys: 5              # ett bolag i Djupanalys att avgöra
+    nejen: 3                   # ett nej att följa upp
+    atgard: 3                  # en punkt utan åtgärd
+    forslag: 2                 # ett förslag att godkänna, ändra eller avvisa
+    texter: 5                  # ett utkast att skicka, publicera eller stryka
+    forsta: 15                 # en första översyn
+    bedomning: 3               # en bedömning
+    malkurser: 3               # en målkurs
+    bevakning: 2               # ett bevakat bolag att behålla eller ta bort
+  # Viktigheten: grundvikten per kö (högre = viktigare) plus tilläggen nedan. Dagens fem är de fem med högst poäng (högst per_ko ur samma kö);
+  # lika poäng – den äldsta först.
+  vikt:
+    punkter: 100
+    rapporter: 50
+    oversyn: 60
+    sparring: 20
+    uppfoljning: 45
+    utfall: 45
+    komplettera: 35
+    forstudier: 30
+    djupdykningar: 40
+    analyser: 30
+    djupanalys: 25
+    nejen: 15
+    atgard: 10
+    forslag: 25
+  bradskande: 60               # tillägg för ett brådskande förslag eller en brådskande översyn (nådd målkurs, 🔴, viktig signal)
+  passerat: 20                 # tillägg när ett datum passerat (förväntan, horisonten, påminnelsen)
+  innehavsvikt: 1              # tillägg per procent av portföljen innehavet väger (största vikten i någon portfölj)
+  # Backloggen: en sak som legat orörd längre än så här många dagar flyttar till Backloggen längst ned på Att göra och
+  # räknas inte i talet Väntar på mig – men försvinner aldrig. En kö som saknas här blir aldrig backlogg av sig själv.
+  # Första översynen, bedömningarna, målkurserna och bevakningslistan är alltid backlogg.
+  backlogg_dagar:
+    rapporter: 45
+    oversyn: 45
+    sparring: 21
+    uppfoljning: 60
+    komplettera: 45
+    forstudier: 30
+    atgard: 45
+    forslag: 30
+  # Beslut utan förväntansdatum följs upp efter så här många månader (kön Följ upp); ett köp och dess tillköp inom
+  # 45 dagar räknas som ett beslut.
+  uppfoljning_manader: [6, 12]
+# Signalernas värde (sidan Agenter, Signalernas värde, och "ledde till" vid varje signal på Bevakning): ledde en
+# agents signal till något jag gjorde? Direkt = en översyn som svarar på just signalen (Följ upp på signalen). Sannolik
+# = något i samma bolag inom så här många dagar efter signalen – en översyn, en målkurs, ett besked på ett förslag,
+# en åtgärd på signalens tespunkt, ett inlägg på analyslistan, en affär (affärerna signalen själv gäller räknas inte). src/lib/signalvarde.ts.
+signalvarde:
+  fonster:
+    oversyn: 7
+    malkurs: 7
+    forslag: 7
+    atgard: 7
+    analyslista: 7      # bolag utanför portföljerna: ett inlägg om bolaget på analyslistan
+    beslut: 14
+  ny_dagar: 14        # en agent vars första signal är yngre än så: För ny att bedöma
+  min_signaler: 8     # Sällan verkan kräver minst så här många signaler ...
+  andel_direkt: 20    # ... och att färre än så här många procent av dem lett direkt till en översyn (annars: Ger verkan)

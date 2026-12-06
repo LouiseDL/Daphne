@@ -1,0 +1,133 @@
+# TSMC:s processledning inifrån – rampningen per nod, nodplanen, trösklarna och avläsningarna.
+# Agenten bevakning/agenter/processledningen.md (körningen Veckobevakningen).
+#
+# troskar och konvention är Louises (från början Erics) och ändras aldrig av agenten – en tröskel får inte flyttas i samma körning som
+# den prövas. Agenten uppdaterar bara senaste_avlasning, lägger till kvartal i rampning, lägger till besked och
+# senast_namnd i nodplan, lägger till under utmanare och lägger till sist i historik. Ett besked i nodplan ändras eller tas aldrig bort.
+#
+# Belopp = andel av waferintäkterna × kvartalets nettoomsättning (6-K, net sales), miljarder NTD. En uppskattning:
+# TSMC anger inte waferintäkterna i kronor per kvartal, och metoden gynnar den nya noden något eftersom en växande
+# del av omsättningen (avancerad paketering m.m.) inte är waferintäkter. Andelen är avrundad till hela procent.
+
+version: 1
+skapad: 2026-11-09
+senaste_avlasning: 2026-10-15  # datum för senaste kvartalsrapport eller nodbesked som agenten läst
+
+troskar:
+  nod_flyttad_mer_an_kvartal: 2          # förskjutning mot första beskedet, räknad enligt konventionen nedan
+  saknas_i_planen: [A16, A14]            # vid symposiet, två kvartalsrapporter i rad, eller inställd/ihopslagen/ersatt
+  ntd_under_foregaende_skeden_i_rad: 2   # nya nodens belopp under föregående nods i samma skede (oavgjorda räknas inte)
+
+konvention:
+  skede: 'Skede 1 = första kvartalet noden har en egen rad med andel över noll i TSMC:s tabell över waferintäkter per teknologi'
+  tidpunkt: 'Mittpunkten av perioden TSMC angett: kvartal = kvartalet; halvår = mitten av dess två kvartal (2H = 3,5); år = 2,5; tidigt = första halvåret, sent = andra'
+  forskjutning: 'Kvartal mellan mittpunkten i första beskedet och i senaste beskedet om volymproduktion'
+  oavgjort: 'Skillnaden i belopp är mindre än ±0,5 procentenhet × omsättningen för båda noderna sammanlagt'
+
+# ---------------------------------------------------------------
+# RAMPNINGEN – en rad per skede. verifierad: false = inte kontrollerad mot 6-K än (första körningen gör det).
+# ---------------------------------------------------------------
+rampning:
+  5nm:
+    start: 2020Q3
+    kvartal:
+      - {skede: 1, kvartal: 2020Q3, andel: 8,  omsattning_mdr: 356.4, belopp_mdr: 28.5, verifierad: false}
+      - {skede: 2, kvartal: 2020Q4, andel: 20, omsattning_mdr: 361.5, belopp_mdr: 72.3, verifierad: false}
+      - {skede: 3, kvartal: 2021Q1, andel: 14, omsattning_mdr: 362.4, belopp_mdr: 50.7, verifierad: false}
+      - {skede: 4, kvartal: 2021Q2, andel: 18, omsattning_mdr: 372.1, belopp_mdr: 67.0, verifierad: false}
+      - {skede: 5, kvartal: 2021Q3, andel: 18, omsattning_mdr: 414.7, belopp_mdr: 74.6, verifierad: false}
+      - {skede: 6, kvartal: 2021Q4, andel: 23, omsattning_mdr: 438.2, belopp_mdr: 100.8, verifierad: false}
+      - {skede: 7, kvartal: 2022Q1, andel: 20, omsattning_mdr: 491.1, belopp_mdr: 98.2, verifierad: true, kalla: 'TSMC 1Q22, 6-K'}
+      - {skede: 8, kvartal: 2022Q2, andel: 21, omsattning_mdr: 534.1, belopp_mdr: 112.2, verifierad: true, kalla: 'TSMC 2Q22, 6-K'}
+  3nm:
+    start: 2023Q3
+    kvartal:
+      - {skede: 1, kvartal: 2023Q3, andel: 6,  omsattning_mdr: 546.7, belopp_mdr: 32.8, verifierad: false}
+      - {skede: 2, kvartal: 2023Q4, andel: 15, omsattning_mdr: 625.5, belopp_mdr: 93.8, verifierad: false}
+      - {skede: 3, kvartal: 2024Q1, andel: 9,  omsattning_mdr: 592.6, belopp_mdr: 53.3, verifierad: true, kalla: 'TSMC 1Q24, 6-K'}
+      - {skede: 4, kvartal: 2024Q2, andel: 15, omsattning_mdr: 673.5, belopp_mdr: 101.0, verifierad: false}
+      - {skede: 5, kvartal: 2024Q3, andel: 20, omsattning_mdr: 759.7, belopp_mdr: 151.9, verifierad: false}
+      - {skede: 6, kvartal: 2024Q4, andel: 26, omsattning_mdr: 868.5, belopp_mdr: 225.8, verifierad: false}
+      - {skede: 7, kvartal: 2025Q1, andel: 22, omsattning_mdr: 839.3, belopp_mdr: 184.6, verifierad: true, kalla: 'TSMC 1Q25, pressmeddelandet 17 april 2025'}
+      - {skede: 8, kvartal: 2025Q2, andel: 24, omsattning_mdr: 933.8, belopp_mdr: 224.1, verifierad: true, kalla: 'TSMC 2Q25, 6-K'}
+  2nm:
+    start: 2026Q2
+    foregaende: 3nm
+    kvartal:
+      - {skede: 1, kvartal: 2026Q2, andel: 3, omsattning_mdr: 1270.4, belopp_mdr: 38.1, verifierad: true, kalla: 'TSMC 2Q26, 6-K 16 juli 2026'}
+      - {skede: 2, kvartal: 2026Q3, andel: 8, omsattning_mdr: 1494.2, belopp_mdr: 119.5, verifierad: true, kalla: 'TSMC 3Q26, 6-K 15 oktober 2026'}
+
+# ---------------------------------------------------------------
+# NODPLANEN – TSMC:s egna besked om volymproduktion, i tidsordning. Första beskedet är måttstocken.
+# ---------------------------------------------------------------
+nodplan:
+  N2:
+    besked:
+      - {datum: 2022-06-16, tillfalle: 'North America Technology Symposium 2022', volym: '2025', kalla: 'TSMC'}
+    status: 'I volymproduktion sedan 4Q25; egen rad i intäktstabellen från 2Q26'
+    senast_namnd: {tillfalle: '3Q26-rapporten', datum: 2026-10-15}
+  N2P:
+    besked:
+      - {datum: 2025-10-16, tillfalle: '3Q25-rapporten', volym: '2H26', kalla: 'Transkriptet'}
+      - {datum: 2026-01-15, tillfalle: '4Q25-rapporten', volym: '2H26', kalla: 'Transkriptet'}
+    senast_namnd: {tillfalle: '1Q26-rapporten', datum: 2026-04-16}   # inte nämnd i 2Q26- eller 3Q26-transkriptet
+  A16:
+    besked:
+      - {datum: 2024-04-24, tillfalle: 'North America Technology Symposium 2024', volym: '2H26', kalla: 'TSMC:s pressmeddelande; Reuters'}
+      - {datum: 2026-01-15, tillfalle: '4Q25-rapporten', volym: '2H26', kalla: 'Transkriptet: "on track for volume production in the second half of 2026"'}
+      - {datum: 2026-04-22, tillfalle: 'North America Technology Symposium 2026', volym: '2027', kalla: 'Nodplanen på symposiet (Tom''s Hardware 22 april 2026); Kevin Zhang: redo för produktion 2026, volymproduktion 2027 beroende på kunderna'}
+    forskjutning_kvartal: 3
+    senast_namnd: {tillfalle: 'North America Technology Symposium 2026', datum: 2026-04-22}   # senast i en kvartalsrapport: 1Q26 (2026-04-16); inte nämnd i 2Q26 eller 3Q26 (transkripten, 2Q26:s management report, 3Q26:s pressmeddelande)
+  A14:
+    besked:
+      - {datum: 2025-04-23, tillfalle: 'North America Technology Symposium 2025', volym: '2028', kalla: 'TSMC:s pressmeddelande'}
+      - {datum: 2026-04-16, tillfalle: '1Q26-rapporten', volym: '2028', kalla: 'Transkriptet'}
+      - {datum: 2026-07-16, tillfalle: '2Q26-rapporten', volym: '2028', kalla: 'Transkriptet'}
+      - {datum: 2026-10-15, tillfalle: '3Q26-rapporten', volym: '2028', kalla: 'Transkriptet: "Risk production is well on track for 2027, and volume production will start in 2028"'}
+    forskjutning_kvartal: 0
+    senast_namnd: {tillfalle: '3Q26-rapporten', datum: 2026-10-15}
+  A13:
+    besked:
+      - {datum: 2026-04-22, tillfalle: 'North America Technology Symposium 2026', volym: '2029', kalla: 'TSMC:s pressmeddelande'}
+    senast_namnd: {tillfalle: '2Q26-rapporten', datum: 2026-07-16}
+  A12:
+    besked:
+      - {datum: 2026-04-22, tillfalle: 'North America Technology Symposium 2026', volym: '2029', kalla: 'TSMC:s pressmeddelande'}
+    senast_namnd: {tillfalle: '2Q26-rapporten', datum: 2026-07-16}
+  N2U:
+    besked:
+      - {datum: 2026-04-22, tillfalle: 'North America Technology Symposium 2026', volym: '2028', kalla: 'TSMC:s pressmeddelande'}
+    senast_namnd: {tillfalle: 'North America Technology Symposium 2026', datum: 2026-04-22}   # inte nämnd i 2Q26- eller 3Q26-transkriptet
+
+# ---------------------------------------------------------------
+# UTMANARNA – Intel 14A och Samsung SF2/SF2P (del 2). troskar är Louises (från början Erics).
+# ---------------------------------------------------------------
+utmanare:
+  senaste_avlasning: 2026-12-04
+  troskar:
+    toppkunder: [Apple, Nvidia, AMD, Broadcom]   # TSMC:s fyra största kunder – en bekräftad volymprodukt hos Intel eller Samsung = agera
+    intel_extern_intakt_mdr_usd: 1.0             # Intel Foundrys externa intäkter i ett kvartal
+    intel_14a_skjuts: true                       # varje senare besked än det föregående = agera
+    terafab_lamnar_14a: true
+  intel_foundry_extern_musd:                     # 10-Q, external revenue i segmentet Intel Foundry
+    - {kvartal: 2025Q4, musd: 222, verifierad: false, kalla: 'Sparringen 2026-11-08-tsmc-12'}
+    - {kvartal: 2026Q1, musd: 174, verifierad: true, kalla: 'Intels 10-Q 1Q26'}
+    - {kvartal: 2026Q2, musd: 293, verifierad: true, kalla: 'Intels 10-Q 3Q26: niomånader 878 minus 1Q 174 och 3Q 411'}
+    - {kvartal: 2026Q3, musd: 411, verifierad: true, kalla: 'Intels 10-Q 3Q26; cfo:n: "primarily due to a nonrecurring customer program"'}
+  intel_14a:
+    besked:                                      # Intels besked om risk- och volymproduktion, i tidsordning
+      - {datum: 2026-10-30, tillfalle: 'Intels 3Q26-rapport', risk: '2027', volym: '2028', kalla: 'Zinsner i telefonkonferensen: "prepare Intel 14A for risk production next year", "position 14A to begin production in ''28"; Tan: "Intel 14A also remains on track"'}
+    pdk: 'Version 0.9 till utvalda kunder i oktober 2026 (bekräftat av Lip-Bu Tan 30 oktober 2026); 1.0 väntas "by Q1 next year"'
+  kundataganden:
+    - {datum: 2026-04-22, kund: 'Terafab (Tesla, SpaceX)', konkurrent: Intel, nod: 14A, slag: 'planerar att använda 14A när Terafab skalar upp; Tesla pilotlinje, SpaceX volym', volym: false, bekraftad: true, kalla: 'Musk på Teslas telefonkonferens 1Q26; Reuters 22 april 2026'}
+    - {datum: 2025-07-28, kund: Tesla, konkurrent: Samsung, nod: SF2P, slag: 'AI6, avtal på 16,5 mdr USD', volym: true, bekraftad: true, kalla: 'Samsung och Tesla, juli 2025'}
+    - {datum: 2026-10-01, kund: Qualcomm, konkurrent: Samsung, nod: SF2/SF2P, slag: 'utvärderar för kommande Snapdragon', volym: false, bekraftad: true, kalla: 'Qualcomm, Snapdragon Summit 2026'}
+  samsung_yield:
+    - {datum: 2026-09-28, nod: SF2, yield: 'cirka 60 %', rykte: true, kalla: 'Chosun Ilbo, via Sammyfans'}
+  toppkunder_hos_utmanare: []                    # bekräftade volymprodukter från Apple, Nvidia, AMD eller Broadcom – i dag ingen
+
+historik:
+  - {datum: 2026-11-13, korning: Veckobevakningen, vad: 'Första körningen (utgångsläget): rampningen kontrollerad mot TSMC för 5 nm skede 7–8 och 3 nm skede 3, 7 och 8 (övriga skeden 1–6 för 5 nm och 3 nm ej kontrollerade); 5 nm och 3 nm fyllda till skede 8; senast_namnd ur transkripten 1Q26–3Q26 och symposiet 2026; Intels externa intäkter 1Q–3Q26 verifierade ur 10-Q (4Q25 ej); Intels 14A-besked 30 oktober. Signaler: tsmc-utgangslage, tsmc-plan-flytt-A16-2027, tsmc-plan-saknas-A16-2026Q3.'}
+  - {datum: 2026-11-20, korning: Veckobevakningen, vad: 'Del 1 överhoppad: inget nytt nodbesked eller kvartalsrapport från TSMC sedan 15 oktober. Del 2: inget nytt bekräftat kundbesked på Intel 14A/18A eller Samsung SF2/SF2P från Apple, Nvidia, AMD eller Broadcom 6–20 november; uppgiften om att Tesla ska använda 14A (Simply Wall St 18 oktober) är andrahandsuppgift utan citat och Tesla/Terafab står redan i kundataganden; Samsungs 2 nm-projekt hos molnleverantörer (3Q26-konferensen 30 oktober) är fortfarande utan namn. Inga tillägg i kundataganden eller samsung_yield.'}
+  - {datum: 2026-11-27, korning: Veckobevakningen, vad: 'Del 1 överhoppad: ingen ny kvartalsrapport eller nytt nodbesked från TSMC sedan 15 oktober. Del 2: Lip-Bu Tan sade 18 november (TomorrowX Summit, Austin) att Intel "just signed the first customer" på 18A, enligt Intels teknikchef på 18A-P; kunden, produkten och volymen namngavs inte (Motley Fool 21 november, Briefs 19 november) – ingen signal och ingen rad i kundataganden, eftersom bara namngivna åtaganden förs in. Inget bekräftat kundbesked från Apple, Nvidia, AMD eller Broadcom 13–27 november; inget nytt om 14A-tiderna eller Terafab; inget nytt bekräftat om Samsungs SF2/SF2P.'}
+  - {datum: 2026-12-04, korning: Veckobevakningen, vad: 'Del 1 överhoppad: ingen ny kvartalsrapport eller nytt nodbesked från TSMC sedan 15 oktober. Del 2: inget bekräftat kundbesked från Apple, Nvidia, AMD eller Broadcom på Intel 18A/14A eller Samsung SF2/SF2P 20 november–4 december; KeyBanc-listan över Intel-kunder (spridd i oktober via sociala medier och Wccftech) är en analytikeruppgift utan bekräftelse och utan etablerad nyhetskälla – ingen signal; DigiTimes veckosammanfattning 30 november om att Intel 18A nått 70 procents yield är fackpress och gäller ingen tröskel. Inget nytt om 14A-tiderna eller Terafab, inget nytt bekräftat om Samsungs SF2/SF2P. Inga tillägg i kundataganden eller samsung_yield.'}

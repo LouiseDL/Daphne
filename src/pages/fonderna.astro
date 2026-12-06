@@ -1,0 +1,121 @@
+---
+// Fonderna sida vid sida (sedan 6 december 2026): överlappet mellan fonderna, bolagen i alla och bara i en, och de
+// största bolagen i jämförelseindexet mot fondernas vikter. Räknas i src/lib/fondjamforelse.ts vid varje bygge.
+import Base from '../layouts/Base.astro';
+import { fondjamforelse } from '../lib/fondjamforelse';
+
+const j = await fondjamforelse();
+const namn = Object.fromEntries(j.fonder.map((f) => [f.id, f.namn]));
+const pct = (v: number | null | undefined, d = 1) => (typeof v === 'number' ? `${v.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d })} %` : '');
+const pe = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+const vikt = (r: { vikter: Record<string, number | null> }, f: string) => (f in r.vikter ? (r.vikter[f] === null ? 'äger' : pct(r.vikter[f])) : '–');
+const delad = j.rader.filter((r) => r.antal > 1);
+---
+<Base titel="Fonderna" aktiv="fonderna">
+  <h1>Fonderna sida vid sida</h1>
+  <p class="ingress sans">
+    Hur {j.fonder.map((f) => f.namn).join(', ').replace(/, ([^,]*)$/, ' och $1')} överlappar, vad de har gemensamt och var de skiljer sig mot {j.index?.namn ?? 'index'}.
+    Talen bygger på innehaven med vikt i fondfilerna – bilden täcker {j.fonder.map((f) => `${pct(f.tackning, 0)} av ${f.namn}`).join(', ')}.
+  </p>
+
+  {j.fonder.length < 2 && <p class="sans tom">Det behövs minst två fonder i portfolj/ för en jämförelse.</p>}
+
+  {
+    j.par.length > 0 && (
+      <section class="sektion">
+        <h2>Överlapp</h2>
+        <p class="sans fj-not">Överlappet är summan av den lägre vikten i varje bolag båda fonderna äger – den del av fonderna som är samma portfölj.</p>
+        <table class="tabell stat">
+          <thead><tr><th>Fonderna</th><th>Gemensamma bolag</th><th>Överlapp</th></tr></thead>
+          <tbody>
+            {j.par.map((p) => (
+              <tr><td>{namn[p.a]} och {namn[p.b]}</td><td>{p.gemensamma}</td><td>{pct(p.overlapp)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )
+  }
+
+  {
+    delad.length > 0 && (
+      <section class="sektion">
+        <h2>Bolagen i mer än en fond</h2>
+        <p class="sans fj-not">{j.iAlla.length} bolag står i alla {j.fonder.length} fonderna; de står först.</p>
+        <table class="tabell stat">
+          <thead><tr><th>Bolag</th>{j.fonder.map((f) => <th>{f.namn}</th>)}</tr></thead>
+          <tbody>
+            {delad.map((r) => (
+              <tr class:list={{ 'fj-alla': r.antal === j.fonder.length }}>
+                <td><a href={`/bolag/${r.id}/`}>{r.namn}</a></td>
+                {j.fonder.map((f) => <td>{vikt(r, f.id)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )
+  }
+
+  {
+    j.fonder.length > 1 && (
+      <section class="sektion">
+        <h2>Bara i en fond</h2>
+        <div class="fj-kolumner">
+          {j.fonder.map((f) => (
+            <div>
+              <h3>{f.namn}</h3>
+              {j.baraI[f.id].length === 0 ? (
+                <p class="sans tom">Inget bolag bara här.</p>
+              ) : (
+                <ul class="fj-lista sans">
+                  {j.baraI[f.id].map((r) => (
+                    <li><a href={`/bolag/${r.id}/`}>{r.namn}</a> <span class="fj-vikt">{vikt(r, f.id)}</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    j.index && (
+      <section class="sektion">
+        <h2>Mot {j.index.namn}</h2>
+        <p class="sans fj-not">
+          De största bolagen i indexet ({j.index.per}) och fondernas aktiva vikt, fondvikt minus indexvikt, i procentenheter. En fond som inte äger
+          bolaget har hela indexvikten som undervikt. Källa: {j.index.kalla}
+        </p>
+        <table class="tabell stat">
+          <thead><tr><th>Bolag</th><th>Index</th>{j.fonder.map((f) => <th>{f.namn}</th>)}</tr></thead>
+          <tbody>
+            {j.index.rader.map((r) => (
+              <tr>
+                <td>{r.namn}</td>
+                <td>{pct(r.indexvikt, 2)}</td>
+                {j.fonder.map((f) => {
+                  const v = r.vikter[f.id];
+                  return <td class:list={{ 'fj-under': typeof v === 'number' && v - r.indexvikt < 0, 'fj-over': typeof v === 'number' && v - r.indexvikt > 0 }}>{v === null ? 'äger' : pe((v ?? 0) - r.indexvikt)}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .fj-not { color: var(--dampat); font-size: 0.92rem; }
+  .fj-alla td:first-child { font-weight: 600; }
+  .fj-kolumner { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; }
+  .fj-lista { list-style: none; padding: 0; margin: 0; }
+  .fj-lista li { padding: 0.2rem 0; }
+  .fj-vikt { color: var(--dampat); }
+  .fj-under { color: var(--red); }
+  .fj-over { color: var(--green); }
+</style>

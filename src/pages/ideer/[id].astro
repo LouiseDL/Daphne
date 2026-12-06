@@ -1,0 +1,175 @@
+---
+// En körning i idégenereringen (ideer/_om-ideer.md): tratten från bolagen i screenfilen till idéerna, idéerna med vägen
+// in och meningen om felprissättningen, och Claudes text med graferna. Markeringar fungerar som i förstudierna.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { ideer, ideUrl } from '../../lib/ideer';
+import IdeOversikt from '../../components/IdeOversikt.astro';
+import BevakaRuta from '../../components/BevakaRuta.astro';
+import { kortAr } from '../../lib/data';
+
+export async function getStaticPaths() {
+  return (await ideer()).map((k) => ({ params: { id: k.id }, props: { k } }));
+}
+const { k } = Astro.props;
+const { Content } = await render(k);
+const storst = Math.max(1, ...k.data.tratt.map((t) => t.antal));
+---
+<Base titel={`Idégenerering ${kortAr(k.data.datum)}`} aktiv="ideer">
+  <p class="sans tillbaka"><a href="/ideer/">Idégenerering</a></p>
+  <h1>{k.data.titel}</h1>
+  <p class="meta">{kortAr(k.data.datum)}. {k.data.underlag}</p>
+  <p class="ingress">{k.data.ingress}</p>
+
+  <IdeOversikt k={k} />
+  <p class="id-not sans">
+    Förslagen är Claudes. Ett bolag kommer på <a href="/analyslista/">analyslistan</a> först när jag lägger dit det. Ett nej med skäl läser nästa körning, och <a href="/ideer/facit/">facit</a> följer idéerna mot index.
+  </p>
+
+  <div class="id-spalter">
+    <section class="id-ruta sans" aria-label="Tratten">
+      <p class="id-rubrik">Tratten</p>
+      <table class="id-tratt">
+        <tbody>
+          {
+            k.data.tratt.map((t) => (
+              <tr>
+                <th scope="row">{t.steg}</th>
+                <td class="id-antal">{t.antal}</td>
+                <td class="id-stapel">
+                  <span style={`width:${Math.max(1.5, (t.antal / storst) * 100)}%`} />
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      {
+        k.data.bortvalda.length > 0 && (
+          <>
+            <p class="id-rubrik">Lästa men bortvalda</p>
+            <ul class="id-bort">
+              {k.data.bortvalda.map((b) => (
+                <li>
+                  <strong>{b.namn}.</strong> {b.skal}
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      }
+    </section>
+  </div>
+
+  <Markeringar sida={ideUrl(k.id)} titel={`Idégenerering ${kortAr(k.data.datum)}`} bolag={[]} />
+  <div class="prosa" data-markera>
+    <Content />
+  </div>
+  <BevakaRuta />
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ingress {
+    font-size: 1.08rem;
+    margin: 0.6rem 0 1.2rem;
+  }
+  .id-spalter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2rem;
+    margin: 0 0 1.6rem;
+  }
+  .id-ruta {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 16px 12px;
+    font-size: 0.92rem;
+  }
+  .id-rubrik {
+    font-family: var(--serif, Georgia, serif);
+    font-size: 1rem;
+    color: var(--gron, #1f3d31);
+    margin: 0.4rem 0 0.5rem;
+  }
+  .id-lista {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .id-lista li {
+    margin: 0 0 0.8rem;
+  }
+  .id-lista p {
+    margin: 0.15rem 0;
+  }
+  .id-bestandig {
+    color: var(--massing-text);
+    font-size: 0.85rem;
+  }
+  .id-kvar {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    color: var(--dampat);
+    margin-left: 0.5rem;
+  }
+  .id-ticker,
+  .id-vag,
+  .id-not {
+    color: var(--dampat);
+    font-size: 0.85rem;
+  }
+  .id-prio {
+    display: inline-block;
+    border: 1px solid var(--massing);
+    border-radius: 3px;
+    padding: 0 6px;
+    font-size: 0.78rem;
+    margin-left: 0.3rem;
+    white-space: nowrap;
+  }
+  .id-prio-1 {
+    background: var(--massing-text);
+    border-color: var(--massing-text);
+    color: #fff;
+  }
+  .id-tratt {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 0.8rem;
+  }
+  .id-tratt th {
+    text-align: left;
+    font-weight: normal;
+    padding: 3px 8px 3px 0;
+  }
+  .id-antal {
+    text-align: right;
+    padding: 3px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .id-stapel {
+    width: 34%;
+  }
+  .id-stapel span {
+    display: block;
+    height: 0.7rem;
+    background: var(--massing);
+    border-radius: 2px;
+  }
+  .id-bort {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  .id-bort li {
+    margin: 0 0 0.45rem;
+  }
+  @media (max-width: 820px) {
+    .id-spalter {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

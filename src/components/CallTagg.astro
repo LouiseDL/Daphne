@@ -1,0 +1,96 @@
+---
+// Rapportcallet på en rad i tabellen Rapporter och i Rapportkalendern: en telefonlur som länk till bolagets egen
+// webcast – eller bolagets IR-sida, där webcasten och reprisen ligger; känner sajten ingen av dem går luren till
+// bolagets sida hos Quartr. Klockslaget (svensk tid) står under luren när bolaget angett det och visaTid är satt.
+// Med quartr står "Quartr" bredvid som länk till bolagets sida där (Rapportkalendern). Uppgifterna läggs ihop i
+// src/lib/call.ts. När callets transkript finns på sajten (transkript/, prop text) går luren dit i stället – länken till
+// inspelningen hos Quartr står vid varje talare i texten.
+import type { Call } from '../lib/call';
+import { kort } from '../lib/data';
+
+interface Props {
+  call: Call;
+  /** Visa klockslaget – för rapporter som inte kommit än och de senaste dagarnas. */
+  visaTid?: boolean;
+  /** Visa också länken till Quartr bredvid luren. */
+  quartr?: boolean;
+  /** Adressen till callets transkript på sajten (rapportsidan, #callet), när det hämtats. */
+  text?: string;
+}
+const { call, visaTid = true, quartr = false, text } = Astro.props;
+const nar = visaTid ? [call.datum ? kort(new Date(`${call.datum}T00:00:00Z`)) : '', call.tid ?? ''].filter(Boolean).join(' ') : '';
+const titel = `Rapportcallet${nar ? ` ${call.datum ? '' : 'kl. '}${nar}${call.tid ? ' (svensk tid)' : ''}` : ''}`;
+const webb = call.lank ?? call.ir;
+const mal = text ?? webb ?? call.quartr;
+const malNamn = text ? 'transkriptet på sajten' : call.lank ? 'bolagets webcast' : call.ir ? 'bolagets IR-sida, där webcasten och reprisen ligger' : 'bolagets sida hos Quartr';
+---
+
+<span class="call sans">
+  {
+    mal && (
+      <a class:list={['call-lur', text && 'call-lur--text']} href={mal} target={text ? undefined : '_blank'} rel={text ? undefined : 'noopener'} title={`${titel} – ${malNamn}`} aria-label={`${titel} – ${malNamn}`}>
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+          <path d="M6.6 2.8h2.6a1 1 0 0 1 1 .8l.7 3.4a1 1 0 0 1-.5 1.1L8.6 9.2a12.5 12.5 0 0 0 6.2 6.2l1.1-1.8a1 1 0 0 1 1.1-.5l3.4.7a1 1 0 0 1 .8 1v2.6a2 2 0 0 1-2.2 2A17.2 17.2 0 0 1 4.6 5a2 2 0 0 1 2-2.2z" />
+        </svg>
+        {nar && <span class="call-tid">{nar}</span>}
+      </a>
+    )
+  }
+  {
+    quartr && call.quartr && webb && (
+      <a class="call-webb" href={call.quartr} target="_blank" rel="noopener" title={`${titel} – lyssna hos Quartr, live och i efterhand`}>
+        Quartr
+      </a>
+    )
+  }
+</span>
+
+<style>
+  .call {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  /* Luren med klockslaget under – en ruta att trycka på, lika stor som ikonerna för rapporten och presentationen. */
+  .call-lur {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    line-height: 1;
+    color: var(--green);
+    text-decoration: none;
+  }
+  .call-lur svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+  /* Transkriptet finns på sajten: luren fylld. */
+  .call-lur--text svg {
+    fill: currentColor;
+    fill-opacity: 0.2;
+  }
+  .call-tid {
+    margin-top: 1px;
+    font-size: 0.62rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .call-lur:hover,
+  .call-lur:focus-visible {
+    color: var(--gron);
+  }
+  .call-webb {
+    font-size: 0.7rem;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+</style>

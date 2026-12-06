@@ -1,0 +1,595 @@
+---
+// Ett förslag ur Tes-banken (F1, F2 … i tesbank/oversikt.md) med knapparna för mitt besked: Godkänn (ett klick),
+// Ändra (min lydelse ersätter förslagets) och Avvisa (skälet är frivilligt). Beskedet sparas direkt som ett inlägg i
+// dagboken (typ forslag) via /api/dagbok, och veckokörningen för in det i tesen – Sparringpartnerns egna förslag
+// (agent: sparringpartnern; mina teser ur kommentarerna och tankarna, med mina ord i citat) för agenten själv in vid
+// sin nästa körning, också som en ny tes (ny_tes) för ett bolag utan tes eller ett tema utan bolag. Tills dess står
+// beskedet på kortet med Ångra, som sparar ett nytt inlägg – inget raderas, det senaste beskedet gäller. Det som
+// sparats efter bygget ligger i webbläsaren (noterat-forslag) tills sajten byggts om, så att listan och räknarna
+// stämmer under tiden.
+import Md from './Md.astro';
+import PunktRef from './PunktRef.astro';
+import { data, url, kort, klockslag, kortStockholm, BESKED, type Forslag, type DagbokPost } from '../lib/data';
+import { punkterI, skrivUtPunkter } from '../lib/md';
+import { punktKarta } from '../lib/punkter';
+// Sparringpartnerns dom på min tes (förslag med slag tes), som taggen överst på kortet.
+const DOM: Record<string, string> = { haller: 'håller', 'haller-inte': 'håller inte', oavgjort: 'oavgjort' };
+const DOM_TAGG: Record<string, string> = { haller: 'tagg--ljus', 'haller-inte': 'tagg--varning', oavgjort: 'tagg--bevaka' };
+interface Props {
+  f: Forslag;
+  /** Mitt besked i dagboken som väntar på att föras in (det senaste, inte ångrat). */
+  besked?: DagbokPost;
+  /** Länken till tesen eller bolaget i raden (inte på tesens egen sida). */
+  medTes?: boolean;
+  /** Kortare: texten klipps (startsidan). */
+  kompakt?: boolean;
+  /** Dölj kortet när jag gett ett besked efter bygget (startsidan); annars står beskedet kvar med Ångra. */
+  doljKlar?: boolean;
+  /** Gruppen kortet hör till på Att göra (bolaget, Formen …) – knapparna Godkänn alla och Avvisa alla gäller gruppen. */
+  grupp?: string;
+}
+const { f, besked, medTes = true, kompakt = false, doljKlar = false, grupp } = Astro.props;
+const d = await data();
+const tes = f.tes ? d.teser.find((t) => t.id === f.tes) : undefined;
+// Bolaget som inlägget gäller: tesens innehav, eller bolaget utan tes som förslaget nämner.
+const bolagId = tes?.data.innehav_id ?? f.bolag;
+const bolagNamn = f.bolag ? (d.innehav.find((i) => i.data.bolag_id === f.bolag)?.data.bolag ?? f.namn ?? f.bolag) : undefined;
+// Mina teser ur sparringen: Sparringpartnern för in beskedet vid sin nästa körning (i kväll), inte veckokörningen,
+// och ett godkänt förslag med ny_tes blir en ny tes – för ett bolag utan tes eller ett tema utan bolag.
+const sparring = f.agent === 'sparringpartnern';
+// Kvällskörningen (Sparringpartnern, med Redaktören) för sedan 25 november 2026 också in Formens förslag och
+// förslagen till åtgärd i förväg samma kväll; de övriga (nya punkter och teser) för veckokörningen in.
+const ikvall = f.slag === 'form' || (f.slag === 'iforvag' && Boolean(f.punkt));
+const infor = sparring ? 'sparring' : ikvall ? 'kvall' : 'vecka';
+const nyTes = Boolean(f.ny_tes && !tes);
+// Ett förslag till åtgärd i förväg (slag iforvag): det godkända blir punktens åtgärd, inte en ny punkt.
+const iforvag = f.slag === 'iforvag' && Boolean(f.punkt);
+const vart = iforvag ? `tesen ${tes?.data.bolag ?? ''} som punktens åtgärd`.replace('  ', ' ') : tes ? `tesen ${tes.data.bolag}` : nyTes ? (f.tema ? `det nya temat ${f.namn ?? f.ny_tes}` : `en ny tes för ${bolagNamn ?? f.namn ?? f.ny_tes}`) : bolagNamn ? `en tes för ${bolagNamn}` : 'tesen';
+// vantar = väntar på mitt ok; godkant/andrat/avvisat = mitt besked väntar på att föras in; klar = infört.
+const lage = f.status !== 'vantar' ? 'klar' : besked ? besked.data.besked! : 'vantar';
+const karta = await punktKarta();
+// Punkterna förslaget nämner, med tröskeln – så att jag ser vad det gäller utan att slå upp dem.
+const punkter = [...new Set([...(iforvag && karta.info!.has(f.punkt!) ? [f.punkt!] : []), ...punkterI(`${f.text}\n${f.notering ?? ''}`, karta)])].map((id) => ({ id, info: karta.info!.get(id)! }));
+// Förifyllt i Ändra: det förslaget föreslår (texten efter "Förslag:"), annars hela texten – jag skriver om det.
+// Föreslås en ny punkt ("VSURE-5 ”…”") blir det bara regeln inom citattecknen. Punkterna står med namn, inte ID.
+const forifyllt = (() => {
+  const i = f.text.search(/Förslag:\s*/);
+  const del = (i >= 0 ? f.text.slice(i).replace(/^Förslag:\s*/, '') : f.text).trim();
+  const punkt = del.match(/^[A-ZÅÄÖ0-9]+(?:-[A-Za-zÅÄÖåäö0-9]+)*-\d+ ”([^”]+)”/);
+  return skrivUtPunkter(punkt ? punkt[1] : del, karta, false);
+})();
+// Min tes ur sparringen: mina egna ord står i citat och är det jag ändrar.
+const forifylltText = f.citat ?? forifyllt;
+const nar_infors = sparring ? 'av Sparringpartnern vid nästa körning (i kväll)' : ikvall ? 'i kväll' : 'vid nästa veckokörning';
+const TILL: Record<string, string> = {
+  godkant: `läggs in i ${vart} ${nar_infors}`,
+  andrat: `min lydelse läggs in i ${vart} ${nar_infors}`,
+  avvisat: `får status ${nar_infors}`,
+};
+// Beskedets egen text: min lydelse (ändrat) eller skälet (avvisat). Texten som Workern skriver när jag inte skrivit
+// något ("Godkänt: F16 – …") visas inte.
+const egen = (() => {
+  const t = (besked?.body ?? '').trim();
+  return t && !new RegExp(`^(Godkänt|Ändrat|Avvisat|Ångrat): ${f.id}( – .*)?$`).test(t) ? t : '';
+})();
+const nar = besked ? `${kortStockholm(besked.data.skriven)} kl. ${klockslag(besked.data.skriven)}` : '';
+---
+<li
+  class:list={['fk', { 'fk--kompakt': kompakt }]}
+  id={f.id.toLowerCase()}
+  data-forslag={f.id}
+  data-titel={f.titel}
+  data-bolag={bolagId}
+  data-lage={lage}
+  data-infor={infor}
+  data-grupp={grupp}
+  data-vart={vart}
+  data-klar={doljKlar ? `forslag:${f.id}` : undefined}
+>
+  <div class="rad-huvud">
+    <span class="punkt-id">{f.id}</span>
+    <span class="titel">{f.titel}</span>
+    {f.bradskande && f.status === 'vantar' && <span class="tagg tagg--varning">Brådskande</span>}
+    {f.slag === 'tes' && <span class="tagg tagg--ljus">Min tes</span>}
+    {f.slag === 'atgard' && <span class="tagg tagg--ljus">{f.atgard === 'agent' ? 'Ny agent' : 'Åtgärd'}</span>}
+    {iforvag && <span class="tagg tagg--ljus">Åtgärd i förväg</span>}
+    {f.slag === 'form' && <a class="tagg tagg--ljus" href="/prompter/formen/">Formen</a>}
+    {f.dom && <span class:list={['tagg', DOM_TAGG[f.dom]]}>Sparringpartnern: {DOM[f.dom]}</span>}
+    {lage === 'klar' && <span class:list={['tagg', { 'tagg--ljus': f.status === 'godkand' }]}>{f.status === 'godkand' ? 'Godkänt' : 'Avvisat'}{f.beslutad && ` ${kort(f.beslutad)}`}</span>}
+    <span class="meta">
+      {medTes && tes && <a href={url.tes(tes.id)}>{tes.data.bolag}</a>}
+      {medTes && !tes && f.bolag && <a href={url.bolag(f.bolag)}>{bolagNamn}{nyTes ? ' (ny tes)' : ' (utan tes)'}</a>}
+      {medTes && !tes && !f.bolag && f.tema && <span>Tema: {f.namn ?? f.ny_tes} (nytt)</span>}
+      {medTes && (tes || f.bolag || f.tema) && ' · '}
+      {kort(f.datum)}
+      {f.sparring && (
+        <>
+          {' · '}
+          <a href={`/sparring/#${f.sparring}`}>svaret</a>
+        </>
+      )}
+    </span>
+  </div>
+  <div class="fk-innehall">
+    {f.citat && <p class={kompakt ? 'rad-text klipp citat fk-citat' : 'rad-text citat fk-citat'}>”{f.citat}”</p>}
+    <Md as="p" class={kompakt ? 'rad-text klipp' : 'rad-text'} text={f.text} />
+    {f.notering && !kompakt && <Md as="p" class="rad-text fk-notering" text={f.notering} />}
+    {f.forvantas && !kompakt && <Md as="p" class="rad-text" text={`**Vad som förväntas hända:** ${f.forvantas}`} />}
+    {
+      punkter.length > 0 && (
+        <details class="fk-punkter sans" open={!kompakt}>
+          <summary>{punkter.length === 1 ? 'Punkten förslaget gäller' : `Punkterna förslaget gäller (${punkter.length})`}</summary>
+          <ul>
+            {punkter.map((p) => (
+              <li>
+                <PunktRef id={p.id} /> <span class="meta">· {p.info.status}</span>
+                {p.info.troskel && <span class:list={['fk-troskel', { citat: p.info.egen }]}>{p.info.troskel}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    {lage === 'klar' && f.dagbok && (
+      <p class="rad-text meta">
+        Mitt besked: <a href={url.dagbok(f.dagbok)}>inlägget i dagboken</a>
+      </p>
+    )}
+  </div>
+  {
+    f.status === 'vantar' && (
+      <>
+        <div class="fk-knappar sans ej-utskrift" hidden={lage !== 'vantar'}>
+          <button type="button" class="fk-knapp fk-knapp--ja" data-gor="godkann">
+            Godkänn
+          </button>
+          <button type="button" class="fk-knapp" data-gor="andra">
+            Ändra
+          </button>
+          <button type="button" class="fk-knapp" data-gor="avvisa">
+            Avvisa
+          </button>
+        </div>
+        <form class="fk-form sans ej-utskrift" data-besked="andrat" hidden>
+          <label>
+            <span class="fk-etikett">{f.citat ? 'Min lydelse – ersätter mina ord ovan och förs in ordagrant' : iforvag ? 'Min åtgärd – ersätter förslagets och blir punktens åtgärd, ordagrant' : 'Min lydelse – ersätter förslagets och förs in i tesen ordagrant'}</span>
+            <textarea name="text" rows="5" required>{forifylltText}</textarea>
+          </label>
+          <div class="fk-rad">
+            <button type="submit" class="fk-knapp fk-knapp--ja">
+              Spara min lydelse
+            </button>
+            <button type="button" class="fk-knapp" data-gor="avbryt">
+              Avbryt
+            </button>
+          </div>
+        </form>
+        <form class="fk-form sans ej-utskrift" data-besked="avvisat" hidden>
+          <label>
+            <span class="fk-etikett">Varför? (frivilligt)</span>
+            <textarea name="text" rows="2"></textarea>
+          </label>
+          <div class="fk-rad">
+            <button type="submit" class="fk-knapp fk-knapp--nej">
+              Avvisa förslaget
+            </button>
+            <button type="button" class="fk-knapp" data-gor="avbryt">
+              Avbryt
+            </button>
+          </div>
+        </form>
+        <p class="fk-status sans" aria-live="polite">{besked && lage !== 'vantar' && (
+            <>
+              <span class="fk-besked">{`${BESKED[lage]} ${nar} – ${TILL[lage]}.`}</span>
+              {egen && <span class="fk-text">{lage === 'andrat' ? egen : `Skäl: ${egen}`}</span>}{' '}
+              <button type="button" class="fk-angra" data-gor="angra">Ångra</button>
+            </>
+          )}</p>
+      </>
+    )
+  }
+</li>
+
+<script>
+  // Beskeden om förslagen. Ett klick sparar ett inlägg i dagboken (typ forslag) via /api/dagbok; svaret kvitteras i
+  // webbläsaren – noterat-forslag (beskedet, för korten) och noterat-klart (forslag:Fxx, som döljer förslaget i andra
+  // listor) – tills sajten byggts om. Ångra sparar ett nytt inlägg med besked: angrat; det senaste beskedet gäller.
+  type Lokalt = { besked: string; tid: string; nar?: string; text?: string };
+  const LAGRING = 'noterat-forslag';
+  const NAMN: Record<string, string> = { godkant: 'Godkänt', andrat: 'Ändrat', avvisat: 'Avvisat' };
+  // Vad som händer med beskedet: veckokörningen för in de flesta förslag; Sparringpartnern sina egna (data-infor).
+  const till = (li: HTMLElement, lage: string): string => {
+    const nar = li.dataset.infor === 'sparring' ? 'av Sparringpartnern vid nästa körning (i kväll)' : li.dataset.infor === 'kvall' ? 'i kväll' : 'vid nästa veckokörning';
+    const vart = li.dataset.vart ?? 'tesen';
+    if (lage === 'godkant') return `läggs in i ${vart} ${nar}`;
+    if (lage === 'andrat') return `min lydelse läggs in i ${vart} ${nar}`;
+    if (lage === 'avvisat') return `får status ${nar}`;
+    return '';
+  };
+  const MAN = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+
+  const lasLokalt = (): Record<string, Lokalt> => {
+    try {
+      return JSON.parse(localStorage.getItem(LAGRING) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const sparaLokalt = (f: string, v: Lokalt) => {
+    try {
+      const k = lasLokalt();
+      k[f] = v;
+      // Högst 100 besked; de äldsta faller bort.
+      const poster = Object.entries(k)
+        .sort((a, b) => (b[1].tid ?? '').localeCompare(a[1].tid ?? ''))
+        .slice(0, 100);
+      localStorage.setItem(LAGRING, JSON.stringify(Object.fromEntries(poster)));
+    } catch {
+      /* privat läge */
+    }
+  };
+  // Kvittensen som döljer förslaget i listor på andra sidor (Base.astro); Ångra tar bort den.
+  const kvittera = (f: string, klar: boolean) => {
+    try {
+      const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}') as Record<string, string>;
+      if (klar) k[`forslag:${f}`] = new Date().toISOString();
+      else delete k[`forslag:${f}`];
+      const poster = Object.entries(k)
+        .sort((a, b) => String(b[1]).localeCompare(String(a[1])))
+        .slice(0, 200);
+      localStorage.setItem('noterat-klart', JSON.stringify(Object.fromEntries(poster)));
+    } catch {
+      /* privat läge */
+    }
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const kortDag = (dag: string) => `${Number(dag.slice(8, 10))} ${MAN[Number(dag.slice(5, 7)) - 1]}`;
+
+  /** Ritar kortet i ett läge: vantar (knapparna), eller ett besked som väntar på veckokörningen (med Ångra). */
+  function visa(li: HTMLElement, lage: string, info: { nar?: string; text?: string; meddelande?: string } = {}) {
+    li.dataset.lage = lage;
+    const knappar = li.querySelector<HTMLElement>('.fk-knappar');
+    if (knappar) knappar.hidden = lage !== 'vantar';
+    for (const form of li.querySelectorAll<HTMLFormElement>('.fk-form')) form.hidden = true;
+    const status = li.querySelector<HTMLElement>('.fk-status');
+    if (!status) return;
+    status.replaceChildren();
+    status.classList.remove('fk-status--fel');
+    if (lage === 'vantar') {
+      if (info.meddelande) status.textContent = info.meddelande;
+      return;
+    }
+    const s = document.createElement('span');
+    s.className = 'fk-besked';
+    s.textContent = `${NAMN[lage] ?? lage} ${info.nar ?? ''} – ${till(li, lage)}.`;
+    status.append(s);
+    if (info.text) {
+      const t = document.createElement('span');
+      t.className = 'fk-text';
+      t.textContent = lage === 'andrat' ? info.text : `Skäl: ${info.text}`;
+      status.append(t);
+    }
+    const angra = document.createElement('button');
+    angra.type = 'button';
+    angra.className = 'fk-angra';
+    angra.dataset.gor = 'angra';
+    angra.textContent = 'Ångra';
+    status.append(' ', angra);
+  }
+
+  /** Räknarna för förslag som väntar (Att göra): korten på sidan i läget vantar. */
+  function raknaOm() {
+    const n = document.querySelectorAll('.fk[data-lage="vantar"]').length;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-forslag-antal]')) {
+      el.textContent = (el.textContent ?? '').replace(/\d+/, String(n));
+      el.closest('li')?.classList.toggle('tom', n === 0);
+    }
+  }
+
+  function visaForm(li: HTMLElement, besked: string) {
+    li.querySelector<HTMLElement>('.fk-knappar')!.hidden = true;
+    const status = li.querySelector<HTMLElement>('.fk-status');
+    if (status) status.replaceChildren();
+    for (const form of li.querySelectorAll<HTMLFormElement>('.fk-form')) form.hidden = form.dataset.besked !== besked;
+    const ruta = li.querySelector<HTMLTextAreaElement>(`.fk-form[data-besked="${besked}"] textarea`);
+    if (ruta) {
+      ruta.focus();
+      ruta.setSelectionRange(ruta.value.length, ruta.value.length);
+    }
+  }
+
+  async function lamna(li: HTMLElement, besked: string, text?: string) {
+    const f = li.dataset.forslag!;
+    const status = li.querySelector<HTMLElement>('.fk-status')!;
+    const knappar = [...li.querySelectorAll<HTMLButtonElement>('button')];
+    for (const k of knappar) k.disabled = true;
+    status.classList.remove('fk-status--fel');
+    status.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'forslag',
+          datum: idag(),
+          forslag: f,
+          besked,
+          titel: li.dataset.titel,
+          ...(li.dataset.bolag ? { bolag: [li.dataset.bolag] } : {}),
+          ...(text ? { text } : {}),
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const nar = `${kortDag(idag())} kl. ${j.klockslag ?? ''}`.trim();
+      const tid = new Date().toISOString();
+      if (besked === 'angrat') {
+        sparaLokalt(f, { besked, tid });
+        kvittera(f, false);
+        visa(li, 'vantar', { meddelande: `Ångrat ${nar} – förslaget väntar på ditt ok igen.` });
+      } else {
+        sparaLokalt(f, { besked, tid, nar, text });
+        kvittera(f, true);
+        visa(li, besked, { nar, text });
+      }
+      raknaOm();
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      status.classList.add('fk-status--fel');
+      if (besked === 'angrat') {
+        // Beskedet står kvar; visa Ångra igen under felet.
+        const lokalt = lasLokalt()[f];
+        status.append(' ');
+        const igen = document.createElement('button');
+        igen.type = 'button';
+        igen.className = 'fk-angra';
+        igen.dataset.gor = 'angra';
+        igen.textContent = lokalt ? 'Försök igen' : 'Ångra';
+        status.append(igen);
+      }
+    } finally {
+      for (const k of knappar) k.disabled = false;
+    }
+  }
+
+  const korten = document.querySelectorAll<HTMLElement>('.fk[data-forslag]');
+  if (korten.length) {
+    // Besked som sparats efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+    const lokalt = lasLokalt();
+    for (const li of korten) {
+      const l = lokalt[li.dataset.forslag!];
+      if (!l || (Date.parse(l.tid) || 0) <= byggd || !li.querySelector('.fk-knappar')) continue;
+      if (l.besked === 'angrat') visa(li, 'vantar');
+      else visa(li, l.besked, { nar: l.nar, text: l.text });
+    }
+    raknaOm();
+
+    document.addEventListener('click', (e) => {
+      const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.fk button[data-gor]') : null;
+      if (!knapp || knapp.disabled) return;
+      const li = knapp.closest<HTMLElement>('.fk')!;
+      const gor = knapp.dataset.gor;
+      if (gor === 'godkann') lamna(li, 'godkant');
+      else if (gor === 'andra') visaForm(li, 'andrat');
+      else if (gor === 'avvisa') visaForm(li, 'avvisat');
+      else if (gor === 'avbryt') visa(li, 'vantar');
+      else if (gor === 'angra') lamna(li, 'angrat');
+    });
+    // Godkänn alla och Avvisa alla för en grupp (ett bolags förslag, Formens …) på Att göra: samma besked sparas för
+    // varje förslag i gruppen som väntar, ett i taget – varje kort får sin Ångra.
+    document.addEventListener('click', async (e) => {
+      const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.fk-grupp button[data-grupp-gor]') : null;
+      if (!knapp || knapp.disabled) return;
+      const rad = knapp.closest<HTMLElement>('.fk-grupp')!;
+      const valj = `.fk[data-grupp="${CSS.escape(rad.dataset.fkGrupp ?? '')}"][data-lage="vantar"]`;
+      const kort = [...document.querySelectorAll<HTMLElement>(valj)];
+      const status = rad.querySelector<HTMLElement>('.fk-grupp-status')!;
+      const knappar = [...rad.querySelectorAll<HTMLButtonElement>('button')];
+      if (!kort.length) {
+        status.textContent = 'Inget förslag i gruppen väntar.';
+        return;
+      }
+      for (const k of knappar) k.disabled = true;
+      let n = 0;
+      for (const li of kort) {
+        status.textContent = `Sparar ${++n} av ${kort.length} …`;
+        await lamna(li, knapp.dataset.gruppGor!);
+      }
+      const kvar = document.querySelectorAll(valj).length;
+      status.textContent = kvar
+        ? `${kort.length - kvar} sparade, ${kvar} gick inte att spara – försök igen.`
+        : `${NAMN[knapp.dataset.gruppGor!]} ${kort.length} förslag – Ångra finns på varje kort.`;
+      for (const k of knappar) k.disabled = false;
+      rad.querySelector<HTMLElement>('.fk-grupp-knappar')!.hidden = kvar === 0;
+    });
+    document.addEventListener('submit', (e) => {
+      const form = e.target instanceof HTMLFormElement && e.target.matches('.fk-form') ? e.target : null;
+      if (!form) return;
+      e.preventDefault();
+      const li = form.closest<HTMLElement>('.fk')!;
+      const text = (form.querySelector('textarea')?.value ?? '').replace(/\r\n?/g, '\n').trim();
+      if (form.dataset.besked === 'andrat' && !text) {
+        const status = li.querySelector<HTMLElement>('.fk-status')!;
+        status.textContent = 'Skriv din lydelse – den ersätter förslagets.';
+        status.classList.add('fk-status--fel');
+        return;
+      }
+      lamna(li, form.dataset.besked!, text || undefined);
+    });
+    // Bara den som får skriva i dagboken ser knapparna (sajten kan läsas av fler i Access-policyn).
+    fetch('/api/vem', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && j.kanSkriva === false) document.body.classList.add('fk-bara-las');
+      })
+      .catch(() => {});
+  }
+</script>
+
+<style>
+  .fk-knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 2px;
+  }
+  .fk-knapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    line-height: 1.2;
+    min-height: 34px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .fk-knapp:hover {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .fk-knapp--ja {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .fk-knapp--ja:hover {
+    background: var(--gron-mork);
+    color: var(--benvit);
+  }
+  .fk-knapp--nej {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .fk-knapp--nej:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: var(--benvit);
+  }
+  .fk-knapp:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .fk-form {
+    margin: 10px 0 2px;
+  }
+  .fk-form label {
+    display: block;
+  }
+  .fk-etikett {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+    margin-bottom: 4px;
+  }
+  .fk-form textarea {
+    display: block;
+    width: 100%;
+    font-family: var(--serif);
+    font-size: 1rem;
+    line-height: 1.5;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 8px 10px;
+    background: #ffffff;
+    color: var(--ink);
+    resize: vertical;
+  }
+  .fk-form textarea:focus {
+    outline: 2px solid var(--gron);
+    outline-offset: 1px;
+  }
+  .fk-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .fk-status {
+    margin: 6px 0 0;
+    font-size: 0.88rem;
+    color: var(--ink-2);
+  }
+  .fk-status:empty {
+    display: none;
+  }
+  .fk-status--fel {
+    color: var(--red);
+  }
+  /* Beskedet, texten och Ångra skapas också av skriptet (utan Astros attribut) – därför :global. */
+  .fk[data-lage='godkant'] :global(.fk-besked),
+  .fk[data-lage='andrat'] :global(.fk-besked) {
+    color: var(--green);
+  }
+  .fk :global(.fk-text) {
+    display: block;
+    margin: 2px 0 0;
+    font-family: var(--serif);
+    font-size: 0.98rem;
+    font-style: italic;
+    color: var(--ink);
+  }
+  .fk :global(.fk-angra) {
+    font: inherit;
+    padding: 4px 2px;
+    margin: -4px 0;
+    border: 0;
+    background: none;
+    color: var(--gron);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .fk :global(.fk-angra:hover) {
+    color: var(--brun);
+  }
+  /* Med ett besked: rubriken och beskedet räcker – förslagets text står kvar i Tes-banken. */
+  .fk[data-lage='godkant'] .fk-innehall,
+  .fk[data-lage='andrat'] .fk-innehall,
+  .fk[data-lage='avvisat'] .fk-innehall {
+    display: none;
+  }
+  .fk-notering {
+    font-style: italic;
+  }
+  /* Mina ord i ett förslag ur sparringen – det som läggs in ordagrant. */
+  .fk-citat {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .fk-punkter {
+    margin: 8px 0 0;
+    font-size: 0.86rem;
+  }
+  .fk-punkter summary {
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  .fk-punkter ul {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0 0 0 10px;
+    border-left: 2px solid var(--line);
+  }
+  .fk-punkter li {
+    margin: 6px 0;
+  }
+  .fk-troskel {
+    display: block;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+  :global(body.fk-bara-las .fk-grupp-knappar),
+  :global(body.fk-bara-las) .fk-knappar,
+  :global(body.fk-bara-las) .fk-form,
+  :global(body.fk-bara-las .fk-angra) {
+    display: none !important;
+  }
+</style>

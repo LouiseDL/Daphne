@@ -1,0 +1,1066 @@
+---
+// Agenterna: de schemalagda körningarna i Claude – morgonbriefen, veckobrevet, månadsbrevet och bevakningen –
+// och hur jag ändrar, pausar eller tar bort dem. Körningarna står i bevakning/korningar.yaml, bevakningsagenterna i
+// bevakning/agenter/ och bevakningskörningarnas senaste körning i bevakning/status/.
+import Base from '../layouts/Base.astro';
+import { SAJTEN } from '../lib/sajt';
+import SaRaknas from '../components/SaRaknas.astro';
+import Drift from '../components/Drift.astro';
+import { getCollection, render } from 'astro:content';
+import { data, url, kort, kortAr, klockslag, briefTitel, idag, plusDagar, dagStart } from '../lib/data';
+import { forstudier } from '../lib/forstudie';
+import { djupdykningar } from '../lib/djupdykning';
+import { driftVidBygget } from '../lib/drift';
+import { marke } from '../lib/driftlage';
+import { signalvarde, procent, type Marke, type Andelar } from '../lib/signalvarde';
+import { readFileSync } from 'node:fs';
+import YAML from 'yaml';
+
+const d = await data();
+const GITHUB = SAJTEN.github ? `https://github.com/${SAJTEN.github}` : 'https://github.com';
+const korningar = (await getCollection('korningar')).sort((a, b) => a.data.ordning - b.data.ordning);
+const status = new Map((await getCollection('korningstatus')).map((s) => [s.data.korning, s.data]));
+const signaler = await getCollection('signaler');
+const prompter = await getCollection('prompter');
+const agenter = await Promise.all(
+  (await getCollection('agenter')).sort((a, b) => a.data.namn.localeCompare(b.data.namn, 'sv')).map(async (a) => ({ a, Content: (await render(a)).Content })),
+);
+const kortTitel = (t: string) => t.split(' – ')[0];
+// Signalernas värde (src/lib/signalvarde.ts): ledde agentens signaler till något – direkt (en översyn som svarar på
+// signalen) eller sannolikt (något i bolaget inom fönstret i bevakning/regler.yaml)? En rad per agent i sektionen
+// Signalernas värde, och de senaste 90 dagarna vid varje agent.
+const nu = idag();
+const KVARTAL = plusDagar(nu, -90);
+const sv = await signalvarde();
+const varde = new Map(sv.agenter.map((v) => [v.agent, v]));
+const MARKE: Record<Marke, { text: string; klass: string; titel: string }> = {
+  ger: { text: 'Ger verkan', klass: 'tagg--ljus', titel: `minst ${sv.regler.andel_direkt} % av signalerna ledde direkt till en översyn` },
+  sallan: {
+    text: 'Sällan verkan',
+    klass: 'tagg--bevaka',
+    titel: `minst ${sv.regler.min_signaler} signaler och färre än ${sv.regler.andel_direkt} % ledde direkt till en översyn – överväg att skärpa eller stänga`,
+  },
+  ny: { text: 'För ny att bedöma', klass: '', titel: `första signalen för mindre än ${sv.regler.ny_dagar} dagar sedan` },
+  fa: { text: 'För få signaler', klass: '', titel: `färre än ${sv.regler.min_signaler} signaler och ingen över ${sv.regler.andel_direkt} % direkt verkan` },
+};
+const agentTitel = (namn: string) => {
+  const a = agenter.find(({ a }) => a.data.namn === namn)?.a;
+  return a ? kortTitel(a.data.titel) : namn;
+};
+const agentStatus = (a: (typeof agenter)[number]['a']) => (a.data.borttagen ? 'borttagen' : a.data.aktiv ? 'aktiv' : 'pausad');
+const korningStatus = (k: (typeof korningar)[number]) => (k.data.borttagen ? 'borttagen' : k.data.aktiv ? 'aktiv' : 'pausad');
+// Modellvalet för de tunga körningarna (arbetsmodell i bevakning/korningar.yaml): uppgiften startar på Opus 5.5 och
+// underagenterna skriver med den valda modellen. Samma namn som Workern (ARBETSMODELLER i worker/korningar.js).
+const ARBETSMODELLER: Record<string, string> = { fable: 'Fable 5.1', opus: 'Opus 5.5' };
+const STATUS: Record<string, { text: string; klass: string }> = {
+  aktiv: { text: 'Aktiv', klass: 'tagg--ljus' },
+  pausad: { text: 'Pausad', klass: 'tagg--bevaka' },
+  borttagen: { text: 'Borttagen', klass: '' },
+};
+
+// Breven och förstudien: prompten och det senaste den gett.
+const promptId = (sokvag?: string) => sokvag?.replace(/^prompter\//, '').replace(/\.md$/, '');
+const studier = await forstudier();
+const senasteStudier = studier.filter((n) => studier[0] && n.data.datum.getTime() === studier[0].data.datum.getTime());
+const djup = await djupdykningar();
+const senasteDjup = djup.filter((n) => djup[0] && n.data.datum.getTime() === djup[0].data.datum.getTime());
+const senasteBrev: Record<string, { titel: string; href: string } | undefined> = {
+  morgonbrief: d.dagar[0] && { titel: `${briefTitel(d.dagar[0])}`, href: url.dag(d.dagar[0].id) },
+  veckobrev: d.veckor[0] && { titel: briefTitel(d.veckor[0]), href: url.vecka(d.veckor[0].id) },
+  manadsbrev: d.manader[0] && { titel: briefTitel(d.manader[0]), href: url.manad(d.manader[0].id) },
+  forstudie: studier[0] && { titel: `${kort(studier[0].data.datum)}: ${senasteStudier.map((n) => n.data.namn).join(', ')}`, href: '/forstudie/' },
+  djupdykning: djup[0] && { titel: `${kort(djup[0].data.datum)}: ${senasteDjup.map((n) => n.data.namn).join(', ')}`, href: '/djupdykning/' },
+};
+/** En körning som kör en prompt i prompter/: breven och förstudien. */
+const harPrompt = (typ: string) => typ === 'brev' || typ === 'analys';
+const andras = (pid?: string) =>
+  pid === 'morgonbrief' ? 'prompten' : pid === 'veckobrev' ? 'veckoprompten' : pid === 'forstudie' ? 'förstudieprompten' : pid === 'djupdykning' ? 'djupdykningsprompten' : 'månadsprompten';
+
+const egnaAgenter = (k: string) => agenter.filter(({ a }) => a.data.korning === k);
+const antalAktiva = agenter.filter(({ a }) => agentStatus(a) === 'aktiv').length;
+const aktivaKorningar = korningar.filter((k) => korningStatus(k) === 'aktiv').length;
+const tid = (t: Date) => `${kort(t)} kl. ${klockslag(t)}`;
+
+// Flödet (bevakning/flode.yaml): nivåskalan, datajobben och per agent vad den bevakar, regeln för agera och var
+// signalen hamnar. Signalerna de senaste 90 dagarna räknas per nivå – äldre signaler utan niva: viktig = agera.
+const flodeFil = YAML.parse(readFileSync('bevakning/flode.yaml', 'utf8')) ?? {};
+const nivaer: { id: string; namn: string; betyder: string; nar_dig: string }[] = flodeFil.nivaer ?? [];
+const datajobb: { namn: string; nar: string; ger: string }[] = flodeFil.datajobb ?? [];
+const flode = new Map((await getCollection('flode')).map((f) => [f.id, f.data]));
+const nivaAv = (x: (typeof signaler)[number]) => x.data.niva ?? (x.data.viktig ? 'agera' : null);
+const perNiva = (namn: string) => {
+  const mina = signaler.filter((x) => x.data.agent === namn && dagStart(x.data.datum) >= KVARTAL);
+  return {
+    agera: mina.filter((x) => nivaAv(x) === 'agera').length,
+    bevaka: mina.filter((x) => nivaAv(x) === 'bevaka').length,
+    info: mina.filter((x) => nivaAv(x) === 'info').length,
+    utan: mina.filter((x) => nivaAv(x) === null).length,
+  };
+};
+const NIVA: Record<string, { text: string; klass: string }> = {
+  agera: { text: 'Agera', klass: 'tagg--varning' },
+  bevaka: { text: 'Bevaka', klass: 'tagg--bevaka' },
+  info: { text: 'Info', klass: 'tagg--massing' },
+};
+const bevakningsKorningar = korningar.filter((k) => k.data.typ === 'bevakning' && !k.data.borttagen);
+
+// Driften (src/lib/drift.ts): har körningen lämnat det den ska vid senaste tillfället? Märket räknas om i webbläsaren
+// mot klockan (Drift.astro), så det stämmer också när sajten inte byggts sedan dess.
+const drift = await driftVidBygget();
+const driftLage = new Map(drift.sammanfattning.lagen.map((l) => [l.id, l]));
+---
+<Base titel="Agenter" aktiv="agenter" bred>
+  <h1>Agenter</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Schemalagda uppgifter i Claude som gör ett jobb åt mig på bestämda tider: de tre breven, förstudierna av bolagen på analyslistan, djupdykningarna av bolagen i Djupanalys och bevakningen av innehaven. {aktivaKorningar} körningar och{' '}
+    {antalAktiva} bevakningsagenter är aktiva. Varje körning hämtar sin prompt ur repot, så en ändrad prompt gäller från nästa körning.
+  </p>
+  </SaRaknas>
+
+  <section class="sektion" id="korningar">
+    <h2>Körningarna</h2>
+    <div class="tabell-ram">
+      <table class="tabell korningar-tabell">
+        <thead>
+          <tr>
+            <th>Körning</th>
+            <th>När</th>
+            <th>Gör</th>
+            <th>Senast</th>
+          </tr>
+        </thead>
+        <tbody>
+          {korningar.map((k) => {
+            const st = korningStatus(k);
+            const s = status.get(k.data.namn);
+            const pid = promptId(k.data.prompt);
+            const p = pid ? prompter.find((x) => x.id === pid) : undefined;
+            const brev = harPrompt(k.data.typ) ? senasteBrev[pid ?? ''] : undefined;
+            const nya = s ? Object.values(s.agenter).reduce((x, y) => x + y, 0) : 0;
+            const m = st === 'aktiv' && driftLage.has(k.id) ? marke(driftLage.get(k.id)) : null;
+            return (
+              <tr class={st !== 'aktiv' ? 'inaktiv' : undefined}>
+                <td class="kor-namn" data-korning={k.data.namn} data-aktiv={String(k.data.aktiv)} data-arbetsmodell={k.data.arbetsmodell}>
+                  <a href={`#${k.id}`}>{k.data.namn}</a>{' '}
+                  <span class:list={['tagg', 'kor-lage', STATUS[st].klass]}>{STATUS[st].text}</span>
+                  {st !== 'borttagen' && (
+                    <div class="kor-styr sans ej-utskrift" hidden>
+                      <button type="button" class="kor-knapp" data-besked={k.data.aktiv ? 'pausa' : 'starta'}>
+                        {k.data.aktiv ? 'Pausa' : 'Starta'}
+                      </button>
+                      {k.data.arbetsmodell && (
+                        <span class="kor-modellval" role="group" aria-label={`Modellen som skriver i ${k.data.namn}`}>
+                          {Object.entries(ARBETSMODELLER).map(([m, namn]) => (
+                            <button type="button" class="kor-knapp kor-modellknapp" data-modell={m} aria-pressed={String(k.data.arbetsmodell === m)}>
+                              {namn}
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                      <span class="kor-status meta" aria-live="polite" />
+                    </div>
+                  )}
+                </td>
+                <td class="kor-nar">
+                  {k.data.schema}
+                  {k.data.modell && <span class="meta kor-modell">{k.data.modell}</span>}
+                </td>
+                <td class="kor-gor">
+                  {harPrompt(k.data.typ) ? (
+                    p ? (
+                      <a href={`/prompter/${p.id}/`}>
+                        {p.data.titel}, prompt v{p.data.version}
+                      </a>
+                    ) : (
+                      k.data.prompt
+                    )
+                  ) : k.data.typ === 'mail' ? (
+                    <span class="meta">Mail till mig – skriver ingenting i repot</span>
+                  ) : (
+                    egnaAgenter(k.data.namn).map(({ a }, i) => (
+                      <>
+                        {i > 0 && ', '}
+                        <a href={`#agent-${a.data.namn}`} class:list={{ struken: agentStatus(a) !== 'aktiv' }}>
+                          {kortTitel(a.data.titel)}
+                        </a>
+                      </>
+                    ))
+                  )}
+                </td>
+                <td class="kor-senast">
+                  {k.data.reserv_for ? (
+                    <span class="meta">bara när {k.data.reserv_for} inte lämnat det den ska</span>
+                  ) : harPrompt(k.data.typ) && k.data.lamnar !== 'status' ? (
+                    brev ? <a href={brev.href}>{brev.titel.replace(/^(Morgonbrief|Veckobrev|Månadsbrev) /, '')}</a> : <span class="meta">–</span>
+                  ) : k.data.typ === 'mail' ? (
+                    <span class="meta">syns i mailen</span>
+                  ) : s ? (
+                    <>
+                      {tid(s.senast)}
+                      {k.data.typ === 'bevakning' && (
+                        <span class="meta">
+                          {' '}
+                          · {nya} {nya === 1 ? 'signal' : 'signaler'}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span class="meta">inte körd än</span>
+                  )}
+                  {st === 'aktiv' && driftLage.has(k.id) && (
+                    <span class={m?.klass ?? 'drift-marke'} data-drift-id={k.id} title={m?.titel} hidden={!m}>
+                      {m?.text}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p class="liten meta">
+      Märket efter tiden är driften: ✓ när körningen lämnat det den ska vid senaste tillfället, rött när det uteblivit och gult
+      när reserven inte gått klart än. Samma läge står i en rad på startsidan.
+    </p>
+    <Drift variant="marken" />
+  </section>
+
+  <section class="sektion" id="flodet">
+    <h2>Flödet</h2>
+    <p class="liten">
+      Från källorna till dig: datajobben hämtar, agenterna läser och lägger signaler, och varje signal får en nivå på samma skala för alla agenter. Nivån
+      avgör hur snabbt och var den når dig. Skalan och regeln per agent står i <a href={`${GITHUB}/blob/main/bevakning/flode.yaml`}>bevakning/flode.yaml</a>.
+    </p>
+
+    <ol class="kedja" aria-label="Signalflödet steg för steg">
+      <li class="steg">
+        <span class="steg-namn">Datajobben</span>
+        <span class="steg-text">{datajobb.map((j) => `${j.namn} ${j.nar}`).join(' · ')}</span>
+      </li>
+      <li class="steg">
+        <span class="steg-namn">Agenterna</span>
+        <span class="steg-text">{antalAktiva} agenter i {bevakningsKorningar.length} körningar läser källorna och sina egna webbkällor</span>
+      </li>
+      <li class="steg">
+        <span class="steg-namn">Signalen</span>
+        <span class="steg-text">en fil per händelse, med nivå, riktning och tespunkt</span>
+      </li>
+      <li class="steg">
+        <span class="steg-namn">Sammanvägaren</span>
+        <span class="steg-text">sist i Kvällsbevakningen: flera agenter åt samma håll, eller två som säger emot varandra</span>
+      </li>
+      <li class="steg steg--sist">
+        <span class="steg-namn">Till dig</span>
+        <span class="steg-text">efter nivån – se nedan</span>
+      </li>
+    </ol>
+
+    <div class="nivaer">
+      {
+        nivaer.map((n) => (
+          <div class:list={['niva', `niva--${n.id}`]}>
+            <span class:list={['tagg', NIVA[n.id]?.klass]}>{n.namn}</span>
+            <p class="niva-betyder">{n.betyder}</p>
+            <p class="niva-nar"><strong>Når dig:</strong> {n.nar_dig}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    {
+      bevakningsKorningar.map((k) => {
+        const egna = egnaAgenter(k.data.namn).filter(({ a }) => agentStatus(a) === 'aktiv');
+        if (!egna.length) return null;
+        return (
+          <div class="flode-korning">
+            <h3>
+              <a href={`#${k.id}`}>{k.data.namn}</a> <span class="meta">{k.data.schema}</span>
+            </h3>
+            <div class="tabell-ram">
+              <table class="tabell flode-tabell">
+                <thead>
+                  <tr>
+                    <th>Agent</th>
+                    <th>Bevakar · källor</th>
+                    <th>Agera när</th>
+                    <th>Annars</th>
+                    <th>Hamnar</th>
+                    <th>90 dagar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {egna.map(({ a }) => {
+                    const f = flode.get(a.data.namn);
+                    const r = perNiva(a.data.namn);
+                    return (
+                      <tr>
+                        <td class="fl-agent">
+                          <a href={`#agent-${a.data.namn}`}>{kortTitel(a.data.titel)}</a>
+                          {f && !f.notis && <span class="meta fl-notis">inget notismail</span>}
+                        </td>
+                        <td class="fl-bevakar" data-etikett="Bevakar">
+                          {f ? (
+                            <>
+                              {f.bevakar}
+                              <span class="meta"> · {f.kallor}</span>
+                            </>
+                          ) : (
+                            <span class="meta">saknas i flode.yaml</span>
+                          )}
+                        </td>
+                        <td class="fl-agera" data-etikett="Agera när">{f?.agera ?? <span class="meta">aldrig</span>}</td>
+                        <td data-etikett="Annars">{f && <span class:list={['tagg', NIVA[f.standard]?.klass]}>{NIVA[f.standard]?.text}</span>}</td>
+                        <td class="fl-hamnar" data-etikett="Hamnar">{f?.hamnar.join(', ')}</td>
+                        <td class="fl-antal" data-etikett="90 dagar">
+                          {r.agera > 0 && <span class="tagg tagg--varning">{r.agera}</span>}
+                          {r.bevaka > 0 && <span class="tagg tagg--bevaka">{r.bevaka}</span>}
+                          {r.info > 0 && <span class="tagg tagg--massing">{r.info}</span>}
+                          {r.utan > 0 && <span class="meta"> {r.utan} utan nivå</span>}
+                          {r.agera + r.bevaka + r.info + r.utan === 0 && <span class="meta">–</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })
+    }
+    <p class="liten meta">
+      Breven: morgonbriefen tar varje signal om ett innehav sedan förra briefen – agera under Flaggade, bevaka i innehavets block, info som en rad.
+      Veckobrevet och månadsbrevet läser signalerna som källa, och söndagsmailet tar med veckans signaler på nivån agera. Signaler utan nivå är från före
+      1 november 2026; där räknas viktig som agera.
+    </p>
+  </section>
+
+  <section class="sektion" id="varde">
+    <div class="sektion-huvud">
+      <h2>Signalernas värde</h2>
+      <span class="antal">{sv.verkan.size} signaler</span>
+    </div>
+    <p class="liten">
+      Ledde signalen till något jag gjorde? <strong>Direkt</strong> är en översyn som svarar på just den signalen; <strong>sannolik</strong> är något i
+      samma bolag strax efter – en översyn, en målkurs, ett besked på ett förslag, en åtgärd, analyslistan eller en affär – som kan ha haft andra skäl. En agent med
+      sällan verkan kan stängas eller skärpas.
+    </p>
+    <SaRaknas>
+      <p>
+        Varje signal i <code>bevakning/signaler/</code> prövas mot dagboken och Beslutsloggen. <strong>Direkt verkan:</strong> en översyn med signalens id
+        (knappen Följ upp på signalen eller påminnelsen). <strong>Sannolik verkan:</strong> utan direkt verkan, men i samma bolag från signalens dag och
+        inom {sv.regler.fonster.oversyn} dagar en översyn, inom {sv.regler.fonster.malkurs} dagar en målkurs (satt direkt, i en DCF eller en bedömning),
+        inom {sv.regler.fonster.forslag} dagar ett besked på ett förslag i Tes-banken, inom {sv.regler.fonster.atgard} dagar en åtgärd på signalens tespunkt
+        (utan tespunkt: på en punkt i bolaget), inom {sv.regler.fonster.analyslista} dagar ett inlägg om bolaget på analyslistan eller inom{' '}
+        {sv.regler.fonster.beslut} dagar en affär. Affärerna som signalen själv gäller – Djävulens advokats beslut – räknas inte. Dagboken räknas från
+        dagen inlägget skrevs. En signal räknas en gång: direkt går före sannolik.
+      </p>
+      <p>
+        <strong>Läst</strong> är signaler vars text jag markerat där den står – morgonbriefen återger dem – eller sparat. Det räknas skilt och är ingen verkan.
+        Nivåerna: signaler utan nivå är från före 1 november 2026 (viktig räknas som agera).
+      </p>
+      <p>
+        <strong>Märket:</strong> <em>För ny att bedöma</em> när agentens första signal är yngre än {sv.regler.ny_dagar} dagar; <em>Sällan verkan</em> när den
+        lagt minst {sv.regler.min_signaler} signaler och färre än {sv.regler.andel_direkt} % ledde direkt till en översyn; <em>Ger verkan</em> när minst{' '}
+        {sv.regler.andel_direkt} % gjorde det; annars <em>För få signaler</em>. Sannolik verkan påverkar inte märket – i bolag där jag gör mycket blir den hög
+        av sig själv. En agent vars signaler inte gäller innehaven (Fondbreven: fonderna) ger aldrig en översyn; där säger Läst mer. Fönstren och gränserna
+        ändras under <code>signalvarde</code> i <code>bevakning/regler.yaml</code>.
+      </p>
+    </SaRaknas>
+    <div class="tabell-ram">
+      <table class="tabell varde-tabell">
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th class="tal">Signaler</th>
+            <th class="tal">Direkt</th>
+            <th class="tal">Sannolik</th>
+            <th class="tal">Läst</th>
+            <th>Per nivå, direkt</th>
+            <th class="tal">30 dagar</th>
+            <th class="tal">90 dagar</th>
+            <th>Sedan</th>
+            <th>Märke</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sv.agenter.map((v) => {
+            const kortTal = (x: Andelar) => (x.antal > 0 ? `${x.antal} · ${procent(x.direkt, x.antal)}` : '–');
+            return (
+              <tr>
+                <td class="va-agent">
+                  <a href={`#agent-${v.agent}`}>{agentTitel(v.agent)}</a>
+                </td>
+                <td class="tal" data-etikett="Signaler">{v.antal}</td>
+                <td class="tal" data-etikett="Direkt">
+                  {procent(v.direkt, v.antal)} <span class="meta">({v.direkt})</span>
+                </td>
+                <td class="tal" data-etikett="Sannolik">
+                  {procent(v.sannolik, v.antal)} <span class="meta">({v.sannolik})</span>
+                </td>
+                <td class="tal" data-etikett="Läst">{v.last > 0 ? v.last : <span class="meta">–</span>}</td>
+                <td class="va-niva" data-etikett="Per nivå">
+                  {(['agera', 'bevaka', 'info', 'utan'] as const).map((n) => {
+                    const x = v.perNiva[n];
+                    if (!x.antal) return null;
+                    return (
+                      <span class="va-niva-del" title={`${x.antal} på nivån ${n === 'utan' ? 'utan nivå' : NIVA[n].text.toLowerCase()}, ${x.direkt} med direkt verkan`}>
+                        {n === 'utan' ? <span class="meta">utan nivå {x.antal}</span> : <span class:list={['tagg', NIVA[n].klass]}>{x.antal}</span>}{' '}
+                        {procent(x.direkt, x.antal)}
+                      </span>
+                    );
+                  })}
+                </td>
+                <td class="tal" data-etikett="30 dagar">{kortTal(v.dagar30)}</td>
+                <td class="tal" data-etikett="90 dagar">{kortTal(v.dagar90)}</td>
+                <td class="va-sedan" data-etikett="Sedan">
+                  {kort(v.forsta)} <span class="meta">({v.alder} d)</span>
+                </td>
+                <td data-etikett="Märke">
+                  <span class:list={['tagg', MARKE[v.marke].klass]} title={MARKE[v.marke].titel}>
+                    {MARKE[v.marke].text}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p class="liten meta">
+      Andelen är av agentens signaler; talet inom parentes är antalet. 30 och 90 dagar: antal signaler · andel med direkt verkan. Vad varje signal ledde
+      till står vid signalen på sidan <a href="/bevakning/#signaler">Bevakning</a>.
+    </p>
+  </section>
+
+  <section class="sektion" id="andra">
+    <h2>Så ändrar du agenterna</h2>
+    <p class="liten">
+      Det enklaste är att be Claude i chatten – då ändras prompten, versionen höjs och sajten byggs om. Allt går också att göra själv i repot på GitHub;
+      Ändra-länken vid varje agent öppnar filen där.
+    </p>
+    <dl class="hur">
+      <dt>Ändra vad en agent gör</dt>
+      <dd>
+        ”Ändra agenten insynshandel: signalera först vid köp över 1 Mkr.” Nästa körning använder den nya prompten. För breven: ”uppdatera prompten: …”,
+        ”uppdatera veckoprompten: …” eller ”uppdatera månadsprompten: …”.
+      </dd>
+      <dt>Ändra när den körs</dt>
+      <dd>”Flytta Kvällsbevakningen till 19.00”, ”kör veckobrevet lördagar kl. 18”, eller ”flytta agenten blankning till Veckobevakningen”.</dd>
+      <dt>Kör nu</dt>
+      <dd>
+        ”Kör Kvällsbevakningen nu” – körningen startar direkt, utanför schemat. Breven kör du som förut i chatten (”kör veckobrevet”); finns brevet redan
+        när den schemalagda körningen startar, hoppar den över det och säger varför.
+      </dd>
+      <dt>Pausa och starta igen</dt>
+      <dd>
+        Knappen <strong>Pausa</strong> vid körningen i tabellen ovan (eller ”pausa Veckobevakningen” i chatten) stoppar hela körningen från nästa
+        tillfälle; <strong>Starta</strong> sätter igång den igen. ”Pausa agenten blankning” (eller <code>aktiv: false</code> i filens huvud) hoppar
+        över en enskild agent tills du säger ”starta agenten blankning igen”.
+      </dd>
+      <dt>Välja modell</dt>
+      <dd>
+        De tunga körningarna – Djupdykningen, Förstudien, Analysutkastet, Veckoinförandet och Månadsbrevet – har ett val mellan
+        <strong>Fable 5.1</strong> och <strong>Opus 5.5</strong> i tabellen ovan. Uppgiften startar alltid på Opus 5.5 och låter underagenter
+        skriva med modellen du valt; Fable är grundligare men drar mer av användningen. Valet gäller från nästa körning.
+      </dd>
+      <dt>Ta bort</dt>
+      <dd>
+        ”Ta bort agenten köplistan” – den körs aldrig mer och flyttas till Borttagna. Filen och signalerna står kvar, så att historiken går att läsa. En hel
+        körning tas bort på samma sätt.
+      </dd>
+      <dt>Lägga till</dt>
+      <dd>”Skapa en agent som följer …” – Claude skriver prompten, visar den och lägger upp agenten när du sagt ja.</dd>
+    </dl>
+  </section>
+
+  {
+    korningar.map((k) => {
+      const st = korningStatus(k);
+      const s = status.get(k.data.namn);
+      const pid = promptId(k.data.prompt);
+      const p = pid ? prompter.find((x) => x.id === pid) : undefined;
+      const brev = pid ? senasteBrev[pid] : undefined;
+      const egna = egnaAgenter(k.data.namn);
+      return (
+        <section class="sektion korning" id={k.id}>
+          <div class="sektion-huvud">
+            <h2>{k.data.namn}</h2>
+            <span class="antal">
+              {k.data.schema} · <span class:list={['tagg', STATUS[st].klass]}>{STATUS[st].text}</span>
+            </span>
+          </div>
+          <p class="liten">{k.data.text}</p>
+          {harPrompt(k.data.typ) ? (
+            <ul class="rader">
+              <li>
+                <div class="rad-huvud">
+                  <span class="titel">{p?.data.titel ?? pid}</span>
+                  {p && <span class="meta">prompt v{p.data.version}</span>}
+                  {p && <a href={`/prompter/${p.id}/`}>Läs prompten</a>}
+                  <a class="meta" href={`${GITHUB}/blob/main/${k.data.prompt}`}>
+                    På GitHub
+                  </a>
+                </div>
+                <p class="rad-text sans">
+                  {brev ? (
+                    <>
+                      Senast: <a href={brev.href}>{brev.titel}</a>.
+                    </>
+                  ) : (
+                    k.data.typ === 'analys' ? (pid === 'djupdykning' ? 'Ingen djupdykning än – görs när ett bolag ligger i Djupanalys.' : 'Ingen förstudie än.') : 'Inget brev än.'
+                  )}{' '}
+                  Ändras med ”uppdatera {andras(pid)}: …” i chatten.
+                </p>
+              </li>
+            </ul>
+          ) : (
+            <>
+              {s && (
+                <p class="sans senast">
+                  Senast körd {tid(s.senast)}
+                  {Object.keys(s.agenter).length > 0 &&
+                    ` – ${Object.entries(s.agenter)
+                      .map(([n, x]) => `${kortTitel(agenter.find(({ a }) => a.data.namn === n)?.a.data.titel ?? n)} ${x}`)
+                      .join(', ')}`}
+                  .{s.luckor && <span class="meta"> Luckor: {s.luckor}</span>}
+                </p>
+              )}
+              {egna.length === 0 ? (
+                <p class="meta">Inga agenter i körningen.</p>
+              ) : (
+                <ul class="rader">
+                  {egna.map(({ a, Content }) => {
+                    const ast = agentStatus(a);
+                    const mina = signaler.filter((x) => x.data.agent === a.data.namn).sort((x, y) => y.data.datum.getTime() - x.data.datum.getTime());
+                    return (
+                      <li id={`agent-${a.data.namn}`} class={ast !== 'aktiv' ? 'inaktiv' : undefined}>
+                        <div class="rad-huvud">
+                          <span class="titel">{kortTitel(a.data.titel)}</span>
+                          <span class="punkt-id">{a.data.namn}</span>
+                          <span class:list={['tagg', STATUS[ast].klass]}>{STATUS[ast].text}</span>
+                          {a.data.version && <span class="meta">v{a.data.version}</span>}
+                          <a class="meta andra-lank" href={`${GITHUB}/edit/main/bevakning/agenter/${a.data.namn}.md`}>
+                            Ändra på GitHub
+                          </a>
+                        </div>
+                        <p class="rad-text sans">
+                          {a.data.titel.includes(' – ') && `${a.data.titel.split(' – ')[1].replace(/^./, (c) => c.toUpperCase())}. `}
+                          {mina.length > 0 ? (
+                            <>
+                              {mina.length} {mina.length === 1 ? 'signal' : 'signaler'}, senast <a href={`/bevakning/#${mina[0].id}`}>{kortAr(mina[0].data.datum)}</a>.
+                              {(() => {
+                                const v = varde.get(a.data.namn);
+                                const r = v?.dagar90;
+                                return r && r.antal > 0 ? (
+                                  <span class:list={['revision', { 'revision--tom': v.marke === 'sallan' }]}>
+                                    {' '}
+                                    Senaste 90 dagarna: {r.antal} {r.antal === 1 ? 'signal' : 'signaler'} → {r.direkt} ledde direkt till en översyn och{' '}
+                                    {r.sannolik} sannolikt till något i bolaget. <a href="#varde">{MARKE[v.marke].text}</a>
+                                    {v.marke === 'sallan' && ' – överväg att skärpa eller stänga'}.
+                                  </span>
+                                ) : null;
+                              })()}
+                            </>
+                          ) : (
+                            'Inga signaler än.'
+                          )}
+                          {a.data.borttagen && ` Borttagen ${kortAr(a.data.borttagen)}.`}
+                        </p>
+                        <details class="prompt">
+                          <summary class="sans">Prompten</summary>
+                          <div class="prompt-text">
+                            <Content />
+                          </div>
+                        </details>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+      );
+    })
+  }
+
+  <p class="liten meta slut">
+    Det som gäller för alla bevakningsagenter – hur en körning går till, signalens format och vad en agent aldrig får göra – står i{' '}
+    <a href={`${GITHUB}/blob/main/bevakning/agenter/_korning.md`}>bevakning/agenter/_korning.md</a>. Signalerna och reglerna för påminnelserna finns på sidan{' '}
+    <a href="/bevakning/">Bevakning</a>, prompthistoriken under <a href="/prompter/">Prompter</a>.
+  </p>
+</Base>
+
+<script>
+  // Knapparna i tabellen Körningarna: Pausa / Starta och modellvalet. Ett klick sparar ett besked via /api/korning
+  // (en ny fil i bevakning/besked/); arbetsflödet Körningsbesked för in det i bevakning/korningar.yaml inom någon minut
+  // och sajten byggs om. Tills dess visar sidan beskedet ur webbläsarens minne (noterat-korning), om det är nyare än
+  // bygget. Bara den som får skriva i dagboken ser knapparna.
+  type Lokalt = { besked: string; modell?: string; tid: string; klockslag?: string };
+  const LAGRING = 'noterat-korning';
+  const MODELLER: Record<string, string> = { fable: 'Fable 5.1', opus: 'Opus 5.5' };
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const lasLokalt = (): Record<string, Lokalt[]> => {
+    try {
+      return JSON.parse(localStorage.getItem(LAGRING) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const sparaLokalt = (korning: string, v: Lokalt) => {
+    try {
+      const k = lasLokalt();
+      k[korning] = [...(k[korning] ?? []), v].slice(-10);
+      localStorage.setItem(LAGRING, JSON.stringify(k));
+    } catch {
+      /* privat läge */
+    }
+  };
+
+  /** Ritar cellens läge: aktiv eller pausad, och vald modell. */
+  function rita(td: HTMLElement, aktiv: boolean, modell?: string) {
+    td.dataset.aktiv = String(aktiv);
+    const lage = td.querySelector<HTMLElement>('.kor-lage');
+    if (lage) {
+      lage.textContent = aktiv ? 'Aktiv' : 'Pausad';
+      lage.classList.toggle('tagg--ljus', aktiv);
+      lage.classList.toggle('tagg--bevaka', !aktiv);
+    }
+    td.closest('tr')?.classList.toggle('inaktiv', !aktiv);
+    const knapp = td.querySelector<HTMLButtonElement>('.kor-knapp[data-besked]');
+    if (knapp) {
+      knapp.dataset.besked = aktiv ? 'pausa' : 'starta';
+      knapp.textContent = aktiv ? 'Pausa' : 'Starta';
+    }
+    if (modell) {
+      td.dataset.arbetsmodell = modell;
+      for (const b of td.querySelectorAll<HTMLButtonElement>('.kor-modellknapp')) b.setAttribute('aria-pressed', String(b.dataset.modell === modell));
+    }
+  }
+
+  async function lamna(td: HTMLElement, besked: string, modell?: string) {
+    const korning = td.dataset.korning!;
+    const status = td.querySelector<HTMLElement>('.kor-status')!;
+    const knappar = [...td.querySelectorAll<HTMLButtonElement>('button')];
+    for (const k of knappar) k.disabled = true;
+    status.classList.remove('kor-status--fel');
+    status.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/korning', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ korning, besked, ...(modell ? { modell } : {}) }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      sparaLokalt(korning, { besked, modell, tid: new Date().toISOString(), klockslag: j.klockslag });
+      const aktiv = besked === 'modell' ? td.dataset.aktiv === 'true' : besked === 'starta';
+      rita(td, aktiv, modell);
+      status.textContent = kvitto(besked, modell, j.klockslag);
+    } catch (err) {
+      status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+      status.classList.add('kor-status--fel');
+    } finally {
+      for (const k of knappar) k.disabled = false;
+    }
+  }
+  const kvitto = (besked: string, modell: string | undefined, klockslag?: string) =>
+    `${besked === 'modell' ? `${MODELLER[modell ?? ''] ?? modell} vald` : besked === 'pausa' ? 'Pausad' : 'Startad'}${klockslag ? ` kl. ${klockslag}` : ''} – gäller från nästa körning.`;
+
+  const celler = document.querySelectorAll<HTMLElement>('.kor-namn[data-korning]');
+  if (celler.length) {
+    // Besked som sparats efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+    const lokalt = lasLokalt();
+    for (const td of celler) {
+      const nya = (lokalt[td.dataset.korning!] ?? []).filter((l) => (Date.parse(l.tid) || 0) > byggd);
+      if (!nya.length) continue;
+      let aktiv = td.dataset.aktiv === 'true';
+      let modell: string | undefined;
+      for (const l of nya) {
+        if (l.besked === 'modell') modell = l.modell;
+        else aktiv = l.besked === 'starta';
+      }
+      rita(td, aktiv, modell);
+      const sist = nya[nya.length - 1];
+      const status = td.querySelector<HTMLElement>('.kor-status');
+      if (status) status.textContent = kvitto(sist.besked, sist.modell, sist.klockslag);
+    }
+    document.addEventListener('click', (e) => {
+      const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.kor-styr button') : null;
+      if (!knapp || knapp.disabled) return;
+      const td = knapp.closest<HTMLElement>('.kor-namn')!;
+      if (knapp.dataset.modell) {
+        if (knapp.getAttribute('aria-pressed') === 'true') return;
+        lamna(td, 'modell', knapp.dataset.modell);
+      } else if (knapp.dataset.besked) lamna(td, knapp.dataset.besked);
+    });
+    fetch('/api/vem', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && j.kanSkriva) for (const s of document.querySelectorAll<HTMLElement>('.kor-styr')) s.hidden = false;
+      })
+      .catch(() => {});
+  }
+</script>
+
+<style>
+  .kor-styr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    white-space: normal;
+    font-weight: 400;
+  }
+  .kor-styr[hidden] {
+    display: none;
+  }
+  .kor-knapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.2;
+    min-height: 30px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .kor-knapp:hover {
+    border-color: var(--gron);
+  }
+  .kor-knapp:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .kor-modellval {
+    display: inline-flex;
+  }
+  .kor-modellval .kor-knapp {
+    border-radius: 0;
+  }
+  .kor-modellval .kor-knapp:first-child {
+    border-radius: 999px 0 0 999px;
+  }
+  .kor-modellval .kor-knapp:last-child {
+    border-radius: 0 999px 999px 0;
+    margin-left: -1px;
+  }
+  .kor-modellval .kor-knapp[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--paper, #fff);
+    cursor: default;
+  }
+  .kor-status {
+    font-size: 0.8rem;
+  }
+  .kor-status--fel {
+    color: var(--red, #b42318);
+  }
+  .kor-namn {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .kor-namn .tagg {
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .kor-nar,
+  .kor-senast {
+    white-space: nowrap;
+  }
+  tr.inaktiv td,
+  li.inaktiv .titel {
+    color: var(--ink-3);
+  }
+  .struken {
+    text-decoration: line-through;
+  }
+  .hur {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: 8px 16px;
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    margin: 0.8rem 0 0;
+  }
+  .hur dt {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .hur dd {
+    margin: 0;
+  }
+  .korning .antal .tagg {
+    margin-left: 4px;
+  }
+  .senast {
+    font-size: 0.92rem;
+  }
+  .andra-lank {
+    margin-left: auto;
+  }
+  .prompt {
+    margin-top: 6px;
+  }
+  .prompt summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .prompt-text {
+    font-size: 0.95rem;
+    border-left: 2px solid var(--massing);
+    padding-left: 12px;
+    margin-top: 6px;
+  }
+  .slut {
+    margin-top: 2.6rem;
+  }
+  /* Mobil: tabellen blir en lista, en körning per block. */
+  @media (max-width: 640px) {
+    .korningar-tabell thead {
+      display: none;
+    }
+    .korningar-tabell tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    table.korningar-tabell td {
+      display: block;
+      border: 0;
+      padding: 2px 0;
+      white-space: normal;
+    }
+    table.korningar-tabell td.kor-namn {
+      order: 1;
+      flex: 1 0 100%;
+    }
+    table.korningar-tabell td.kor-nar {
+      order: 2;
+      font-size: 0.86rem;
+      color: var(--ink-2);
+    }
+    table.korningar-tabell td.kor-nar::after {
+      content: ' · senast\00a0';
+      white-space: pre;
+      color: var(--ink-3);
+    }
+    table.korningar-tabell td.kor-senast {
+      order: 3;
+      font-size: 0.86rem;
+    }
+    table.korningar-tabell td.kor-gor {
+      order: 4;
+      flex: 1 0 100%;
+      font-size: 0.92rem;
+    }
+  }
+  @media (max-width: 560px) {
+    .hur {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+    .hur dd {
+      margin-bottom: 10px;
+    }
+  }
+  .kor-modell {
+    display: block;
+    font-size: 0.78rem;
+  }
+  .revision {
+    color: var(--ink-2);
+  }
+  .revision--tom {
+    color: var(--amber);
+  }
+  /* Signalernas värde: en rad per agent. */
+  .varde-tabell {
+    font-size: 0.86rem;
+  }
+  .varde-tabell td {
+    vertical-align: top;
+  }
+  .va-agent {
+    font-weight: 600;
+  }
+  .va-niva-del {
+    white-space: nowrap;
+    margin-right: 8px;
+  }
+  .va-sedan {
+    white-space: nowrap;
+  }
+  @media (max-width: 760px) {
+    .varde-tabell thead {
+      display: none;
+    }
+    .varde-tabell tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 14px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    table.varde-tabell td {
+      display: block;
+      border: 0;
+      padding: 2px 0;
+      text-align: left;
+    }
+    table.varde-tabell td.va-agent {
+      flex: 1 0 100%;
+    }
+    table.varde-tabell td.va-niva {
+      flex: 1 0 100%;
+    }
+    table.varde-tabell td[data-etikett]::before {
+      content: attr(data-etikett) ': ';
+      color: var(--ink-3);
+      font-size: 0.8rem;
+    }
+  }
+  /* Flödet: kedjan, nivåerna och tabellen per körning. */
+  .kedja {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 22px;
+    font-family: var(--sans);
+  }
+  .steg {
+    position: relative;
+    border: 1px solid var(--line);
+    background: var(--ground);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .steg:not(.steg--sist)::after {
+    content: '→';
+    position: absolute;
+    right: -11px;
+    top: 50%;
+    transform: translate(50%, -50%);
+    color: var(--massing-text);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+  .steg--sist {
+    border-color: var(--massing);
+  }
+  .steg-namn {
+    font-weight: 600;
+    color: var(--gron);
+    font-size: 0.92rem;
+  }
+  .steg-text {
+    font-size: 0.82rem;
+    color: var(--ink-2);
+    line-height: 1.4;
+  }
+  .nivaer {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 1.4rem;
+    font-family: var(--sans);
+  }
+  .niva {
+    border: 1px solid var(--line);
+    border-top-width: 3px;
+    padding: 10px 12px;
+  }
+  .niva--agera {
+    border-top-color: var(--red);
+  }
+  .niva--bevaka {
+    border-top-color: var(--amber-fill);
+  }
+  .niva--info {
+    border-top-color: var(--massing);
+  }
+  .niva p {
+    margin: 6px 0 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+  .niva-nar {
+    color: var(--ink-2);
+  }
+  .flode-korning h3 {
+    margin: 1.2rem 0 0.4rem;
+    font-size: 1rem;
+  }
+  .flode-tabell {
+    font-size: 0.86rem;
+  }
+  .flode-tabell td {
+    vertical-align: top;
+  }
+  .fl-agent {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .fl-notis {
+    display: block;
+    font-weight: 400;
+    font-size: 0.76rem;
+  }
+  .fl-antal {
+    white-space: nowrap;
+  }
+  .fl-antal .tagg {
+    margin-right: 3px;
+  }
+  @media (max-width: 760px) {
+    .kedja {
+      grid-template-columns: 1fr;
+    }
+    .steg:not(.steg--sist)::after {
+      content: '↓';
+      right: 50%;
+      top: auto;
+      bottom: -11px;
+      transform: translate(50%, 50%);
+    }
+    .nivaer {
+      grid-template-columns: 1fr;
+    }
+    .flode-tabell thead {
+      display: none;
+    }
+    .flode-tabell tr {
+      display: block;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    table.flode-tabell td {
+      display: block;
+      border: 0;
+      padding: 2px 0;
+      white-space: normal;
+    }
+    table.flode-tabell td[data-etikett]::before {
+      content: attr(data-etikett) ': ';
+      color: var(--ink-3);
+      font-size: 0.8rem;
+    }
+  }
+</style>

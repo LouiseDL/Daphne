@@ -1,0 +1,5 @@
+# Pressmeddelanden per bolag för källjobbet (scripts/kallor.py). MFN:s samlade flöde matchas på bolagets namn
+# (och aliasen i portföljfilen) i länken eller rubriken; här kan ett bolag få extra sökord (mfn) eller egna
+# RSS-flöden (rss), t.ex. Cision eller bolagets IR-sida. Bolagets id som i portföljfilerna.
+
+bolag: {}

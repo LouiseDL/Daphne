@@ -1,0 +1,198 @@
+---
+// Knappen Läst för en rapport (kön "Läs rapporterna" på Att göra, src/lib/rapportlasning.ts): ett tryck sparar min
+// avbockning i dagboken (typ rapport, besked last) via /api/dagbok, ett tryck till sparar oläst igen. Det jag sparat
+// efter bygget gäller i webbläsaren tills sajten byggts om (noterat-rapport-last), och kvittensen i noterat-klart
+// (rapport:<id>) döljer rapporten i köerna på Att göra och startsidan (Base.astro). Flera knappar för samma rapport
+// på en sida (överst och sist på rapportsidan) följer varandra.
+import { kort } from '../lib/data';
+
+interface Props {
+  /** Rapportsidans id (/rapportlasning/<id>/). */
+  id: string;
+  /** Rapportens namn i dagboken ("Verisure – Q3 2026"). */
+  titel: string;
+  bolag?: string[];
+  last?: boolean;
+  /** När den bockades av. */
+  nar?: Date;
+  /** Text före knappen när rapporten inte är läst, och när den är det (rapportsidan); utan text står knappen ensam
+   *  (listorna). Texten följer knappen när jag bockar av. */
+  text?: string;
+  textLast?: string;
+}
+const { id, titel, bolag = [], last = false, nar, text, textLast } = Astro.props;
+---
+<span class:list={['rl-last', 'sans', 'ej-utskrift', { 'rl-last--rad': text }]} data-rapport-last={id} data-titel={titel} data-bolag={bolag.join(' ') || undefined} data-last={last ? 'last' : 'olast'} data-ej-markera>
+  {text && <span class="rl-last-text rl-last-text--olast">{text}</span>}
+  {text && <span class="rl-last-text rl-last-text--last">{textLast ?? text}</span>}
+  <button type="button" class="rl-last-knapp" aria-pressed={last ? 'true' : 'false'} title="Bocka av rapporten som läst – sparas i dagboken och tar bort den från Att göra">
+    {last ? '✓ Läst' : 'Läst'}
+  </button>
+  <span class="rl-last-status" aria-live="polite">{last && nar ? kort(nar) : ''}</span>
+</span>
+
+<script>
+  type Lokal = { last: boolean; tid: string; nar?: string };
+  const LAGRING = 'noterat-rapport-last';
+  const MAN = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const las = (nyckel: string): Record<string, any> => {
+    try {
+      return JSON.parse(localStorage.getItem(nyckel) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  // De nyaste posterna sparas; resten faller bort (de gäller ändå bara tills sajten byggts om).
+  const spara = (nyckel: string, k: Record<string, any>, tid: (v: any) => string) => {
+    try {
+      const poster = Object.entries(k)
+        .sort((a, b) => tid(b[1]).localeCompare(tid(a[1])))
+        .slice(0, 400);
+      localStorage.setItem(nyckel, JSON.stringify(Object.fromEntries(poster)));
+    } catch {
+      /* privat läge */
+    }
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const kortDag = (dag: string) => `${Number(dag.slice(8, 10))} ${MAN[Number(dag.slice(5, 7)) - 1]}`;
+  const knappar = (id: string) => [...document.querySelectorAll<HTMLElement>('[data-rapport-last]')].filter((el) => el.dataset.rapportLast === id);
+
+  const rita = (id: string, last: boolean, nar?: string, fel?: string) => {
+    for (const el of knappar(id)) {
+      el.dataset.last = last ? 'last' : 'olast';
+      const knapp = el.querySelector<HTMLButtonElement>('.rl-last-knapp')!;
+      knapp.setAttribute('aria-pressed', String(last));
+      knapp.textContent = last ? '✓ Läst' : 'Läst';
+      const status = el.querySelector<HTMLElement>('.rl-last-status')!;
+      status.textContent = fel ?? (last ? (nar ?? '') : '');
+      status.classList.toggle('rl-last-status--fel', Boolean(fel));
+      // En rad i en kö står kvar, avbockad, tills sidan laddas om – listan hoppar inte medan jag bockar av.
+      el.closest<HTMLElement>('[data-klar]')?.classList.toggle('rl-rad--last', last);
+    }
+  };
+  // Räknarna i köerna (data-klar-ids med rapport:<id>, Base.astro): ett mindre när rapporten bockats av, ett mer igen
+  // när avbockningen ångrats.
+  // Knappen Läs nästa (data-klar-lankar) går till den första rapporten som återstår.
+  const rakna = (id: string, last: boolean) => {
+    const klart = las('noterat-klart');
+    const arKlar = (k: string) => (Date.parse(klart[k] ?? '') || 0) > byggd;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-klar-ids]')) {
+      const ids = el.dataset.klarIds!.split(' ');
+      if (!ids.includes(`rapport:${id}`)) continue;
+      const n = el.querySelector<HTMLElement>('[data-klar-antal]') ?? el;
+      const m = n.textContent?.match(/\d+/);
+      if (m) n.textContent = n.textContent!.replace(/\d+/, String(Math.max(0, Number(m[0]) + (last ? -1 : 1))));
+      const lankar = (el.dataset.klarLankar ?? '').split(' ');
+      const i = ids.findIndex((k) => !arKlar(k));
+      if (i >= 0 && lankar.length === ids.length) {
+        const mal = [...(el instanceof HTMLAnchorElement ? [el] : []), ...el.querySelectorAll<HTMLAnchorElement>('a[data-klar-lank]')];
+        for (const a of mal) a.href = lankar[i];
+      }
+    }
+  };
+
+  // Avbockningar sparade efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+  const lokalt = las(LAGRING) as Record<string, Lokal>;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-rapport-last]')) {
+    const l = lokalt[el.dataset.rapportLast!];
+    if (l && (Date.parse(l.tid) || 0) > byggd) rita(el.dataset.rapportLast!, l.last, l.nar);
+  }
+
+  document.addEventListener('click', async (e) => {
+    const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.rl-last-knapp') : null;
+    if (!knapp || knapp.disabled) return;
+    const el = knapp.closest<HTMLElement>('[data-rapport-last]')!;
+    const id = el.dataset.rapportLast!;
+    const last = el.dataset.last !== 'last';
+    for (const x of knappar(id)) x.querySelector<HTMLButtonElement>('.rl-last-knapp')!.disabled = true;
+    el.querySelector<HTMLElement>('.rl-last-status')!.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'rapport',
+          datum: idag(),
+          rapport: id,
+          besked: last ? 'last' : 'olast',
+          titel: el.dataset.titel,
+          ...(el.dataset.bolag ? { bolag: el.dataset.bolag.split(' ') } : {}),
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const nu = new Date().toISOString();
+      const nar = kortDag(idag());
+      const lokal = las(LAGRING);
+      lokal[id] = { last, tid: nu, nar };
+      spara(LAGRING, lokal, (v) => v?.tid ?? '');
+      const klart = las('noterat-klart');
+      if (last) klart[`rapport:${id}`] = nu;
+      else delete klart[`rapport:${id}`];
+      spara('noterat-klart', klart, (v) => String(v ?? ''));
+      rita(id, last, nar);
+      rakna(id, last);
+    } catch (err) {
+      rita(id, !last, undefined, `Gick inte att spara: ${(err as Error).message}`);
+    } finally {
+      for (const x of knappar(id)) x.querySelector<HTMLButtonElement>('.rl-last-knapp')!.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .rl-last {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .rl-last--rad {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0.6rem 0 1rem;
+    color: var(--ink-2);
+  }
+  .rl-last[data-last='last'] .rl-last-text--olast,
+  .rl-last[data-last='olast'] .rl-last-text--last {
+    display: none;
+  }
+  .rl-last-knapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    padding: 1px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rl-last-knapp:hover {
+    background: var(--line);
+  }
+  .rl-last-knapp:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+  .rl-last-knapp[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .rl-last-status {
+    color: var(--ink-3);
+  }
+  .rl-last-status:empty {
+    display: none;
+  }
+  .rl-last-status--fel {
+    color: var(--red);
+  }
+  :global(.rl-rad--last) {
+    opacity: 0.55;
+  }
+</style>

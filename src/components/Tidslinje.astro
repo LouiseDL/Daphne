@@ -1,0 +1,125 @@
+---
+// Uppföljningens tidslinje: passerade prövningar som inte förts in, facit som förfallit
+// och prövningar de närmaste 14 dagarna – sorterade på datum.
+import Skold from './Skold.astro';
+import { url, kort, relativ, iso, type Uppfoljning } from '../lib/data';
+interface Props {
+  u: Uppfoljning;
+  max?: number;
+}
+const { u, max } = Astro.props;
+
+type Post = {
+  datum: Date;
+  typ: 'ej-infort' | 'facit' | 'kommande';
+  rubrik: string;
+  href: string;
+  punkter?: { id: string; namn: string; status: any; tes: string }[];
+  text: string;
+};
+
+const poster: Post[] = [];
+
+const gruppera = <T,>(lista: T[], nyckel: (x: T) => string) => {
+  const m = new Map<string, T[]>();
+  for (const x of lista) {
+    const k = nyckel(x);
+    m.set(k, [...(m.get(k) ?? []), x]);
+  }
+  return [...m.values()];
+};
+
+for (const g of gruppera(u.ejInforda, (x) => iso(x.datum) + x.punkt.tes.id)) {
+  const tes = g[0].punkt.tes;
+  poster.push({
+    datum: g[0].datum,
+    typ: 'ej-infort',
+    rubrik: tes.data.bolag,
+    href: url.tes(tes.id),
+    punkter: g.map((x) => ({ id: x.punkt.id, namn: x.punkt.namn, status: x.punkt.status, tes: tes.id })),
+    text: 'Prövningsdagen har passerat men utfallet är inte infört i Tes-banken.',
+  });
+}
+for (const g of gruppera(u.facit, (x) => iso(x.forfaller) + x.horisont)) {
+  const h = g[0].horisont === '1m' ? '1 månad' : g[0].horisont === '3m' ? '3 månader' : '12 månader';
+  const bolag = [...new Set(g.map((x) => x.beslut.data.bolag))];
+  poster.push({
+    datum: g[0].forfaller,
+    typ: 'facit',
+    rubrik: `Facit ${h}`,
+    href: '/beslut/',
+    text: `${g.length} ${g.length === 1 ? 'beslut' : 'beslut'}: ${bolag.join(', ')}.`,
+  });
+}
+for (const g of gruppera(u.kommandePunkter, (x) => iso(x.datum) + x.punkt.tes.id)) {
+  const tes = g[0].punkt.tes;
+  poster.push({
+    datum: g[0].datum,
+    typ: 'kommande',
+    rubrik: tes.data.bolag,
+    href: url.tes(tes.id),
+    punkter: g.map((x) => ({ id: x.punkt.id, namn: x.punkt.namn, status: x.punkt.status, tes: tes.id })),
+    text: 'Prövas mot min tröskel.',
+  });
+}
+poster.sort((a, b) => a.datum.getTime() - b.datum.getTime());
+const visade = max ? poster.slice(0, max) : poster;
+---
+{
+  visade.length === 0 ? (
+    <p class="meta">Inget att följa upp de närmaste 14 dagarna.</p>
+  ) : (
+    <ol class="tidslinje">
+      {visade.map((p) => (
+        <li data-datum={iso(p.datum)} data-typ={p.typ}>
+          <span class="dag">
+            <b>{kort(p.datum)}</b>
+            <span class="relativ">{relativ(p.datum, u.nu)}</span>
+          </span>
+          <div class="innehall">
+            <div class="rad-huvud">
+              <a class="titel" href={p.href}>
+                {p.rubrik}
+              </a>
+              {p.typ === 'ej-infort' && <span class="tagg tagg--varning">Ej införd</span>}
+              {p.typ === 'facit' && <span class="tagg tagg--bevaka">Facit väntar</span>}
+            </div>
+            {p.punkter && (
+              <p class="punkter">
+                {p.punkter.map((x) => (
+                  <a class="punkt-lank" href={url.punkt(x.tes, x.id)}>
+                    <Skold status={x.status} utanText /> {x.namn}
+                  </a>
+                ))}
+              </p>
+            )}
+            <p class="rad-text">{p.text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+{max && poster.length > max && <p class="lagg-till"><a href="/folj-upp/">{poster.length - max} till</a></p>}
+
+<style>
+  .punkter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 4px 0 0;
+  }
+  .punkters .punkt-lank,
+  .punkter .punkt-lank {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    color: var(--ink);
+  }
+  .punkter .punkt-id-liten {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+</style>

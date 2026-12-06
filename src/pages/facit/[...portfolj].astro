@@ -1,0 +1,686 @@
+---
+// Facit och process: hur besluten i Beslutsloggen har gått mot jämförelseindex, och hur de togs –
+// med motivering, med tes, med egen datapunkt och vid vilken flagga i briefen. Allt räknas ur
+// beslutslogg/beslut.yaml vid bygget. En sida per portfölj och en för totalen: /facit/ är alla
+// portföljer, där en speglad affär (samma beslut i PA-Mini efter PA) räknas en gång, och /facit/<portfölj>/ är
+// portföljens egna affärer mot dess eget index.
+import { render, getEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import VyVal from '../../components/VyVal.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import {
+  data,
+  url,
+  kortAr,
+  manadsnamn,
+  saknarMotivering,
+  beslutsUppgifter,
+  motIndex,
+  rattBeslut,
+  flaggaVidBeslut,
+  FLAGGA_VID_BESLUT,
+  SKAL,
+  VARFOR,
+  iFacit,
+  type FlaggaVidBeslut,
+} from '../../lib/data';
+import { arkivet, nejFacit } from '../../lib/analysdatabank';
+import { anteckningarForeBeslut, FORE_BESLUT_DAGAR } from '../../lib/anteckningskopplingar';
+
+export async function getStaticPaths() {
+  const d = await data();
+  // (Globalfond) står i raden överst men får ingen sida förrän den har affärer.
+  const vyer = d.portfoljer.filter((p) => d.beslut.some((b) => b.data.portfolj === p.id)).map((p) => p.id);
+  return [{ params: { portfolj: undefined } }, ...vyer.map((portfolj) => ({ params: { portfolj } }))];
+}
+
+const d = await data();
+type Beslut = (typeof d.beslut)[number];
+// Vyn: null = totalen, annars portföljens id.
+const vy: string | null = Astro.params.portfolj ?? null;
+const vyNamn = vy ? (d.portfoljer.find((p) => p.id === vy)?.data.namn ?? vy) : 'Totalt';
+// Affärerna som räknas: inte de före portföljens facit_fran (PA-Mini före 4 augusti 2026, då jag inte fick handla som jag
+// ville) – de står kvar i Beslutsloggen men ingår inte här.
+const iLoggen = d.beslut.filter((b) => !vy || b.data.portfolj === vy);
+const raknade = iLoggen.filter((b) => iFacit(b, d.portfoljer));
+// Totalen räknar en speglad affär (PA-Mini samma vecka, bolag och riktning som PA) en gång, i affären den speglar;
+// portföljens egen sida räknar alla dess affärer.
+const speglade = vy ? [] : raknade.filter((b) => b.data.speglar);
+const beslut = raknade.filter((b) => vy || !b.data.speglar);
+const utanfor = iLoggen.length - raknade.length;
+const utanforText = d.portfoljer
+  .filter((p) => p.data.facit_fran && (!vy || p.id === vy))
+  .map((p) => {
+    const n = d.beslut.filter((b) => b.data.portfolj === p.id && !iFacit(b, d.portfoljer)).length;
+    return n ? `${n} affärer i ${p.data.namn} före ${kortAr(p.data.facit_fran!)}` : '';
+  })
+  .filter(Boolean)
+  .join(' och ');
+const H = [
+  { k: '1m', namn: '1 månad' },
+  { k: '3m', namn: '3 månader' },
+  { k: '12m', namn: '12 månader' },
+] as const;
+type HK = (typeof H)[number]['k'];
+
+const tesBolag = new Set(d.teser.map((t) => t.data.innehav_id).filter(Boolean));
+const egenDatapunkt = (b: Beslut) => !/^(Tolkning|Som )/.test(b.data.datapunkt);
+const fmt = (n: number | null, dec = 1) =>
+  n === null ? '–' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(dec).replace('.', ',')}`;
+const andel = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
+
+function rakna(lista: Beslut[], h: HK) {
+  const med = lista
+    .filter((b) => b.data.facit?.[h]?.text)
+    .map((b) => ({ b, n: motIndex(b.data.facit[h]?.mot_index), ratt: rattBeslut(b.data.typ, b.data.facit[h]?.mot_index) }));
+  const del = (typ: 'kop' | 'salj') => {
+    const x = med.filter((m) => m.b.data.typ === typ && m.n !== null);
+    return {
+      antal: x.length,
+      snitt: x.length ? x.reduce((s, m) => s + m.n!, 0) / x.length : null,
+      ratt: x.filter((m) => m.ratt === true).length,
+    };
+  };
+  return { antal: med.length, kop: del('kop'), salj: del('salj') };
+}
+
+// Tabellerna per portfölj: varje portfölj med alla sina affärer (också de speglade) mot sitt eget index – i totalen
+// först en tabell för alla portföljer tillsammans, där varje affär mäts mot sin portföljs index.
+// De aktiva portföljerna (PA, Globalfond) först, de avslutade sist.
+const ORDNING = ['fond1', 'fond2', 'fond3', 'pa', 'pa-mini', 'globalfond'];
+const ordnade = [...d.portfoljer].sort(
+  (a, b) => Number(Boolean(a.data.avslutad)) - Number(Boolean(b.data.avslutad)) || (ORDNING.indexOf(a.id) + 1 || 99) - (ORDNING.indexOf(b.id) + 1 || 99),
+);
+const perPortfolj = ordnade
+  .map((p) => ({ p, beslut: raknade.filter((b) => b.data.portfolj === p.id) }))
+  .filter((x) => x.beslut.length > 0);
+const portfoljer: { id: string | null; namn: string; index: string; beslut: Beslut[] }[] = [
+  ...(vy || perPortfolj.length < 2 ? [] : [{ id: null, namn: 'Totalt', index: 'respektive portföljs index', beslut }]),
+  ...perPortfolj.map(({ p, beslut }) => ({ id: p.id, namn: p.data.namn, index: p.data.index ?? 'index saknas', beslut })),
+];
+const harAffarer = (id: string) => d.beslut.some((b) => b.data.portfolj === id);
+const vyLankar = [
+  { id: null as string | null, namn: 'Totalt' },
+  ...ordnade.filter((p) => !p.data.avslutad || harAffarer(p.id)).map((p) => ({ id: p.id as string | null, namn: p.data.namn })),
+].map((x) => ({ href: !x.id ? '/facit/' : harAffarer(x.id) ? `/facit/${x.id}/` : null, namn: x.namn, aktiv: x.id === vy }));
+const harFacit = H.filter((h) => beslut.some((b) => b.data.facit?.[h.k]?.text));
+
+// Per typ av skäl och övertygelse: utfallet räknat så att plus är rätt (köp över index, sälj under).
+// Skälen och övertygelsen kommer ur dagbokens beslut (inlägget affären pekar på, eller som pekar på affären).
+// Skäl och övertygelse ur beslutet och kompletteringarna i dagboken.
+const uppg = new Map(beslut.map((b) => [b.id, beslutsUppgifter(b.id, d.dagbok, b.data)] as const));
+const utfall = (b: Beslut, h: HK) => {
+  const n = motIndex(b.data.facit?.[h]?.mot_index);
+  return n === null ? null : b.data.typ === 'kop' ? n : -n;
+};
+type Grupp = { namn: string; beslut: Beslut[] };
+// Varför nu – och det gamla valet typ av skäl för besluten före.
+const perVarfor: Grupp[] = Object.entries(VARFOR)
+  .map(([k, namn]) => ({ namn, beslut: beslut.filter((b) => uppg.get(b.id)!.varfor === k) }))
+  .filter((g) => g.beslut.length > 0);
+const perSkal: Grupp[] = Object.entries(SKAL)
+  .map(([k, namn]) => ({ namn, beslut: beslut.filter((b) => uppg.get(b.id)!.skal.includes(k)) }))
+  .filter((g) => g.beslut.length > 0);
+const utanSkal = beslut.filter((b) => !uppg.get(b.id)!.skal.length && !uppg.get(b.id)!.varfor);
+const perOvertygelse: Grupp[] = [5, 4, 3, 2, 1]
+  .map((n) => ({ namn: `${n} av 5`, beslut: beslut.filter((b) => uppg.get(b.id)!.overtygelse === n) }))
+  .filter((g) => g.beslut.length > 0);
+const utanOvertygelse = beslut.filter((b) => uppg.get(b.id)!.overtygelse == null);
+// Med en anteckning om bolaget som jag började skriva det sista halvåret före beslutet (sedan 17 november 2026,
+// src/lib/anteckningskopplingar.ts) – processen per månad och utfallet med och utan. Visas när något beslut har en.
+const medAnteckning = new Set(
+  (await Promise.all(beslut.map(async (b) => ((await anteckningarForeBeslut(b.data.bolag_id, b.data.datum)).length ? b.id : null)))).filter(
+    (x): x is string => x !== null,
+  ),
+);
+const visaAnteckning = medAnteckning.size > 0;
+const perAnteckning: Grupp[] = visaAnteckning
+  ? [
+      { namn: 'Med anteckning före', beslut: beslut.filter((b) => medAnteckning.has(b.id)) },
+      { namn: 'Utan', beslut: beslut.filter((b) => !medAnteckning.has(b.id)) },
+    ].filter((g) => g.beslut.length > 0)
+  : [];
+const gruppRad = (g: Grupp, h: HK) => {
+  const u = g.beslut.map((b) => utfall(b, h)).filter((x): x is number => x !== null);
+  return { antal: u.length, snitt: u.length ? u.reduce((a, b) => a + b, 0) / u.length : null, ratt: u.filter((x) => x > 0).length };
+};
+
+// Processen per månad, nyast först.
+const manader = [...new Set(beslut.map((b) => b.data.datum.toISOString().slice(0, 7)))].sort().reverse();
+const FLAGGOR: FlaggaVidBeslut[] = ['ingen', 'bevaka', 'atgard', 'ingen-brief', 'ej-bevakad'];
+const process = manader.map((m) => {
+  const lista = beslut.filter((b) => b.data.datum.toISOString().startsWith(m));
+  const flaggor = Object.fromEntries(FLAGGOR.map((f) => [f, lista.filter((b) => flaggaVidBeslut(b.data.flagga) === f).length]));
+  return {
+    manad: m,
+    antal: lista.length,
+    motivering: lista.filter((b) => !saknarMotivering(b.data.motivering)).length,
+    tes: lista.filter((b) => tesBolag.has(b.data.bolag_id)).length,
+    datapunkt: lista.filter(egenDatapunkt).length,
+    overtygelse: lista.filter((b) => b.data.overtygelse !== null).length,
+    anteckning: lista.filter((b) => medAnteckning.has(b.id)).length,
+    flaggor,
+  };
+});
+
+// Bekräftande datapunkt enligt det senaste facit för varje beslut.
+const senasteFacit = beslut
+  .map((b) => [...H].reverse().map((h) => b.data.facit?.[h.k]).find((f) => f?.text))
+  .filter((f): f is NonNullable<typeof f> => Boolean(f));
+const dpKlass = (s?: string) => {
+  const t = (s ?? '').toLowerCase();
+  if (t.startsWith('inföll inte')) return 'inföll inte';
+  if (t.startsWith('inföll')) return 'inföll';
+  if (t.startsWith('delvis')) return 'delvis';
+  if (t.startsWith('väntar')) return 'väntar';
+  return 'ej angivet';
+};
+const datapunkter = ['inföll', 'delvis', 'inföll inte', 'väntar', 'ej angivet']
+  .map((k) => ({ k, n: senasteFacit.filter((f) => dpKlass(f.datapunkt) === k).length }))
+  .filter((x) => x.n > 0);
+
+// Störst avvikelse vid 1 månad, räknat så att plus är rätt (köp över index, sälj under).
+const med1m = beslut
+  .map((b) => ({ b, n: motIndex(b.data.facit?.['1m']?.mot_index) }))
+  .filter((x) => x.n !== null)
+  .map((x) => ({ ...x, utfall: x.b.data.typ === 'kop' ? x.n! : -x.n! }))
+  .sort((a, b) => b.utfall - a.utfall);
+const basta = med1m.slice(0, 3);
+const samsta = med1m.slice(-3).reverse();
+const lardomar = beslut.filter((b) => b.data.lardom);
+const utanMotivering = beslut.filter((b) => saknarMotivering(b.data.motivering));
+
+// Ur dagboken: mina egna uppföljningar (rätt eller fel, av rätt eller fel skäl) och mina svar på utlösta punkter.
+// På en portföljs sida bara uppföljningarna av dess affärer.
+const portfoljAv = new Map(d.beslut.map((b) => [b.id, b.data.portfolj]));
+const uppf = d.dagbok.filter((p) => p.data.typ === 'uppfoljning' && p.data.bedomning && (!vy || (p.data.avser_beslut && portfoljAv.get(p.data.avser_beslut) === vy)));
+const ruta = (k: string) => uppf.filter((p) => p.data.bedomning === k).length;
+const svarPunkter = vy ? [] : d.dagbok.filter((p) => p.data.typ === 'atgard');
+const svarVal = (k: string) => svarPunkter.filter((p) => p.data.val === k).length;
+const svarDelar = (
+  [
+    ['foljer', 'följde planen'],
+    ['avviker', 'avvek från planen'],
+    ['andrar', 'ändrade planen'],
+    ['i-forvag', 'bestämda i förväg'],
+    ['stanger', 'stängda'],
+  ] as const
+)
+  .filter(([k]) => svarVal(k) > 0)
+  .map(([k, t]) => `${svarVal(k)} ${t}`);
+const svarText = svarDelar.length > 1 ? `${svarDelar.slice(0, -1).join(', ')} och ${svarDelar.at(-1)}` : (svarDelar[0] ?? '');
+// Claudes kommentar till facit (beslutslogg/kommentar-facit.md), skriven om vid varje månadsbrev.
+const kommentarPost = vy ? null : await getEntry('beslutsnoteringar', 'kommentar-facit');
+const kommentar = kommentarPost ? await render(kommentarPost) : null;
+// Nejen: bolagen jag avfärdat på analyslistan, följda mot index sedan nejet – bara i totalen,
+// eftersom ett nej inte hör till en portfölj. Ett nej är rätt när bolaget gått sämre än index, som en försäljning.
+const nej = vy ? [] : await arkivet();
+const nejRader = nejFacit(nej);
+const nejMatta = nej.filter((n) => n.motIndex != null);
+const nejSamst = [...nejMatta].sort((a, b) => b.motIndex! - a.motIndex!).slice(0, 3).filter((n) => n.motIndex! > 0);
+---
+<Base titel={vy ? `Facit och process – ${vyNamn}` : 'Facit och process'} aktiv="facit" bred>
+  <h1>Facit och process{vy && <span class="meta"> · {vyNamn}</span>}</h1>
+  <VyVal lankar={vyLankar} />
+  <SaRaknas>
+    <p>
+    Räknat ur Beslutsloggen ({beslut.length} beslut{vy ? ` i ${vyNamn}` : ' i alla portföljer'}{utanfor > 0 && ` – ${utanforText} räknas inte, eftersom jag då inte fick handla som jag ville`}{speglade.length > 0 && ` – och ${speglade.length} affärer som speglar en affär i en annan portfölj räknas en gång, i affären de speglar, men står med i sin egen portföljs tabell nedan och på dess sida`}). Facit är aktiens utveckling sedan beslutet mot portföljens jämförelseindex, i
+    procentenheter (pe). Ett köp har gått rätt när aktien slagit index, en försäljning när aktien gått sämre än index efteråt. Ett facit
+    som inte fyllts i räknas inte.
+  </p>
+  </SaRaknas>
+
+  {
+    kommentar && (
+      <section class="sektion prosa kommentar" id="kommentar">
+        <div class="sektion-huvud">
+          <h2>Kommentar</h2>
+          <span class="antal">{kommentarPost!.data.av ?? 'Claude'} · {kortAr(new Date(kommentarPost!.data.datum as string))}</span>
+        </div>
+        <kommentar.Content />
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <h2>Så har besluten gått</h2>
+    {harFacit.length === 0 && <p class="meta">Inga facit ifyllda ännu.</p>}
+    {
+      portfoljer.map(({ id, namn, index, beslut }) => (
+        <div class="portfolj-facit">
+          <h3>
+            {id ? <><PortfoljMarke portfolj={id} /> {vy ? namn : <a href={`/facit/${id}/`}>{namn}</a>}</> : namn}
+            <span class="meta"> mot {index}</span>
+          </h3>
+          <div class="tabell-ram">
+            <table class="tabell">
+              <thead>
+                <tr>
+                  <th>Horisont</th>
+                  <th class="num">Med facit</th>
+                  <th class="num">Köp: snitt mot index</th>
+                  <th class="num">Köp som gått rätt</th>
+                  <th class="num">Sälj: aktien mot index</th>
+                  <th class="num">Sälj som gått rätt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {H.map((h) => {
+                  const r = rakna(beslut, h.k);
+                  return (
+                    <tr>
+                      <td class="horisont">{h.namn}</td>
+                      <td class="num siffra">
+                        {r.antal} av {beslut.length}
+                      </td>
+                      <td class:list={['num siffra', r.kop.snitt !== null && (r.kop.snitt > 0 ? 'pos' : r.kop.snitt < 0 ? 'neg' : '')]}>
+                        {r.kop.antal ? `${fmt(r.kop.snitt)} pe` : '–'}
+                      </td>
+                      <td class="num siffra">{r.kop.antal ? `${r.kop.ratt} av ${r.kop.antal}` : '–'}</td>
+                      <td class:list={['num siffra', r.salj.snitt !== null && (r.salj.snitt < 0 ? 'pos' : r.salj.snitt > 0 ? 'neg' : '')]}>
+                        {r.salj.antal ? `${fmt(r.salj.snitt)} pe` : '–'}
+                      </td>
+                      <td class="num siffra">{r.salj.antal ? `${r.salj.ratt} av ${r.salj.antal}` : '–'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))
+    }
+    <p class="liten meta">
+      Grönt är rätt hittills: köp som i snitt slagit index, försäljningar av aktier som i snitt gått sämre än index. Facit fylls i av
+      veckokörningen när 1, 3 och 12 månader passerat; <a href="/folj-upp/">Att göra</a> visar vilka som förfaller.
+    </p>
+  </section>
+
+  {
+    !vy && (
+      <section class="sektion" id="nejen">
+        <div class="sektion-huvud">
+          <h2>Nejen</h2>
+          <span class="antal">
+            {nej.length} avfärdade · {nejMatta.length} mätta mot index
+          </span>
+        </div>
+        <p class="liten">
+          Bolagen jag avfärdade på analyslistan, följda från stängningen den dag jag sa nej – mot OMXSPI för svenska bolag och MSCI ACWI för övriga, båda i
+          kronor. Nejen räknas för sig – aldrig bland köpen och försäljningarna ovan. Ett nej har gått rätt när bolaget gått sämre än index; grönt snitt är alltså under index. Hit rate och payoff för nejen står på <a href="/skicklighet/#nejen">Skicklighet</a>. Varje bolag med kursen då och
+          nu står under <a href="/analysdatabank/#nejen">Nejen i Analysdatabanken</a>.
+        </p>
+        {nejMatta.length === 0 ? (
+          <p class="meta">{nej.length ? 'Kursjobbet har inte räknat nejen mot index än.' : 'Inga avfärdade bolag ännu.'}</p>
+        ) : (
+          <div class="tabell-ram">
+            <table class="tabell">
+              <thead>
+                <tr>
+                  <th>Horisont</th>
+                  <th class="num">Mätta</th>
+                  <th class="num">Bolagen: snitt mot index</th>
+                  <th class="num">Nej som gått rätt</th>
+                  <th class="num">Efter djupanalys: rätt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {nejRader
+                  .filter((r) => r.k === 'nu' || r.antal > 0)
+                  .map((r) => (
+                    <tr>
+                      <td class="horisont">{r.namn}</td>
+                      <td class="num siffra">
+                        {r.antal} av {nej.length}
+                      </td>
+                      <td class:list={['num siffra', r.snitt !== null && (r.snitt < 0 ? 'pos' : r.snitt > 0 ? 'neg' : '')]}>{r.antal ? `${fmt(r.snitt)} pe` : '–'}</td>
+                      <td class="num siffra">{r.antal ? `${r.ratt} av ${r.antal}` : '–'}</td>
+                      <td class="num siffra">{r.djup.antal ? `${r.djup.ratt} av ${r.djup.antal}` : '–'}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {nejSamst.length > 0 && (
+          <p class="liten meta">
+            Dyrast hittills – bolagen som gått bäst mot index sedan jag sa nej:{' '}
+            {nejSamst.map((n, i) => (
+              <>
+                {i > 0 && ' · '}
+                {n.x.namn} {fmt(n.motIndex)} pe <span>(avfärdat {kortAr(n.x.sedan)})</span>
+              </>
+            ))}
+            .
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Per skäl och övertygelse</h2>
+      <span class="antal">vad som faktiskt gav avkastning</span>
+    </div>
+    <p class="liten">
+      Utfallet mot index, räknat så att plus är rätt (köp över index, sälj under), grupperat på vad som avgjorde tidpunkten (varför nu – före 30 oktober 2026 typ av skäl) och den övertygelse jag angav
+      i dagboken när beslutet togs. Det här är systemets egentliga fråga: träffar 4:orna bättre än 2:orna, och vilka skäl håller?
+      {utanSkal.length > 0 && ` ${utanSkal.length} av ${beslut.length} beslut saknar varför nu (eller det gamla valet typ av skäl)`}
+      {utanOvertygelse.length > 0 && `${utanSkal.length > 0 ? ' och' : ''} ${utanOvertygelse.length} saknar övertygelse`}
+      {(utanSkal.length > 0 || utanOvertygelse.length > 0) && ' – de räknas inte här.'}
+      {visaAnteckning && ` Sist: besluten med och utan en anteckning om bolaget som jag började skriva det sista halvåret före beslutet.`}
+    </p>
+    {
+      perVarfor.length === 0 && perSkal.length === 0 && perOvertygelse.length === 0 && perAnteckning.length === 0 ? (
+        <p class="meta">Inget beslut har skäl eller övertygelse ifyllt ännu – fyll i dem i dagboken när du skriver beslutet.</p>
+      ) : (
+        [
+          { rubrik: 'Varför nu', grupper: perVarfor },
+          { rubrik: 'Typ av skäl (till 30 okt 2026)', grupper: perSkal },
+          { rubrik: 'Övertygelse', grupper: perOvertygelse },
+          { rubrik: 'Anteckning före beslutet', grupper: perAnteckning },
+        ]
+          .filter((x) => x.grupper.length > 0)
+          .map((x) => (
+            <div class="tabell-ram">
+              <table class="tabell gruppfacit">
+                <thead>
+                  <tr>
+                    <th>{x.rubrik}</th>
+                    <th class="num">Beslut</th>
+                    {H.map((h) => (
+                      <th class="num">{h.namn}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {x.grupper.map((g) => (
+                    <tr>
+                      <td>{g.namn}</td>
+                      <td class="num siffra">{g.beslut.length}</td>
+                      {H.map((h) => {
+                        const r = gruppRad(g, h.k);
+                        return (
+                          <td class:list={['num siffra', r.snitt !== null && (r.snitt > 0 ? 'pos' : r.snitt < 0 ? 'neg' : '')]}>
+                            {r.antal ? (
+                              <>
+                                {fmt(r.snitt)} pe <span class="meta">({r.ratt} av {r.antal} rätt)</span>
+                              </>
+                            ) : (
+                              <span class="meta">–</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))
+      )
+    }
+  </section>
+
+  {
+    med1m.length > 0 && (
+      <section class="sektion">
+        <h2>Störst avvikelse efter en månad</h2>
+        <div class="avvikelse">
+          {[
+            { namn: 'Bäst', lista: basta },
+            { namn: 'Sämst', lista: samsta },
+          ].map((g) => (
+            <div>
+              <h3>{g.namn}</h3>
+              <ul class="rader">
+                {g.lista.map(({ b, n }) => (
+                  <li>
+                    <div class="rad-huvud">
+                      <a class="titel" href={url.beslut(b.id)}>
+                        {b.data.bolag}
+                      </a>
+                      <span>
+                        {b.data.atgard} {kortAr(b.data.datum)}
+                      </span>
+                      <PortfoljMarke portfolj={b.data.portfolj} />
+                      <span class:list={['siffra', rattBeslut(b.data.typ, b.data.facit['1m']?.mot_index) ? 'pos' : 'neg']}>{fmt(n)} pe</span>
+                    </div>
+                    {b.data.facit['1m']?.text && <p class="rad-text">{b.data.facit['1m'].text}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <h2>Hur besluten togs</h2>
+    <p class="liten">
+      Per månad: hur många beslut som har min motivering ur dagboken, gäller ett bolag med tes i Tes-banken, har en bekräftande
+      datapunkt jag själv angett (inte en tolkning) och en angiven övertygelse{visaAnteckning && `, har en anteckning om bolaget som jag började skriva högst ${Math.round(FORE_BESLUT_DAGAR / 30.4)} månader före`} – och vilken flagga briefen hade för bolaget när
+      beslutet togs.
+    </p>
+    <div class="tabell-ram">
+      <table class="tabell">
+        <thead>
+          <tr>
+            <th>Månad</th>
+            <th class="num">Beslut</th>
+            <th class="num">Motivering</th>
+            <th class="num">Med tes</th>
+            <th class="num">Egen datapunkt</th>
+            <th class="num">Övertygelse</th>
+            {visaAnteckning && <th class="num">Anteckning före</th>}
+            <th>Briefens flagga vid beslutet</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            process.map((m) => (
+              <tr>
+                <td>{manadsnamn(m.manad)}</td>
+                <td class="num siffra">{m.antal}</td>
+                <td class="num siffra">
+                  {m.motivering} <span class="meta">({andel(m.motivering, m.antal)})</span>
+                </td>
+                <td class="num siffra">
+                  {m.tes} <span class="meta">({andel(m.tes, m.antal)})</span>
+                </td>
+                <td class="num siffra">
+                  {m.datapunkt} <span class="meta">({andel(m.datapunkt, m.antal)})</span>
+                </td>
+                <td class="num siffra">
+                  {m.overtygelse} <span class="meta">({andel(m.overtygelse, m.antal)})</span>
+                </td>
+                {visaAnteckning && (
+                  <td class="num siffra">
+                    {m.anteckning} <span class="meta">({andel(m.anteckning, m.antal)})</span>
+                  </td>
+                )}
+                <td class="flaggfordelning">
+                  {FLAGGOR.filter((f) => m.flaggor[f] > 0)
+                    .map((f) => `${FLAGGA_VID_BESLUT[f]} ${m.flaggor[f]}`)
+                    .join(' · ')}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    {
+      utanMotivering.length > 0 && (
+        <p class="liten">
+          {utanMotivering.length} beslut väntar på min motivering. Skriv i chatten ”motivering {utanMotivering[0].id}: …” så förs den in
+          ordagrant – <a href="/beslut/">Beslutsloggen</a> visar vilka.
+        </p>
+      )
+    }
+  </section>
+
+  {
+    datapunkter.length > 0 && (
+      <section class="sektion">
+        <h2>Den bekräftande datapunkten</h2>
+        <p class="liten">Enligt det senaste facit för varje beslut: inföll det jag sa skulle bekräfta beslutet?</p>
+        <dl class="datapunkter">
+          {datapunkter.map((x) => (
+            <div>
+              <dt>{x.k}</dt>
+              <dd class="siffra">{x.n}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <h2>Rätt av rätt skäl</h2>
+    <p class="liten">
+      Ur dagbokens uppföljningar: hände det jag förväntade mig, och var det av det skäl jag skrev? Bedömningen är min. Kursen mot index säger
+      vad som hände; den här rutan säger om jag förstod varför.
+    </p>
+    {
+      uppf.length === 0 ? (
+        <p class="meta">
+          Inga uppföljningar ännu – de skrivs i <a href="/dagbok/">dagboken</a> när förväntan i ett beslut fått sitt svar, och när ett beslut efter 3, 6 eller 12 månader gått mycket bättre eller sämre än index (kön Stora utfall på <a href="/folj-upp/">Att göra</a>).
+        </p>
+      ) : (
+        <div class="tabell-ram">
+          <table class="tabell fyrfalt">
+            <thead>
+              <tr>
+                <th>{uppf.length} {uppf.length === 1 ? 'uppföljning' : 'uppföljningar'}</th>
+                <th class="num">Rätt skäl</th>
+                <th class="num">Fel skäl</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Rätt utfall</th>
+                <td class="num siffra ratt">{ruta('ratt-ratt')}</td>
+                <td class="num siffra">
+                  {ruta('ratt-fel')} <span class="meta">tur</span>
+                </td>
+              </tr>
+              <tr>
+                <th>Fel utfall</th>
+                <td class="num siffra">
+                  {ruta('fel-ratt')} <span class="meta">otur</span>
+                </td>
+                <td class="num siffra fel">{ruta('fel-fel')}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+    {
+      svarPunkter.length > 0 && (
+        <p class="liten">Mina svar på Tes-bankens punkter: {svarText}.</p>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <h2>Lärdomar</h2>
+    {
+      lardomar.length === 0 ? (
+        <p class="meta">Inga ännu – lärdomen skrivs vid 3-månadersfacit, och bara när den är konkret.</p>
+      ) : (
+        <ul class="rader">
+          {lardomar.map((b) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.beslut(b.id)}>
+                  {b.data.bolag}
+                </a>
+                <span>
+                  {b.data.atgard} {kortAr(b.data.datum)}
+                </span>
+              </div>
+              <p class="rad-text">{b.data.lardom}</p>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .fyrfalt {
+    max-width: 30rem;
+  }
+  .fyrfalt th {
+    white-space: nowrap;
+  }
+  .fyrfalt td {
+    font-size: 1.15rem;
+  }
+  .fyrfalt .ratt {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .fyrfalt .fel {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .portfolj-facit h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .avvikelse {
+    display: grid;
+    gap: 0 32px;
+  }
+  @media (min-width: 760px) {
+    .avvikelse {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .avvikelse h3 {
+    margin-top: 0.6rem;
+  }
+  .horisont {
+    white-space: nowrap;
+  }
+  .flaggfordelning {
+    min-width: 14rem;
+    color: var(--ink-2);
+  }
+  .datapunkter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 0.6rem 0 0;
+    font-family: var(--sans);
+  }
+  .datapunkter div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .datapunkter dt {
+    color: var(--ink-2);
+  }
+  .datapunkter dd {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .gruppfacit {
+    max-width: 48rem;
+    margin-bottom: 1rem;
+  }
+</style>

@@ -1,0 +1,76 @@
+---
+// Dagens fem (src/lib/koer.ts): de viktigaste sakerna i kön just nu, var och en med en uppskattad tid – överst på Att
+// göra och i startsidans Väntar på mig. Det jag sparat efter bygget döljs av kvittensen (data-klar, Base.astro).
+import { cirka, type Sak, type Ko } from '../lib/koer';
+interface Props {
+  fem: Sak[];
+  koer: Ko[];
+  /** Den första sakens länk är sidans fyllda knapp (startsidan). */
+  primar?: boolean;
+}
+const { fem, koer, primar = false } = Astro.props;
+const namn = new Map(koer.map((k) => [k.id, k.namn]));
+---
+{
+  fem.length > 0 && (
+    <ol class="rader kf">
+      {fem.map((x, i) => (
+        <li data-klar={x.nyckel} title={`${namn.get(x.ko)}: ${x.poang} poäng${x.skal.length ? ` – ${x.skal.join(', ')}` : ''}`}>
+          <div class="rad-huvud">
+            <span class="kf-nr sans" aria-hidden="true">
+              {i + 1}
+            </span>
+            <a class="titel" href={x.href}>
+              {x.titel}
+            </a>
+            <span class="meta">
+              {namn.get(x.ko)}
+              {x.meta && ` · ${x.meta}`}
+              {x.skal.includes('brådskande') && ' · brådskande'}
+              {x.skal.includes('datumet har passerat') && ' · datumet har passerat'}
+            </span>
+            <span class="kf-tid sans">{cirka(x.minuter, true).replace('cirka ', 'ca ')}</span>
+            {primar && i === 0 && (
+              <a class="radknapp kf-knapp" href={x.href}>
+                Börja →
+              </a>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+<style>
+  .kf {
+    margin-top: 0.4rem;
+  }
+  .kf .rad-huvud {
+    align-items: baseline;
+  }
+  .kf-nr {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--ground);
+    color: var(--ink-2);
+    font-size: 0.8rem;
+    font-weight: 600;
+    align-self: center;
+  }
+  .kf-tid {
+    margin-left: auto;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .kf-knapp {
+    font-size: 0.84rem;
+    padding: 3px 12px;
+  }
+</style>

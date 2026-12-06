@@ -1,0 +1,70 @@
+---
+// Mötena ur Granola, i kategorier efter slag (KATEGORIER i src/lib/moten.ts) och senaste först inom varje
+// (moten/, körningen Bolagsläget eller "läs in mötet" i chatten). Ankarna: #bolagsmoten, #analytikermoten, #expertsamtal, #ovriga.
+import Base from '../../layouts/Base.astro';
+import { moten, SLAG, KATEGORIER, moteUrl, synPa } from '../../lib/moten';
+import { bolagskandidater } from '../../lib/markeringar';
+import { url, kortAr } from '../../lib/data';
+
+const lista = await moten();
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+const kategorier = KATEGORIER.map((k) => ({ ...k, moten: lista.filter((m) => k.slag.includes(m.data.slag)) }));
+---
+<Base titel="Möten" aktiv="moten">
+  <h1>Möten</h1>
+  <p class="meta">
+    Möten ur Granola – Claudes läsning mot mina egna tankar (förstärks, motsägs, undersök först, det viktigaste i sammanfattningen), Granolas sammanfattning och mina anteckningar ordagrant – i kategorier: bolagsmöten med
+    ledningen och IR, analytikermöten, expertsamtal och övriga. Körningen Bolagsläget läser in nya möten varje kväll 22.13; i chatten: ”läs in
+    mötet”. Mötena står också på bolagssidan under fliken Allt.
+  </p>
+  <nav class="hopp sans" aria-label="Kategorierna">
+    {kategorier.map((k) => <a href={`#${k.id}`}>{k.namn} ({k.moten.length})</a>)}
+  </nav>
+  {
+    kategorier.map((k) => (
+      <section id={k.id}>
+        <h2>{k.namn}</h2>
+        {k.moten.length === 0 ? (
+          <p class="meta">Inga möten ännu.</p>
+        ) : (
+          <ul class="rader">
+            {k.moten.map((m) => (
+              <li>
+                <div class="rad-huvud">
+                  <a class="titel" href={moteUrl(m.id)}>
+                    {m.data.titel}
+                  </a>
+                  <span class="meta">{kortAr(m.data.datum)}</span>
+                  <span class="tagg">{SLAG[m.data.slag]}</span>
+                </div>
+                <p class="rad-text sans">
+                  {m.data.bolag.map((b, i) => (
+                    <>
+                      {i > 0 && ', '}
+                      <a href={url.bolag(b)} class={synPa(m, b).klass} title={synPa(m, b).title}>
+                        {namn.get(b) ?? b}
+                      </a>
+                    </>
+                  ))}
+                  {m.data.fragor_kvar.length > 0 && (
+                    <span class="meta"> · {m.data.fragor_kvar.length === 1 ? 'en fråga kvar' : `${m.data.fragor_kvar.length} frågor kvar`}</span>
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    ))
+  }
+</Base>
+
+<style>
+  .hopp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.9rem;
+    margin: 0.8rem 0 0.4rem;
+  }
+</style>

@@ -1,0 +1,95 @@
+---
+// Knappen "Dela med …" (sedan 6 december 2026): ett utskick till Workern (POST /api/dela) som sparas i delat/ut/ och
+// kopieras av arbetsflödet Dela till mottagarens repo. Med en rad om när saken senast delades och hur det gick. Syns
+// bara när delningen är inställd i delning.yaml, och inte på det som själv kommit från den andra (fran).
+// typ: tanke ger en textruta i stället för en knapp på en sak (sidan Delat). Detaljerna: docs/delning.md.
+import { installning, senastDelad, type DelningsTyp } from '../lib/delning';
+import { kortAr } from '../lib/data';
+
+interface Props {
+  typ: DelningsTyp;
+  id?: string;
+  titel?: string;
+  fran?: string | null;
+  /** One-pagern: delningslänken finns inte – knappen förklarar det i stället. */
+  saknarLank?: boolean;
+}
+const { typ, id, titel, fran, saknarLank } = Astro.props;
+const inst = installning();
+const senast = id ? senastDelad(typ, id) : null;
+const STATUS: Record<string, string> = { skickat: 'skickat', stoppat: 'stoppat', fel: 'gick inte att skicka' };
+---
+{
+  inst.aktiv && !fran && (
+    <details class="dela sans" data-dela data-typ={typ} data-id={id ?? ''} data-titel={titel ?? ''}>
+      <summary>{typ === 'tanke' ? `Skicka en tanke till ${inst.med}` : `Dela med ${inst.med}`}</summary>
+      {saknarLank ? (
+        <p class="dela-not">Skapa först en delningslänk för one-pagern (be Claude: "skapa en delningslänk för one-pagern") – det är länken som skickas.</p>
+      ) : (
+        <form class="dela-form">
+          <label>
+            {typ === 'tanke' ? 'Det du vill säga' : `Ett ord till ${inst.med} (valfritt)`}
+            <textarea name="text" rows={typ === 'tanke' ? 4 : 2} maxlength={4000} required={typ === 'tanke'} />
+          </label>
+          {typ === 'tanke' && (
+            <label>
+              Rubrik (valfritt)
+              <input name="titel" type="text" maxlength={200} />
+            </label>
+          )}
+          <button type="submit">{typ === 'tanke' ? 'Skicka' : `Dela med ${inst.med}`}</button>
+          <span class="dela-status" role="status" />
+        </form>
+      )}
+      {senast && (
+        <p class="dela-senast">
+          Delad med {senast.till} {kortAr(new Date(senast.skriven))}
+          {senast.status ? ` – ${STATUS[senast.status] ?? senast.status}` : ' – skickas inom några minuter'}
+          {senast.orsak ? ` (${senast.orsak})` : ''}.
+        </p>
+      )}
+    </details>
+  )
+}
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-dela]')) {
+    const form = box.querySelector<HTMLFormElement>('.dela-form');
+    if (!form) continue;
+    const status = form.querySelector<HTMLElement>('.dela-status')!;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const knapp = form.querySelector('button')!;
+      const f = new FormData(form);
+      const typ = box.dataset.typ!;
+      const body: Record<string, string> = { typ, text: String(f.get('text') ?? '') };
+      if (box.dataset.id) body.id = box.dataset.id;
+      const titel = String(f.get('titel') ?? '') || box.dataset.titel || '';
+      if (titel) body.titel = titel;
+      knapp.disabled = true;
+      status.textContent = 'Skickar …';
+      try {
+        const r = await fetch('/api/dela', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+        status.textContent = `Skickat kl. ${j.klockslag} – ${j.till} ser det om några minuter.`;
+        form.reset();
+      } catch (err) {
+        status.textContent = `Gick inte att dela: ${(err as Error).message}`;
+      } finally {
+        knapp.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .dela { margin: 0.8rem 0 1.2rem; font-size: 0.95rem; }
+  .dela summary { cursor: pointer; color: var(--gron, #1f3d31); font-weight: 600; }
+  .dela-form { display: grid; gap: 0.5rem; margin-top: 0.6rem; max-width: 40rem; }
+  .dela-form label { display: grid; gap: 0.25rem; }
+  .dela-form textarea, .dela-form input { font: inherit; font-size: 16px; padding: 0.45rem 0.55rem; border: 1px solid var(--linje, #d6d1c9); border-radius: 6px; background: transparent; color: inherit; }
+  .dela-form button { justify-self: start; font: inherit; padding: 0.45rem 0.9rem; min-height: 40px; border-radius: 6px; border: 0; background: var(--gron, #1f3d31); color: #fff; cursor: pointer; }
+  .dela-form button:disabled { opacity: 0.6; }
+  .dela-status, .dela-senast, .dela-not { color: var(--dampat, #83857d); font-size: 0.9rem; }
+</style>

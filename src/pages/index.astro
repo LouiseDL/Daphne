@@ -1,0 +1,491 @@
+---
+// Startsidan: läget i en rad överst (portföljerna mot index, det som väntar, första översynen, nästa rapport) och under
+// den driften – har körningarna lämnat det de ska (src/components/Drift.astro) –, sedan dagens brief och en enda kö
+// till vänster – och en enda tidslinje för de närmaste sju dagarna och breven till höger (på mobilen under varandra).
+// Kursnivåerna och punkterna nära sin tröskel står på Att göra.
+import Base from '../layouts/Base.astro';
+import { SAJTEN } from '../lib/sajt';
+import FlaggKort from '../components/FlaggKort.astro';
+import FemSaker from '../components/FemSaker.astro';
+import VantarPost, { type Post } from '../components/VantarPost.astro';
+import KoFem from '../components/KoFem.astro';
+import Veckoplan from '../components/Veckoplan.astro';
+import Kommande from '../components/Kommande.astro';
+import Drift from '../components/Drift.astro';
+import { veckoplan, dennaVecka } from '../lib/analyslista';
+import { arKapitalmarknadsdag } from '../lib/kalenderrad';
+import { data, uppfoljning, url, briefTitel, kort, medVeckodag, iso, relativ, rentText, dagStart } from '../lib/data';
+import { perioder, utveckling, periodMedIndex, procent, pe, teckenKlass } from '../lib/kurser';
+import { oversynLagen, delaOversyn, rapportNamn } from '../lib/oversyn';
+import { koerna, cirka } from '../lib/koer';
+import { getCollection } from 'astro:content';
+import { komIgang } from '../lib/komigang';
+
+const d = await data();
+const u = await uppfoljning();
+// Tes och målkurs: det som ska ses över nu (nytt sedan översynen, eller brådskande) och backloggen av första översyner.
+const oversyn = delaOversyn(await oversynLagen());
+const senaste = d.dagar[0];
+const ny = senaste && senaste.data.format === 'md' && !senaste.data.migrerad;
+// Senaste periodens brev – det kombinerade och eventuella brev för en enskild portfölj.
+// Inga veckobrev sedan 9 november 2026 (körningen Veckoinförandet för bara in) – Brev visar månadsbreven; de gamla
+// veckobreven står kvar under Läsning → Briefer.
+const veckobrev: typeof d.veckor = [];
+const manadsbrev = d.manader.filter((m) => m.data.manad === d.manader[0]?.data.manad);
+
+// Utdrag ur briefen när den saknar ingress i huvudet (arkivbriefer).
+const utdrag = senaste && !senaste.data.ingress ? rentText(senaste.rendered?.html ?? '').split('\n').find((r) => r.length > 80)?.slice(0, 320) : null;
+// Kön – allt som väntar på mig – räknas i src/lib/koer.ts, samma som Att göra och /koer.json (morgonbriefen): Dagens
+// fem överst, och resten av kön – raderna per kö – hopfällt under dem. Talet i läget är det som väntar, utan
+// backloggen (det som legat orört länge, första översynen, bedömningarna, målkurserna och bevakningslistan).
+const ko = await koerna();
+const poster: Post[] = ko.poster;
+const antalVantar = ko.antalVantar;
+const vantarDelar = ko.delar;
+const ovrigt = Math.max(0, antalVantar - ko.fem.length);
+const bolagsnamn = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? id;
+
+// Portföljerna mot index under månaden (eller den längsta perioden kurserna räcker till). Saknas indexet sista
+// dagen jämförs portföljen och indexet till och med sista dagen där indexet finns.
+const allaPerioder = await perioder();
+const period = allaPerioder.find((p) => p.id === 'manad') ?? allaPerioder[0] ?? null;
+const utv = period ? await Promise.all(d.portfoljer.map(async (p) => utveckling(p.id, await periodMedIndex(period, p.data.index)))) : [];
+// Portföljernas utveckling visas inte längre () –
+// uppskattningen med dagens vikter räknade bakåt blir fel när kurser saknas.
+const visadUtv: typeof utv = [];
+
+// Nästa rapportdag bland innehaven – alla rapporter den dagen.
+const rapporter = (await getCollection('rapporter'))
+  .filter((x) => dagStart(x.data.datum) >= u.nu && !arKapitalmarknadsdag(x.data.rapport) && d.innehav.some((i) => i.data.bolag_id === x.data.bolag && !i.data.salt))
+  .sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime());
+const nastaDag = rapporter[0] ? dagStart(rapporter[0].data.datum) : null;
+// Störst vikt först, så att det viktigaste bolaget den dagen syns i rutan.
+const vikt = (id: string) => Math.max(0, ...d.innehav.filter((i) => i.data.bolag_id === id && !i.data.salt).map((i) => i.data.vikt ?? 0));
+const nastaRapporter = nastaDag ? rapporter.filter((x) => iso(dagStart(x.data.datum)) === iso(nastaDag)).sort((a, b) => vikt(b.data.bolag) - vikt(a.data.bolag)) : [];
+const VECKODAG = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+
+const veckaNu = dennaVecka(u.nu);
+const plan = await veckoplan(veckaNu);
+// Flaggorna på startsidan: Åtgärd först, sedan Bevaka, sist Ljuspunkt.
+const flaggOrdning = ['atgard', 'bevaka', 'ljuspunkt'];
+const ki = komIgang();
+const flaggor = senaste?.data.flaggor ? [...senaste.data.flaggor].sort((a, b) => flaggOrdning.indexOf(a.typ) - flaggOrdning.indexOf(b.typ)) : [];
+---
+<Base titel={SAJTEN.namn} aktiv="idag" sokbar={false} bred innehall={false}>
+  {
+    !ki.klart && (
+      <details class="sektion komigang sans" aria-label="Kom igång" open={ki.klara < ki.alla - 1}>
+        <summary>
+          <h2>Kom igång med {SAJTEN.namn}</h2>
+          <span class="ki-rakna">{ki.klara} av {ki.alla} klara</span>
+        </summary>
+        <p class="ki-ingress">
+          Punkterna bockas av sig själva när det som behövs finns i repot. Det enklaste är att skriva <em>"hjälp mig komma igång"</em> till
+          Claude – då tas en punkt i taget. Hela vägen står i <a href="/handbok/kom-igang/">Kom igång</a>.
+        </p>
+        <ol class="ki-lista">
+          {ki.punkter.map((p) => (
+            <li class={p.klar ? 'ki-klar' : ''}>
+              <span class="ki-bock" aria-hidden="true">{p.klar ? '✓' : ''}</span>
+              <div>
+                <a href={p.lank}><strong>{p.titel}</strong></a> <span class="ki-lage">{p.lage}</span>
+                {!p.klar && <div class="ki-sag">Säg till Claude: <em>"{p.sag}"</em></div>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </details>
+    )
+  }
+  <ul class="rutor laget" aria-label="Läget">
+    {
+      visadUtv.map((x) => (
+        <li>
+          <a
+            class="ruta"
+            href="/bolag/"
+            title={`${x.portfolj?.data.namn}: stängning ${kort(x.period.fran.data.datum)} till ${kort(x.period.till.data.datum)}, i kronor.${
+              period && x.period.till.data.datum < period.till.data.datum
+                ? ` ${x.indexNamn ?? 'Indexet'} saknas i kursfilerna efter ${kort(x.period.till.data.datum)}, så jämförelsen slutar där – sidan Bolag visar portföljen till ${kort(period.till.data.datum)}.`
+                : ''
+            } Uppskattning: dagens vikter räknade bakåt med kurserna, så affärer under perioden och sålda innehav kommer inte med${x.tackning < 0.995 ? `; kurserna täcker ${procent(x.tackning, 0, false)} av portföljen` : ''}.`}
+          >
+            <span class="ruta-namn">
+              {x.portfolj?.data.namn} {x.period.namn}
+            </span>
+            <span class:list={['ruta-tal', teckenKlass(x.avk)]}>{procent(x.avk)}</span>
+            <span class="ruta-not">
+              {x.indexNamn ?? 'index'} {x.indexAvk !== null ? procent(x.indexAvk) : 'saknas'}
+              {x.mot !== null && ` · ${pe(x.mot)}`}
+            </span>
+          </a>
+        </li>
+      ))
+    }
+    <li>
+      <a class="ruta" href="#vantar">
+        <span class="ruta-namn">Väntar på mig</span>
+        <span class="ruta-tal">{antalVantar}</span>
+        <span class="ruta-not">{vantarDelar.length ? vantarDelar.slice(0, 2).join(' · ') : 'inget just nu'}</span>
+      </a>
+    </li>
+    <li>
+      <a class="ruta" href="/folj-upp/#forsta">
+        <span class="ruta-namn">Första översynen</span>
+        <span class="ruta-tal">
+          {oversyn.oversedda} <span class="ruta-av">av {oversyn.totalt}</span>
+        </span>
+        <span class="framsteg" role="img" aria-label={`${oversyn.oversedda} av ${oversyn.totalt} innehav översedda`}>
+          <span style={`width: ${Math.round((oversyn.oversedda / Math.max(1, oversyn.totalt)) * 100)}%`} />
+        </span>
+      </a>
+    </li>
+    {
+      nastaDag && (
+        <li>
+          <a class="ruta" href="/rapporter/" data-datum={iso(nastaDag)}>
+            <span class="ruta-namn">Nästa rapport</span>
+            <span class="ruta-tal ruta-tal--namn" title={nastaRapporter.map((x) => `${bolagsnamn(x.data.bolag)} (${rapportNamn(x.data.rapport)})`).join(', ')}>
+              {bolagsnamn(nastaRapporter[0].data.bolag)}
+              {nastaRapporter.length > 1 && <span class="ruta-av"> +{nastaRapporter.length - 1}</span>}
+            </span>
+            <span class="ruta-not">
+              {VECKODAG[nastaDag.getUTCDay()]} {kort(nastaDag)} · <span class="relativ">{relativ(nastaDag, u.nu)}</span>
+            </span>
+          </a>
+        </li>
+      )
+    }
+  </ul>
+  <Drift />
+
+  <div class="start">
+    <div class="start-huvud">
+      {
+        senaste && (
+          <section class="dagens" id="dagens">
+            <p class="datumrad sans">{medVeckodag(senaste.data.datum!)}</p>
+            <h1>
+              <a href={url.dag(senaste.id)}>{briefTitel(senaste)}</a>
+            </h1>
+            {senaste.data.ingress ? <p class="ingress ingress--kort">{senaste.data.ingress}</p> : utdrag && <p class="utdrag">{utdrag}…</p>}
+            {flaggor.length > 0 && <FlaggKort flaggor={flaggor} kompakt />}
+            {ny && senaste.data.fem_saker && senaste.data.fem_saker.length > 0 && (
+              <details class="fem-oppna" open>
+                <summary class="sans">Fem saker att veta</summary>
+                <FemSaker saker={senaste.data.fem_saker} />
+              </details>
+            )}
+            <p class="sans">
+              <a href={url.dag(senaste.id)}>Läs briefen</a>
+              {d.dagar[1] && (
+                <span class="meta">
+                  {' '}
+                  · föregående: <a href={url.dag(d.dagar[1].id)}>{kort(d.dagar[1].data.datum!)}{d.dagar[1].data.upplaga === 'kväll' ? ' kväll' : ''}</a>
+                </span>
+              )}
+            </p>
+          </section>
+        )
+      }
+
+      <section class="sektion" id="vantar">
+        <div class="sektion-huvud">
+          <h2>Väntar på mig</h2>
+          <a class="antal" href="/folj-upp/">Allt på Att göra</a>
+        </div>
+        <div class="veckan">
+          <Veckoplan plan={plan} vecka={veckaNu} kompakt />
+        </div>
+        {poster.length === 0 && <p class="meta">Inget väntar: inga beslut att komplettera, inga utlösta punkter utan svar, inga innehav att se över, inga uppföljningar och inga förslag.</p>}
+        {
+          ko.fem.length > 0 && (
+            <>
+              <h3 class="fem-rubrik">
+                Dagens fem <span class="meta">· {cirka(ko.femMinuter)}</span>
+              </h3>
+              <KoFem fem={ko.fem} koer={ko.koer} primar />
+            </>
+          )
+        }
+        {
+          poster.length > 0 && (
+            <details class="hela-kon">
+              <summary class="sans">
+                Hela kön: {antalVantar} {antalVantar === 1 ? 'sak' : 'saker'}
+                {ko.minuter > 0 && ` · ${cirka(ko.minuter)}`}
+              </summary>
+              <ul class="rader ko">
+                {poster.map((post) => (
+                  <VantarPost post={post} />
+                ))}
+              </ul>
+            </details>
+          )
+        }
+        <p class="lagg-till">
+          <a href="/folj-upp/">
+            {ovrigt > 0 ? `och ${ovrigt} ${ovrigt === 1 ? 'sak' : 'saker'} till på Att göra →` : 'Att göra →'}
+          </a>
+          {ko.antalBacklogg > 0 && (
+            <span class="meta">
+              {' '}
+              · <a href="/folj-upp/#backlogg">{ko.antalBacklogg} i backloggen</a>
+            </span>
+          )}
+        </p>
+      </section>
+    </div>
+
+    <aside class="start-sida" aria-label="Kommande och brev">
+      <section class="sektion" id="kommande">
+        <div class="sektion-huvud">
+          <h2>Kommande</h2>
+          <a class="antal" href="/folj-upp/#tidslinje">Hela tidslinjen</a>
+        </div>
+        <Kommande u={u} dagar={7} />
+        <p class="lagg-till">
+          <a href="/kalender.ics" download>Lägg in i kalendern (.ics)</a>
+        </p>
+      </section>
+
+      <section class="sektion" id="brev">
+        <h2>Brev</h2>
+        <ul class="rader">
+          {
+            veckobrev.map((v) => (
+              <li>
+                <div class="rad-huvud">
+                  <a class="titel" href={url.vecka(v.id)}>{briefTitel(v)}</a>
+                </div>
+              </li>
+            ))
+          }
+          {
+            manadsbrev.length > 0 ? (
+              manadsbrev.map((m) => (
+                <li>
+                  <div class="rad-huvud">
+                    <a class="titel" href={url.manad(m.id)}>{briefTitel(m)}</a>
+                  </div>
+                </li>
+              ))
+            ) : (
+              <li class="meta">Inget månadsbrev ännu – det första skrivs när månadsprompten körs.</li>
+            )
+          }
+          <li>
+            <div class="rad-huvud">
+              <a class="titel" href="/facit/">Facit och process</a>
+              <span class="meta">{d.beslut.length} beslut i loggen</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</Base>
+
+<script>
+  // Efter 15.00 (Stockholm) är startsidan kvällens: det som väntar på mig överst, briefen därunder.
+  // Morgonen vill ha briefen först. Samma innehåll, omkastad ordning.
+  const timme = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const dagens = document.getElementById('dagens');
+  const vantar = document.getElementById('vantar');
+  if (timme >= 15 && dagens && vantar) {
+    dagens.parentElement!.insertBefore(vantar, dagens);
+    dagens.classList.add('dagens--kvall');
+  }
+  // Ingressen kortas till tre rader; "Läs mer" visar resten på plats.
+  const ingress = document.querySelector<HTMLElement>('.ingress--kort');
+  if (ingress && ingress.scrollHeight > ingress.clientHeight + 2) {
+    const knapp = Object.assign(document.createElement('button'), { type: 'button', className: 'las-mer sans', textContent: 'Läs mer' });
+    knapp.addEventListener('click', () => {
+      ingress.classList.remove('ingress--kort');
+      knapp.remove();
+    });
+    ingress.after(knapp);
+  }
+</script>
+
+<style>
+  /* Läget: rutorna i en rad på datorn; på mobilen en rad att svepa i. */
+  .laget {
+    margin: 0 0 1.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  }
+  .laget .ruta-tal--namn {
+    font-size: 1.1rem;
+    line-height: 1.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .laget .ruta-not {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ruta-av {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  @media (max-width: 640px) {
+    .laget {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--gutter);
+      scrollbar-width: none;
+      margin: -12px calc(-1 * var(--gutter)) 1.2rem;
+      padding: 0 var(--gutter);
+    }
+    .laget::-webkit-scrollbar {
+      display: none;
+    }
+    .laget > li {
+      flex: 0 0 9.6rem;
+      scroll-snap-align: start;
+    }
+  }
+  /* Två spalter på bred skärm: briefen och kön i lässpalten, tidslinjen och breven bredvid. */
+  .start {
+    display: grid;
+    column-gap: 3.5rem;
+  }
+  @media screen and (min-width: 1000px) and (max-width: 1149px) {
+    .start {
+      column-gap: 2.25rem;
+    }
+  }
+  /* Högerspalten (Kommande, breven) får minst 17rem: på en smalare skärm ger lässpalten med sig i stället. */
+  @media screen and (min-width: 1000px) {
+    .start {
+      grid-template-columns: minmax(0, var(--read)) minmax(17rem, 1fr);
+      align-items: start;
+    }
+    .start-sida > .sektion:first-child {
+      margin-top: 0;
+    }
+    .start-sida .tidslinje > li {
+      grid-template-columns: 3.9rem 1fr;
+      gap: 0 10px;
+    }
+  }
+  .start-huvud > :first-child {
+    margin-top: 0;
+  }
+  :global(.dagens--kvall) {
+    margin-top: 2.6rem;
+  }
+  :global(.dagens--kvall h1) {
+    font-size: 1.5rem;
+  }
+  .datumrad {
+    margin: 0 0 0.3rem;
+    color: var(--ink-3);
+    font-size: 0.95rem;
+  }
+  .dagens h1 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .dagens h1 a:hover {
+    text-decoration: underline;
+  }
+  .dagens .ingress {
+    font-size: 1.18rem;
+    line-height: 1.5;
+  }
+  .ingress--kort {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 0.2em;
+  }
+  :global(.las-mer) {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    color: var(--gron);
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0 0 0.6rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .utdrag {
+    color: var(--ink-2);
+  }
+  .fem-oppna {
+    margin: 0 0 1rem;
+  }
+  .fem-oppna summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-size: 0.95rem;
+    margin-bottom: 0.4rem;
+  }
+  .veckan :global(.vp-rubrik) {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dampat);
+    margin: 0.6rem 0 0.2rem;
+  }
+  .veckan :global(.vp-tom) {
+    margin: 0.2rem 0 0.6rem;
+  }
+  .ko {
+    margin-top: 0.4rem;
+  }
+  .fem-rubrik {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dampat);
+    margin: 0.9rem 0 0.1rem;
+  }
+  .fem-rubrik .meta {
+    letter-spacing: normal;
+    text-transform: none;
+    font-size: 0.82rem;
+  }
+  .hela-kon {
+    margin: 0.8rem 0 0;
+  }
+  .hela-kon > summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-size: 0.92rem;
+  }
+  .komigang summary { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; cursor: pointer; list-style: none; }
+  .komigang summary::-webkit-details-marker { display: none; }
+  .komigang summary h2 { margin: 0; }
+  .ki-rakna { color: var(--dampat, #83857d); font-size: 0.9rem; white-space: nowrap; }
+  .ki-ingress { margin: 0.6rem 0 0.8rem; }
+  .ki-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.55rem; }
+  .ki-lista li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.4rem; align-items: start; }
+  .ki-bock { width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--linje, #d6d1c9); border-radius: 4px; display: grid; place-items: center; font-size: 0.85rem; line-height: 1; margin-top: 0.15rem; }
+  .ki-klar .ki-bock { background: var(--gron, #1f3d31); border-color: var(--gron, #1f3d31); color: #fff; }
+  .ki-klar strong { color: var(--dampat, #83857d); }
+  .ki-lage { color: var(--dampat, #83857d); }
+  .ki-sag { font-size: 0.9rem; margin-top: 0.15rem; }
+  .komigang {
+    margin: 0 0 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--gron, #1f3d31);
+    background: var(--ground);
+  }
+  .komigang h2 {
+    margin-top: 0;
+  }
+</style>

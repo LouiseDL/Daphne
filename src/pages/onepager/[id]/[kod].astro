@@ -1,0 +1,58 @@
+---
+// En version av one-pagern (sedan 1 december 2026): sidan som den publicerades – låst, med kursen den publicerades på
+// när en nyare version finns – och ändringarna mot versionen före, ord för ord. Länken hit ändras aldrig.
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/onepager.css';
+import { kortAr } from '../../../lib/data';
+import { onepagers, lageFor, sidaFor, delningslank, riktkurs, type Version } from '../../../lib/onepager';
+import { svg } from '../../../lib/onepagerlayout';
+import { andringarHtml, sv, vardeText } from '../../../lib/onepagertext';
+
+export async function getStaticPaths() {
+  return [...(await onepagers()).entries()].flatMap(([id, l]) => l.map((v, i) => ({ params: { id, kod: v.kod }, props: { v, fore: i ? l[i - 1] : null, efter: l[i + 1] ?? null } })));
+}
+
+const { v, fore, efter } = Astro.props as { v: Version; fore: Version | null; efter: Version | null };
+const id = v.bolag;
+const lage = await lageFor(v);
+const bild = svg(await sidaFor(v), `${v.meta.namn} – one-pager v${v.nr}`);
+const dela = await delningslank(id, v.kod);
+const andringar = fore ? andringarHtml(fore, v, lage.kurs, lage.kursdag) : null;
+const dag = (iso: string) => kortAr(new Date(`${iso}T00:00:00Z`));
+const r = riktkurs(v.meta);
+---
+<Base titel={`One-pager – ${v.meta.namn} v${v.nr}`} aktiv="bolagssida" bred anteckningBolag={id} sokbar={false}>
+  <div class="op">
+    <p class="sans tillbaka"><a href={`/onepager/${id}/`}>One-pager – {v.meta.namn}</a></p>
+    <h1>
+      {v.meta.namn} – v{v.nr}
+      <span class="tagg tagg--massing op-nr">{v.senaste ? 'Gäller' : 'Äldre version'}</span>
+    </h1>
+    <p class="meta sans">
+      {dag(v.dag)} · {!fore ? 'Första versionen' : v.meta.slag === 'version' ? 'Ny version' : 'Revidering'} · {v.av === 'claude' ? 'Claudes sammanfattning' : 'Skriven av mig'}
+      {r !== null && <> · Riktkurs {vardeText(r)} {v.meta.valuta}</>}
+      {v.meta.kurs !== null && <> · Kurs då {sv(v.meta.kurs, 2)}</>}
+      {v.meta.overtygelse !== null && <> · Övertygelse {v.meta.overtygelse}</>}
+    </p>
+    {v.meta.andring && <p class="op-tid-andring">{v.meta.andring}</p>}
+    <p class="op-rad sans ej-utskrift">
+      <a class="op-knapp" href={`/onepager/${id}/${v.kod}.pdf`} target="_blank" rel="noopener">Öppna PDF</a>
+      {dela && <a class="op-knapp" href={dela} target="_blank" rel="noopener" title="Delningslänk till just den här versionen – går att läsa utan inloggning och ändras aldrig">Delningslänk till v{v.nr}</a>}
+      {fore && <a class="op-knapp op-knapp--tyst" href={`/onepager/${id}/${fore.kod}/`}>← v{fore.nr}</a>}
+      {efter && <a class="op-knapp op-knapp--tyst" href={`/onepager/${id}/${efter.kod}/`}>v{efter.nr} →</a>}
+    </p>
+    <div class="op-spalter">
+      <div class="op-huvud">
+        <div class="op-blad" set:html={bild} />
+        <p class="op-liten sans">
+          {v.senaste ? `Räknad mot stängningskursen ${dag(lage.kursdag)} – den senaste versionen räknas om varje gång sajten byggs.` : `Låst: räknad mot kursen när den publicerades, ${dag(lage.kursdag)}.`}
+        </p>
+      </div>
+      <aside class="op-sida sans">
+        <h2>{fore ? `Ändringar mot v${fore.nr}` : 'Ändringar'}</h2>
+        {andringar ? <div class="op-andringar" set:html={andringar} /> : <p class="meta">Den första versionen – inget att jämföra med.</p>}
+        {fore && <p class="op-liten">Grönt är nytt, rött är struket. Båda versionerna är räknade mot samma kurs, så bara det som skrivits om syns.</p>}
+      </aside>
+    </div>
+  </div>
+</Base>

@@ -1,0 +1,17 @@
+---
+// Förklaringen till en sida – hur något räknas, varifrån det kommer, vilken fil reglerna står i – hopfälld bakom
+// "ⓘ Så räknas det" (eller en annan rubrik). Bra att läsa en gång, brus att se varje dag; ett tryck fäller ut den.
+// Texten är densamma som förut och kommer med i sökningen.
+interface Props {
+  /** Rubriken på knappen, t.ex. "Om sidan". */
+  rubrik?: string;
+  class?: string;
+}
+const { rubrik = 'Så räknas det', class: klass } = Astro.props;
+---
+<details class:list={['sa-raknas', klass]}>
+  <summary><span class="sa-raknas-i" aria-hidden="true">i</span>{rubrik}</summary>
+  <div class="sa-raknas-text">
+    <slot />
+  </div>
+</details>

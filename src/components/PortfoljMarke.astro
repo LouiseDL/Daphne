@@ -1,0 +1,10 @@
+---
+// Vilken portfölj något hör till – PA (mina egna investeringar), PA-Mini (mitt andra privata konto) eller Globalfond (fonden).
+import { portfoljNamn } from '../lib/data';
+interface Props {
+  portfolj?: string | null;
+}
+const { portfolj } = Astro.props;
+const namn = portfolj ? await portfoljNamn(portfolj) : null;
+---
+{namn && <span class={`pmarke pmarke--${portfolj}`}>{namn}</span>}

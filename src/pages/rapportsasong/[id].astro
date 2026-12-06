@@ -1,0 +1,179 @@
+---
+// En syntes av kvartalets rapportsäsong (agenten rapportsasongen): rubriken och innehaven mot tesen överst – varje
+// innehav länkar till sin rad i bilagan – sedan innehållet och hela syntesen.
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { kortAr } from '../../lib/data';
+import { synteser, sidId, sidUrl, textHtml, innehall, DOM, DOM_ORDNING, DOM_TAGG, type Syntes } from '../../lib/rapportsasong';
+
+export async function getStaticPaths() {
+  const alla = await synteser();
+  return alla.map((s, i) => ({ params: { id: sidId(s) }, props: { s, nyare: alla[i - 1] ?? null, aldre: alla[i + 1] ?? null } }));
+}
+const { s, nyare, aldre } = Astro.props as { s: Syntes; nyare: Syntes | null; aldre: Syntes | null };
+const innehav = await getCollection('innehav');
+const namn = (id: string) => innehav.find((x) => x.data.bolag_id === id)?.data.bolag ?? id;
+const html = textHtml(s);
+const avsnitt = innehall(s);
+const ord = (s.body ?? '').split(/\s+/).filter(Boolean).length;
+const minuter = Math.max(1, Math.round(ord / 220));
+const u = s.data.universum;
+const nivaer: [string, number | undefined][] = u ? [['Tier A', u.tier_a], ['Tier B', u.tier_b], ['Tier C', u.tier_c], ['kommande', u.kommande]] : [];
+---
+<Base titel={`Rapportsäsongen ${s.data.period}`} aktiv="rapportsasong">
+  <p class="sans tillbaka"><a href="/rapportsasong/">Rapportsäsongen</a></p>
+  <h1>Rapportsäsongen {s.data.period}</h1>
+  <p class="meta">
+    {kortAr(s.data.datum)} · {ord.toLocaleString('sv-SE')} ord, cirka {minuter} minuters läsning · Claudes syntes, inte mina ord – och inga köp- eller säljråd.
+  </p>
+
+  <section class="rs-huvud">
+    <p class="rs-rubrik">{s.data.rubrik}</p>
+    {s.data.ingress && <p class="rs-ingress">{s.data.ingress}</p>}
+    {
+      u && u.totalt !== undefined && (
+        <p class="meta sans rs-universum">
+          {u.totalt} bolag i universumet
+          {nivaer
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => (
+              <>
+                {' · '}
+                {k} {v}
+              </>
+            ))}
+        </p>
+      )
+    }
+    {
+      DOM_ORDNING.some((d) => s.data.innehav[d].length) && (
+        <>
+          <h2 class="rs-etikett">Innehaven mot tesen</h2>
+          <dl class="rs-dom sans">
+            {DOM_ORDNING.filter((d) => s.data.innehav[d].length).map((d) => (
+              <>
+                <dt>
+                  <span class:list={['tagg', DOM_TAGG[d]]}>{DOM[d]}</span>
+                </dt>
+                <dd>
+                  {s.data.innehav[d].map((b, i) => (
+                    <>
+                      {i > 0 && ', '}
+                      <a href={`#${b}`}>{namn(b)}</a>
+                    </>
+                  ))}
+                </dd>
+              </>
+            ))}
+          </dl>
+        </>
+      )
+    }
+  </section>
+
+  {
+    avsnitt.length > 2 && (
+      <nav class="rs-innehall sans" aria-label="Innehåll">
+        <h2 class="rs-etikett">Innehåll</h2>
+        <ol>
+          {avsnitt.map((r) => (
+            <li>
+              <a href={`#${r.slug}`}>{r.text}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    )
+  }
+
+  <Markeringar sida={sidUrl(s)} titel={`Rapportsäsongen ${s.data.period}`} />
+  <div class="prosa rs-text" set:html={html} data-markera />
+
+  {
+    (aldre || nyare) && (
+      <p class="sans meta rs-bladdra">
+        {aldre && <a href={sidUrl(aldre)}>← {aldre.data.period}</a>}
+        {nyare && <a href={sidUrl(nyare)}>{nyare.data.period} →</a>}
+      </p>
+    )
+  }
+  <p class="sans liten"><a href="#">Till början</a></p>
+</Base>
+
+<style>
+  .rs-huvud {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 14px 16px 12px;
+    margin: 14px 0 20px;
+  }
+  .rs-rubrik {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .rs-ingress {
+    margin: 8px 0 0;
+  }
+  .rs-universum {
+    margin: 8px 0 0;
+  }
+  .rs-etikett {
+    margin: 14px 0 6px;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .rs-dom {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .rs-dom dd {
+    margin: 0;
+  }
+  .rs-innehall ol {
+    margin: 0 0 18px;
+    padding-left: 1.3em;
+    font-size: 0.92rem;
+  }
+  .rs-text :global(h3) {
+    scroll-margin-top: 80px;
+  }
+  /* Sektormatrisen och andra tabeller: hela ord, och tabellen rullar i sidled i mobilen i stället för att bryta orden. */
+  .rs-text :global(th),
+  .rs-text :global(td) {
+    overflow-wrap: normal;
+    word-break: normal;
+    min-width: 4.5em;
+  }
+  .rs-text :global(th) {
+    white-space: nowrap;
+  }
+  .rs-text :global(h2) {
+    scroll-margin-top: 80px;
+  }
+  .rs-bladdra {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+  }
+  @media (max-width: 520px) {
+    .rs-dom {
+      grid-template-columns: 1fr;
+      gap: 2px 0;
+    }
+    .rs-dom dd {
+      margin-bottom: 8px;
+    }
+  }
+</style>

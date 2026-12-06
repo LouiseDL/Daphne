@@ -1,0 +1,99 @@
+---
+// Innehaven att följa upp: varför (påminnelserna), det som gäller nu och en knapp till översynen i dagboken.
+import PortfoljMarke from './PortfoljMarke.astro';
+import Md from './Md.astro';
+import { url, kortAr, TESEN_FRAS } from '../lib/data';
+import { MARKE, typerna, skrivOversyn, uppsidaText, type Lage } from '../lib/oversyn';
+import { kursText } from '../lib/kurser';
+interface Props {
+  lagen: Lage[];
+}
+const { lagen } = Astro.props;
+---
+<ul class="rader oversyn-lista">
+  {
+    lagen.map((x) => (
+      <li id={`oversyn-${x.id}`}>
+        <div class="rad-huvud">
+          <a class="titel" href={url.bolag(x.id)}>
+            {x.namn}
+          </a>
+          {x.innehav.map((i) => (
+            <PortfoljMarke portfolj={i.data.portfolj} />
+          ))}
+          {x.paminnelser.some((p) => p.viktig) && <span class="tagg tagg--varning">Viktig</span>}
+          {typerna(x.paminnelser).map((t) => (
+            <span class:list={['tagg', MARKE[t].klass]}>{MARKE[t].text}</span>
+          ))}
+          <a class="radknapp radknapp--kontur folj" href={skrivOversyn(x.id, x.paminnelser[0])}>
+            Följ upp
+          </a>
+        </div>
+        <ul class="varfor">
+          {x.paminnelser.map((p) => (
+            <li>
+              {p.href ? <a href={p.href}>{p.rubrik}</a> : <span>{p.rubrik}</span>}
+              {p.text && <Md as="span" class="varfor-text" text={p.text} />}
+            </li>
+          ))}
+        </ul>
+        <p class="nu sans">
+          {x.malkurs ? (
+            <>
+              Målkurs <span class="siffra">{kursText(x.malkurs)}</span>
+              {x.kvar !== null && <> ({x.nadd ? 'nådd' : uppsidaText(x.kvar)})</>}
+            </>
+          ) : (
+            'Ingen målkurs'
+          )}
+          {x.kurs && (
+            <>
+              {' '}
+              · senast <span class="siffra">{kursText(x.kurs.kurs)}</span>
+            </>
+          )}
+          {' · '}
+          {x.sist ? (
+            <>
+              översyn {kortAr(x.sist)}
+              {x.tesen && ` – ${TESEN_FRAS[x.tesen]}`}
+            </>
+          ) : (
+            'ingen översyn ännu'
+          )}
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .folj {
+    margin-left: auto;
+  }
+  .varfor {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0 0;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    color: var(--ink);
+  }
+  .varfor li {
+    margin: 3px 0;
+  }
+  .varfor :global(.varfor-text) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .nu {
+    margin: 6px 0 0;
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+</style>

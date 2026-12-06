@@ -1,0 +1,1079 @@
+---
+// En analys i Analysdatabanken (analysdatabank/_om-analysdatabanken.md): min analys av ett bolag – Claudes utkast, mina
+// versioner, Sparringpartnerns granskningar och godkännandet. Överst läget och stegen, sedan knapparna:
+//   Skriv om – rutan med texten jag arbetar med (den senaste sparade versionen, annars utkastet); Spara version sparar
+//              den i dagboken (typ databank, besked version). Det jag skriver sparas också i webbläsaren medan jag skriver
+//              (noterat-analys-<bolag>), så att inget går förlorat innan sajten byggts om. Sedan 18 november 2026 skrivs
+//              analysen också om i anteckningsboken (fliken Analyser, src/lib/analysruta.ts) – samma utkast och samma
+//              kvittens för den sparade versionen (noterat-analys-sparad-<bolag>).
+//   Granska    – Sparringpartnern som djävulens advokat granskar texten i rutan, sparad eller inte (Workern
+//              POST /api/analysgranskning, prompter/analysgranskning.md); svaret visas direkt och sparas i repot.
+//   Godkänn    – riktkursen, köpintervallet, övertygelsen och risk/reward; texten i rutan blir den godkända analysen
+//              (besked godkand), och riktkursen kan bli bolagets målkurs (typ malkurs) med samma tryck.
+//   Läggs inte i banken – med mitt skäl (besked struken).
+// Sedan granskningen, analysen som den står och historiken: utkasten, versionerna och granskningarna. Analysen går att
+// markera och ladda ner som PDF (Markeringar, sedan 18 november 2026) – PDF:en tar bara analysen med siffrorna överst.
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { url, kortAr, kortArStockholm, klockslag, DAGBOK_TYP } from '../../lib/data';
+import { analyser, utkastFor, STATUS, STATUS_TAGG, DOM_NAMN, DOM_TAGG, LAGE, LAGE_TAGG, INRIKTNING, INRIKTNING_TAGG, inriktningAv, type Analys } from '../../lib/analysdatabank';
+import { analyslista } from '../../lib/analyslista';
+import { djupdykningar } from '../../lib/djupdykning';
+import { forstudier } from '../../lib/forstudie';
+import { rodaGronaPerBolag } from '../../lib/gillar';
+import { markeringHref } from '../../lib/markeringar';
+import { bolagsidor } from '../../lib/bolagsbild';
+import { dcfData } from '../../lib/dcfdata';
+import { portfoljNamn } from '../../lib/data';
+import { utanMarkorer } from '../../lib/fargkod';
+import { inprisat } from '../../lib/inprisat';
+
+export async function getStaticPaths() {
+  return (await analyser()).map((a) => ({ params: { bolag: a.bolag }, props: { a } }));
+}
+const { a } = Astro.props as { a: Analys };
+const x = (await analyslista()).find((l) => l.id === a.bolag) ?? null;
+const omgangar = await utkastFor(a.bolag);
+const dd = (await djupdykningar()).find((n) => n.id === a.utkast.data.djupdykning) ?? (await djupdykningar()).find((n) => n.data.bolag === a.bolag) ?? null;
+const fs = (await forstudier()).find((f) => f.id === a.utkast.data.forstudie) ?? (await forstudier()).find((f) => f.data.bolag === a.bolag) ?? null;
+const harSida = (await bolagsidor()).includes(a.bolag);
+const harDcf = (await dcfData()).bolag.some((b) => b.id === a.bolag);
+const pfNamn = await Promise.all(a.portfoljer.map(portfoljNamn));
+const tal = (v: number | null | undefined, dec = 2) => (v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: 0, maximumFractionDigits: dec }));
+const g0 = a.granskningar[0] ?? null;
+// Underlaget som Granska skickar: djupdykningens slutsats och fall, mina röda och gröna markeringar med kommentar,
+// kursen, utkastets förslag och förra granskningen (förkortad).
+const rg = ((await rodaGronaPerBolag()).get(a.bolag) ?? []).slice(0, 80);
+// Inriktningen (prompt 1.6): köpanalys, säljanalys eller neutral – Granska prövar den från andra hållet.
+const inriktning = inriktningAv(a.utkast);
+const underlag = {
+  bolag: a.namn,
+  inriktning: inriktning ?? 'neutral',
+  kurs: a.kurs ? `${tal(a.kurs.kurs)} ${a.kurs.valuta}${a.kurs.dag ? ` (${a.kurs.dag})` : ''}` : null,
+  portfoljer: pfNamn,
+  utkastets_forslag: {
+    tes: a.utkast.data.tes,
+    riktkurs: a.utkast.data.riktkurs ?? null,
+    bear: a.utkast.data.bear ?? null,
+    bull: a.utkast.data.bull ?? null,
+    kopintervall: a.utkast.data.kop_lag && a.utkast.data.kop_hog ? `${a.utkast.data.kop_lag}–${a.utkast.data.kop_hog}` : null,
+    valuta: a.utkast.data.valuta ?? null,
+    fel_om: a.utkast.data.fel_om,
+  },
+  djupdykning: dd
+    ? {
+        datum: dd.data.datum.toISOString().slice(0, 10),
+        slutsats: dd.data.slutsats,
+        sammanfattning: dd.data.sammanfattning,
+        svar: dd.data.svar ?? null,
+        forvantad: dd.data.forvantad ?? null,
+        uppsida: dd.data.uppsida ?? null,
+        nedsida: dd.data.nedsida ?? null,
+        avbrott: dd.data.avbrott,
+        luckor: dd.data.luckor ?? null,
+      }
+    : null,
+  mina_avgorande: a.spar.filter((r) => r.m.avgorande).map((r) => ({ farg: r.m.farg, citat: r.m.citat.slice(0, 400), ...(r.m.kommentar ? { kommentar: r.m.kommentar } : {}), ...(r.avsnitt ? { bemots_i: r.avsnitt } : {}) })),
+  mina_roda: rg.filter((m) => m.farg === 'rod').map((m) => ({ citat: m.citat.slice(0, 400), ...(m.avgorande ? { avgorande: true } : {}), ...(m.kommentar ? { kommentar: m.kommentar } : {}), ...(m.rubrik ? { rubrik: m.rubrik } : {}) })),
+  mina_grona: rg.filter((m) => m.farg === 'gron').map((m) => ({ citat: m.citat.slice(0, 400), ...(m.avgorande ? { avgorande: true } : {}), ...(m.kommentar ? { kommentar: m.kommentar } : {}), ...(m.rubrik ? { rubrik: m.rubrik } : {}) })),
+  forra_granskningen: g0 ? { datum: g0.data.datum.toISOString().slice(0, 10), dom: g0.data.dom ?? null, text: (g0.body ?? '').slice(0, 8000) } : null,
+};
+// Stegen: utkast, min version, granskad, godkänd.
+const harVersion = a.versioner.some((p) => p.data.besked === 'version' || p.data.besked === 'godkand');
+const steg = [
+  { namn: 'Claudes utkast', klar: true, nar: kortAr(a.utkast.data.datum) },
+  { namn: 'Min version', klar: harVersion, nar: harVersion ? kortAr(a.versioner.filter((p) => p.data.besked === 'version' || p.data.besked === 'godkand').at(-1)!.data.datum) : null },
+  { namn: 'Granskad', klar: a.granskningar.length > 0, nar: g0 ? kortAr(g0.data.datum) : null },
+  { namn: 'Godkänd', klar: Boolean(a.godkand), nar: a.godkand ? kortAr(a.godkand.data.datum) : null },
+];
+// Historiken: utkasten (alla omgångar), mina inlägg och granskningarna, senaste först.
+type Hand = { tid: Date; slag: string; text: string; href?: string; tagg?: string };
+const historik: Hand[] = [
+  ...omgangar.map((u) => ({ tid: u.data.datum, slag: 'Claudes utkast', text: `prompt v${u.data.prompt}${u.id !== a.utkast.id ? ' – en tidigare omgång' : ''}`, tagg: u.id === a.utkast.id ? 'gällande omgång' : undefined })),
+  ...a.versioner.map((p) => ({
+    tid: p.data.skriven,
+    slag: p.data.besked === 'godkand' ? 'Godkänd' : p.data.besked === 'struken' ? 'Läggs inte i banken' : 'Min version',
+    text: p.data.besked === 'godkand' ? `riktkurs ${tal(p.data.malkurs)} ${p.data.valuta ?? ''}${p.data.kop_hog ? ` · köp under ${tal(p.data.kop_hog)}` : ''}` : `${(p.body ?? '').split(/\s+/).filter(Boolean).length.toLocaleString('sv-SE')} ord`,
+    href: url.dagbok(p.id),
+  })),
+  ...a.granskningar.map((g) => ({ tid: g.data.skriven, slag: 'Granskning', text: g.data.dom ? DOM_NAMN[g.data.dom] : '', href: `#${g.id}` })),
+].sort((p, q) => q.tid.getTime() - p.tid.getTime());
+// Vad dagens kurs prisar in (den omvända DCF:n, src/lib/inprisat.ts) – räknad i bygget med kursjobbets senaste kurs.
+const ip = await inprisat(a.bolag);
+const ipNu = 'saknas' in ip ? null : ip;
+const pr1 = (x: number | null) => (x == null ? '–' : `${x.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} %`);
+// Spåret: mina röda och avgörande markeringar – svaret och var analysen bemöter dem (src/lib/analysdatabank.ts, spar).
+const sparAntal = { alla: a.spar.length, analysen: a.spar.filter((r) => r.bemott === 'analysen').length, utelamnad: a.spar.filter((r) => r.bemott === 'utelamnad').length, saknas: a.spar.filter((r) => r.bemott === 'saknas').length, ny: a.spar.filter((r) => r.bemott === 'ny').length };
+const harSpar = Boolean((a.utkast.data.sparet ?? []).length);
+const BEMOTT: Record<string, string> = { analysen: 'Bemött i analysen', utelamnad: 'Inte i analysen', saknas: 'Inte bemött', ny: 'Ny sedan utkastet' };
+const BEMOTT_TAGG: Record<string, string> = { analysen: 'tagg--ljus', utelamnad: '', saknas: 'tagg--varning', ny: 'tagg--massing' };
+const kortCitat = (t: string, n = 180) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+const ord = utanMarkorer(a.text).split(/\s+/).filter(Boolean).length;
+const DAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', year: 'numeric' });
+---
+<Base titel={`Analys: ${a.namn}`} aktiv="analysdatabank">
+  <p class="sans tillbaka ej-utskrift"><a href="/analysdatabank/">Analysdatabanken</a>{harSida && <> · <a href={url.bolag(a.bolag)}>Bolagssidan</a></>}</p>
+  <h1>{a.namn}</h1>
+  <p class="meta">
+    <span class:list={['tagg', STATUS_TAGG[a.status]]}>{STATUS[a.status]}</span>
+    {inriktning && <> <span class:list={['tagg', INRIKTNING_TAGG[inriktning]]} title="Inriktningen jag bad om när utkastet skrevs – den styr vad som får mest plats, aldrig siffrorna">{INRIKTNING[inriktning]}</span></>}
+    {a.lage && <> <span class:list={['tagg', LAGE_TAGG[a.lage]]}>{LAGE[a.lage]}{a.lage === 'ags' && pfNamn.length ? ` – ${pfNamn.join(', ')}` : ''}</span></>}
+    {a.omprova && <> <span class="tagg tagg--varning">Ompröva – {a.omprova}</span></>}
+    {' '}{ord.toLocaleString('sv-SE')} ord · {a.aktuell.slag === 'utkast' ? 'Claudes utkast – ännu inte mina ord' : `min version ${kortArStockholm(a.aktuell.skriven)}`}
+  </p>
+
+  <ol class="ad-steg sans ej-utskrift" aria-label="Stegen">
+    {steg.map((s) => (
+      <li class:list={{ klar: s.klar }}>
+        <span class="ad-steg-namn">{s.namn}</span>
+        <span class="meta">{s.nar ?? '–'}</span>
+      </li>
+    ))}
+  </ol>
+
+  <dl class="ad-tal sans">
+    <div><dt>Kurs</dt><dd>{a.kurs ? `${tal(a.kurs.kurs)} ${a.kurs.valuta}` : '–'}</dd></div>
+    <div><dt>Riktkurs{a.godkand ? '' : ' (förslag)'}</dt><dd>{a.riktkurs ? `${tal(a.riktkurs)} ${a.valuta ?? ''}` : '–'}{a.uppsida != null && <span class="meta"> · {a.uppsida > 0 ? '+' : ''}{tal(a.uppsida, 1)} %</span>}</dd></div>
+    <div><dt>Köpintervall{a.godkand ? '' : ' (förslag)'}</dt><dd>{a.kopLag || a.kopHog ? `${tal(a.kopLag)}–${tal(a.kopHog)} ${a.valuta ?? ''}` : '–'}</dd></div>
+    {!a.godkand && (a.utkast.data.bear || a.utkast.data.bull) && <div><dt>Bear · bull (förslag)</dt><dd>{tal(a.utkast.data.bear)} · {tal(a.utkast.data.bull)}</dd></div>}
+    {
+      ipNu && (
+        <div title={`Den omvända DCF:n med ${ipNu.kalla.text}: en drivare i taget, de andra som i DCF:n.`}>
+          <dt>Kursen prisar in</dt>
+          <dd>
+            {pr1(ipNu.kraver.tillvaxt_1_10)} tillväxt per år eller {ipNu.marginalrad}-marginal {pr1(ipNu.kraver.marginal_ar10)} år 10
+            <span class="meta"> · mina antaganden {pr1(ipNu.mina.tillvaxt_1_10)} och {pr1(ipNu.mina.marginal_ar10)} ger {pr1(ipNu.kraver.avkastning)} per år</span>
+          </dd>
+        </div>
+      )
+    }
+    {
+      sparAntal.alla > 0 && (
+        <div>
+          <dt>Röda och avgörande markeringar</dt>
+          <dd>
+            <a href="#sparet">{sparAntal.alla}</a>
+            <span class="meta">
+              {' '}
+              · {harSpar ? `${sparAntal.analysen} bemötta${sparAntal.utelamnad ? `, ${sparAntal.utelamnad} utelämnade med skäl` : ''}${sparAntal.saknas ? `, ${sparAntal.saknas} inte bemötta` : ''}` : 'utkastet har inget spår'}
+              {sparAntal.ny ? `, ${sparAntal.ny} nya` : ''}
+            </span>
+          </dd>
+        </div>
+      )
+    }
+    {a.godkand && <div><dt>Övertygelse · risk/reward</dt><dd>{a.overtygelse ?? '–'} · {a.riskReward ?? '–'}</dd></div>}
+  </dl>
+
+  <p class="ad-lankar sans meta ej-utskrift">
+    {dd && <><a href={`/djupdykning/${dd.id}/`}>Djupdykningen {kortAr(dd.data.datum)}</a> · </>}
+    {fs && <><a href={`/forstudie/${fs.id}/`}>Förstudien {kortAr(fs.data.datum)}</a> · </>}
+    <a href={harDcf ? `/dcf/${a.bolag}/` : `/dcf/ny/?namn=${encodeURIComponent(a.namn)}`}>DCF:n</a>
+    {x && <> · på analyslistan: {x.steg === 'investerad' ? 'investerat' : x.steg === 'djup' ? 'Djupanalys' : x.steg === 'analys' ? 'Min analys' : x.steg === 'avfardad' ? 'avfärdat' : x.steg === 'lista' ? 'på listan' : x.steg}</>}
+    {harSida && <> · <a href={`${url.bolag(a.bolag)}#fragor`}>mina frågor och teser</a></>}
+  </p>
+
+  {
+    a.nej && (
+      <p class="ad-nasta sans ej-utskrift">
+        <strong>Säljanalysen av ett bolag jag avfärdat.</strong> Den står vid nejet i <a href="/analysdatabank/#nejen">Analysdatabanken</a>, inte i
+        banken bland köpcasen. Godkänner jag den är riktkursen och köpintervallet nivån där nejet ska omprövas.
+      </p>
+    )
+  }
+  {
+    a.aktuell.slag === 'utkast' && a.utkast.data.att_kolla.length > 0 && (
+      <div class="ad-nasta ad-attkolla sans ej-utskrift">
+        <strong>Att kolla innan texten används</strong> – står inte i analysen:
+        <ul>
+          {a.utkast.data.att_kolla.map((rad) => (
+            <li>{rad}</li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+  {
+    a.status === 'godkand' && x?.steg === 'analys' && (
+      <p class="ad-nasta sans ej-utskrift">
+        <strong>Analysen är godkänd – nästa steg är köpet.</strong>{' '}
+        {a.lage === 'kopläge' ? 'Kursen ligger i köpintervallet.' : 'Kursen ligger över köpintervallet; köp när den kommer in i det, eller skriv varför nu.'}{' '}
+        <a class="radknapp radknapp--ljus" href={url.skriv({ typ: 'beslut', bolag: a.bolag, atgard: 'Köp, ny post' })}>Köp</a>
+      </p>
+    )
+  }
+
+  <section class="ad-arbete sans ej-utskrift skrivbar" data-ad data-bolag={a.bolag} data-namn={a.namn} data-utkast={a.utkast.id} data-aktuell={a.aktuell.id} data-valuta={a.valuta ?? a.kurs?.valuta ?? ''} aria-label="Arbeta med analysen">
+    <p class="ad-knappar">
+      <a class="ad-knapp ad-knapp--fylld" href={`/anteckningar/?bolag=flik-analyser&sida=analys-${a.bolag}`} title="Skriv om analysen i anteckningsboken – samma redigerare som anteckningarna, med färgkoden som grön och röd text">Skriv om i anteckningsboken</a>
+      <button type="button" class="ad-knapp" data-ad-skriv title="Analysen som Markdown i en textruta">Skriv om här</button>
+      <button type="button" class="ad-knapp" data-ad-granska title="Sparringpartnern som djävulens advokat granskar texten – den sparade eller den du har i rutan">Granska – djävulens advokat</button>
+      <button type="button" class="ad-knapp" data-ad-godkann>Godkänn</button>
+      <button type="button" class="ad-knapp" data-ad-word title="Analysen som den står på sidan, som en Word-fil att skriva om och skicka">Ladda ner som Word</button>
+      <button type="button" class="ad-knapp" data-ad-wordupp title="Min omskrivna Word-fil tillbaka i rutan Skriv om – sedan Spara version">Ladda upp Word</button>
+      <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" data-ad-wordfil hidden />
+      {a.status !== 'struken' && <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-stryk>Läggs inte i banken</button>}
+      <span class="ad-status liten" data-ad-status aria-live="polite"></span>
+    </p>
+    <p class="ad-lokal liten" data-ad-lokal hidden>
+      Det finns text i den här webbläsaren som inte sparats som version: <button type="button" class="lankknapp" data-ad-aterstall>öppna den</button> · <button type="button" class="lankknapp" data-ad-slang>släng den</button>
+    </p>
+
+    <div class="ad-redigera" data-ad-redigera hidden>
+      <p class="liten hjalp">
+        Mest dina: <strong>Tesen i en mening</strong>, <strong>Varför marknaden har fel</strong> och <strong>Det här skulle visa att jag har fel och att caset behöver omprövas</strong> – skriv dem med egna ord.
+        Texten sparas i webbläsaren medan du skriver; <em>Spara version</em> lägger den i dagboken. Markdown: <code>## rubrik</code>, <code>**fet**</code>, <code>- lista</code>, tabeller med <code>|</code>. Färgkoden: <code>{'{+ talar starkt för +}'}</code> blir grönt och <code>{'{- talar starkt emot -}'}</code> rött, inom ett stycke.
+      </p>
+      <textarea data-ad-text rows="30" spellcheck="true">{a.text}</textarea>
+      <p class="ad-knappar">
+        <button type="button" class="ad-knapp ad-knapp--fylld" data-ad-spara>Spara version</button>
+        <button type="button" class="ad-knapp" data-ad-granska>Granska den här texten</button>
+        <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-avbryt>Stäng</button>
+        <span class="meta liten" data-ad-ord></span>
+      </p>
+    </div>
+
+    <form class="ad-form" data-ad-godkannform hidden>
+      <p class="ad-form-rubrik">Godkänn analysen – den står sedan i Analysdatabanken</p>
+      <p class="liten hjalp">Det som godkänns är texten {a.aktuell.slag === 'utkast' ? 'i rutan – utkastet om du inte skrivit om det' : 'i rutan – din senaste version om du inte ändrat något'}. En ny version senare godkänns på nytt; den här står kvar i historiken.</p>
+      <div class="ad-rad">
+        <label>Riktkurs <span class="krav">*</span><input name="malkurs" inputmode="decimal" autocomplete="off" value={a.riktkurs ? String(a.riktkurs).replace('.', ',') : ''} required /></label>
+        <label>Valuta <span class="krav">*</span><input name="valuta" maxlength="3" autocomplete="off" value={a.valuta ?? a.kurs?.valuta ?? ''} required /></label>
+        <label>Köp från<input name="kop_lag" inputmode="decimal" autocomplete="off" value={a.kopLag ? String(a.kopLag).replace('.', ',') : ''} /></label>
+        <label>Köp upp till<input name="kop_hog" inputmode="decimal" autocomplete="off" value={a.kopHog ? String(a.kopHog).replace('.', ',') : ''} /></label>
+      </div>
+      <fieldset class="ad-matare">
+        <legend>Övertygelse <span class="krav">*</span> <span class="meta">– hur säker jag är på min bild av bolaget</span></legend>
+        {[1, 2, 3, 4, 5].map((n) => <label class="chip"><input type="radio" name="overtygelse" value={n} checked={a.overtygelse === n} /> {n}</label>)}
+      </fieldset>
+      <fieldset class="ad-matare">
+        <legend>Risk/reward <span class="krav">*</span> <span class="meta">– hur asymmetriskt priset är</span></legend>
+        {[1, 2, 3, 4, 5].map((n) => <label class="chip"><input type="radio" name="risk_reward" value={n} checked={a.riskReward === n} /> {n}</label>)}
+      </fieldset>
+      <label class="ad-kryss"><input type="checkbox" name="som_malkurs" checked /> Gör riktkursen till bolagets målkurs (som rutan Sätt målkurs)</label>
+      <p class="ad-knappar">
+        <button type="submit" class="ad-knapp ad-knapp--fylld">Godkänn och publicera</button>
+        <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-avbryt>Avbryt</button>
+      </p>
+    </form>
+
+    <form class="ad-form" data-ad-strykform hidden>
+      <label class="ad-form-rubrik" for="ad-skal">Varför läggs analysen inte i banken? <span class="meta">– frivilligt</span></label>
+      <textarea id="ad-skal" name="text" rows="3" maxlength="4000"></textarea>
+      <p class="ad-knappar">
+        <button type="submit" class="ad-knapp ad-knapp--fylld">Läggs inte i banken</button>
+        <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-avbryt>Avbryt</button>
+      </p>
+    </form>
+
+    <div class="ad-granskvy" data-ad-granskvy hidden>
+      <label class="ad-fokus">Vad vill du att granskningen tittar extra på? <span class="meta">– frivilligt</span><input data-ad-fokus maxlength="800" placeholder="t.ex. köpintervallet, eller om marginalen verkligen är normaliserad" /></label>
+      <p class="ad-knappar">
+        <button type="button" class="ad-knapp ad-knapp--fylld" data-ad-kor>Granska</button>
+        <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-avbryt>Avbryt</button>
+        <span class="meta liten">Tar en till tre minuter. Sparringpartnern läser texten, djupdykningen och dina röda och gröna markeringar.</span>
+      </p>
+    </div>
+    <div class="ad-form" data-ad-wordvy hidden>
+      <p class="ad-form-rubrik">Ladda ner som Word</p>
+      <p class="liten hjalp">
+        Filen får texten som den står på sidan – {a.aktuell.slag === 'utkast' ? 'utkastet' : 'min senaste sparade version'} – med rubrikerna, tabellerna, noterna som fotnoter och bilderna jag kryssar i.
+        Ska den till kollegorna följer analyshusens sidor inte med, eftersom det som lämnar sajten refererar dem med egna ord. Skriver jag om den i Word laddar jag upp den igen med <em>Ladda upp Word</em> och sparar den som en ny version – då ska alla bilder med.
+      </p>
+      <p class="ad-wordval liten">
+        <label><input type="radio" name="ad-wordsyfte" value="kollegor" checked /> Till kollegorna – utan analyshusens sidor</label>
+        <label><input type="radio" name="ad-wordsyfte" value="skriva" /> För att skriva om och ladda upp igen – alla bilder följer med</label>
+      </p>
+      <p class="ad-wordval liten">
+        <label><input type="checkbox" data-ad-wordfarg checked /> Med färgkoden – grön och röd text, som teckenformaten <em>Positivt</em> och <em>Negativt</em> i Word (behåll den om filen ska laddas upp igen)</label>
+      </p>
+      <ul class="ad-wordbilder liten" data-ad-wordbilder></ul>
+      <p class="ad-knappar">
+        <button type="button" class="ad-knapp ad-knapp--fylld" data-ad-wordkor>Ladda ner</button>
+        <button type="button" class="ad-knapp ad-knapp--tyst" data-ad-avbryt>Avbryt</button>
+      </p>
+    </div>
+    <div class="ad-nygranskning" data-ad-nygranskning hidden></div>
+  </section>
+  <script type="application/json" data-ad-underlag set:html={JSON.stringify(underlag).replace(/</g, '\\u003c')} />
+
+  {a.status === 'struken' && a.struken && <p class="ad-struken"><span class="sans tagg">Läggs inte i banken</span> {(a.struken.body ?? '').trim()}</p>}
+
+  {
+    g0 && (
+      <section class="ad-granskning ej-utskrift" id={g0.id}>
+        <h2>
+          Sparringpartnerns granskning <span class="meta">{kortArStockholm(g0.data.skriven)} kl. {klockslag(g0.data.skriven)}</span>
+        </h2>
+        <p class="sans">
+          {g0.data.dom && <span class:list={['tagg', DOM_TAGG[g0.data.dom]]}>{DOM_NAMN[g0.data.dom]}</span>}{' '}
+          <span class="meta" data-ad-galler data-nyckel={g0.data.nyckel ?? ''}>
+            {a.granskadNu ? 'Gäller texten som står nu.' : 'Analysen har ändrats sedan granskningen.'}
+          </span>
+          {g0.data.fokus && <span class="meta"> Fokus: {g0.data.fokus}.</span>}
+        </p>
+        <div class="prosa ad-gtext" set:html={g0.rendered?.html ?? ''} />
+        <p class="meta liten">Claudes ord, inte mina – {g0.data.modell}{g0.data.kostnad_usd != null && `, ${g0.data.kostnad_usd.toFixed(2).replace('.', ',')} USD`}.</p>
+      </section>
+    )
+  }
+
+  <!-- Markeringarna och PDF:en (sedan 18 november 2026): analysen som den står – min senaste version eller utkastet –
+       går att markera och ladda ner som PDF; PDF:en tar bara analysen och siffrorna överst (det andra är ej-utskrift). -->
+  <Markeringar sida={`/analysdatabank/${a.bolag}/`} titel={`Min analys: ${a.namn}`} bolag={[a.bolag]} />
+  <section class="ad-analysen">
+    <h2 class="ad-rubrik ej-utskrift">{a.aktuell.slag === 'utkast' ? 'Utkastet' : a.status === 'godkand' ? 'Den godkända analysen' : 'Min senaste version'}</h2>
+    {a.godkand && a.status !== 'godkand' && <p class="meta">I banken står versionen godkänd {kortAr(a.godkand.data.datum)} (<a href={url.dagbok(a.godkand.id)}>i dagboken</a>) tills en ny godkänns.</p>}
+    {
+      a.fargkod.pos + a.fargkod.neg > 0 && (
+        <p class="meta liten ad-fargkod sans">
+          <label><input type="checkbox" class="ej-utskrift" data-ad-fargkod checked /> Färgkoden:</label> <span class="fk-pos">{inriktning === 'salj' ? 'talar starkt för att äga' : 'talar starkt för caset'}</span> ({a.fargkod.pos}) · <span class="fk-neg">talar starkt emot</span> ({a.fargkod.neg})
+        </p>
+      )
+    }
+    <div class="prosa ad-text" data-ad-visning data-markera set:html={a.html} />
+  </section>
+
+  {
+    a.spar.length > 0 && (
+      <section class="ad-sparet ej-utskrift" id="sparet">
+        <h2 class="ad-rubrik">Spåret – mina röda och avgörande markeringar</h2>
+        <p class="meta liten sans">
+          Varje röd och varje avgörande (◆) markering om bolaget, äldst först: Sparringpartnerns svar och var analysen bemöter den.
+          {!harSpar && ' Utkastet är skrivet före spåret (prompt 1.3), så kopplingen till analysen saknas – nästa omgång har den.'}
+          {a.nyaEfterGodkannande.length > 0 && ` ${a.nyaEfterGodkannande.length} är gjorda efter godkännandet – analysen ska omprövas.`}
+        </p>
+        <ol class="ad-spar-lista">
+          {a.spar.map((r) => (
+            <li class:list={['ad-spar', `ad-spar--${r.m.farg}`]}>
+              <p class="ad-spar-citat">
+                {r.m.avgorande && <span class="ad-spar-avg">◆ </span>}
+                <a href={markeringHref(r.m)}>”{kortCitat(r.m.citat)}”</a>
+                {r.m.kommentar && <span class="ad-spar-kommentar"> – {r.m.kommentar}</span>}
+              </p>
+              <p class="ad-spar-status sans liten">
+                <span class="meta">{r.m.titel} · {r.m.skapad.slice(0, 10)}</span>{' '}
+                {r.svar ? (
+                  <a class="tagg" href={r.svar.url}>Sparringpartnern: {r.svar.status.replace('-', ' ')}</a>
+                ) : r.m.kommentar ? (
+                  <span class="tagg">Sparringpartnern: inget svar än</span>
+                ) : null}{' '}
+                {harSpar || r.bemott === 'ny' ? <span class:list={['tagg', BEMOTT_TAGG[r.bemott]]}>{BEMOTT[r.bemott]}{r.avsnitt && r.bemott === 'analysen' ? `: ${r.avsnitt}` : ''}</span> : null}
+                {r.hur && <span class="meta"> {r.hur}</span>}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
+
+  {
+    a.granskningar.length > 1 && (
+      <section class="ad-tidigare ej-utskrift">
+        <h2 class="ad-rubrik">Tidigare granskningar</h2>
+        {a.granskningar.slice(1).map((g) => (
+          <details id={g.id}>
+            <summary class="sans">
+              {kortArStockholm(g.data.skriven)} kl. {klockslag(g.data.skriven)} {g.data.dom && <span class:list={['tagg', DOM_TAGG[g.data.dom]]}>{DOM_NAMN[g.data.dom]}</span>}
+            </summary>
+            <div class="prosa ad-gtext" set:html={g.rendered?.html ?? ''} />
+          </details>
+        ))}
+      </section>
+    )
+  }
+
+  <section class="ad-historik ej-utskrift">
+    <h2 class="ad-rubrik">Historiken</h2>
+    <ul class="sans liten">
+      {historik.map((h) => (
+        <li>
+          <span class="meta">{DAG.format(h.tid)}</span> <strong>{h.slag}</strong>{h.text && ` – ${h.text}`}{h.tagg && <span class="tagg">{h.tagg}</span>}{h.href && <> · <a href={h.href}>visa</a></>}
+        </li>
+      ))}
+    </ul>
+    <p class="meta liten">Utkasten är Claudes ord och låsta; mina versioner och godkännandena står i dagboken ({DAGBOK_TYP.databank}) och ändras aldrig – en ändring blir en ny version.</p>
+  </section>
+
+  <script>
+    // Bilderna ur källorna med originalsida: sidan som i PDF:en, med texten (src/lib/kallbilder.ts).
+    import { startaKallbilder } from '../../lib/kallbilder';
+    const visning = document.querySelector<HTMLElement>('[data-ad-visning]');
+    if (visning) startaKallbilder(visning);
+  </script>
+  <script>
+    import { textnyckel } from '../../lib/textnyckel';
+    import { rakna, utanMarkorer } from '../../lib/fargkod';
+    const ruta = document.querySelector<HTMLElement>('[data-ad]');
+    if (ruta) {
+      const bolag = ruta.dataset.bolag!;
+      const namn = ruta.dataset.namn!;
+      const utkast = ruta.dataset.utkast!;
+      let aktuell = ruta.dataset.aktuell!;
+      const LAGRING = `noterat-analys-${bolag}`;
+      const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+      const $ = <T extends HTMLElement>(s: string) => ruta.querySelector<T>(s)!;
+      const status = $('[data-ad-status]');
+      const falt = $<HTMLTextAreaElement>('[data-ad-text]');
+      const original = falt.value;
+      const red = $('[data-ad-redigera]');
+      const godk = $<HTMLFormElement>('[data-ad-godkannform]');
+      const stryk = $<HTMLFormElement>('[data-ad-strykform]');
+      const gvy = $('[data-ad-granskvy]');
+      const ny = $('[data-ad-nygranskning]');
+      const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+      const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const las = (): { text: string; tid: string } | null => {
+        try {
+          return JSON.parse(localStorage.getItem(LAGRING) ?? 'null');
+        } catch {
+          return null;
+        }
+      };
+      const skrivLokalt = (text: string | null) => {
+        try {
+          if (text === null) localStorage.removeItem(LAGRING);
+          else localStorage.setItem(LAGRING, JSON.stringify({ text, tid: new Date().toISOString() }));
+        } catch {
+          /* privat läge */
+        }
+      };
+      // Det jag sparat som version efter bygget gäller tills sajten byggts om – här eller i anteckningsboken (fliken
+      // Analyser, src/lib/analysruta.ts), som läser och skriver samma kvittens.
+      const SPARAD = `noterat-analys-sparad-${bolag}`;
+      try {
+        const s = JSON.parse(localStorage.getItem(SPARAD) ?? 'null');
+        if (s && Date.parse(s.tid) > byggd) {
+          falt.value = s.text;
+          aktuell = s.id;
+          status.textContent = `Version sparad ${s.klockslag} – sidan visar den när sajten byggts om.`;
+        }
+      } catch {
+        /* inget */
+      }
+      const lokal = las();
+      if (lokal && lokal.text.trim() && lokal.text.trim() !== falt.value.trim()) $('[data-ad-lokal]').hidden = false;
+      const ord = () => {
+        const f = rakna(falt.value);
+        $('[data-ad-ord]').textContent = `${utanMarkorer(falt.value).split(/\s+/).filter(Boolean).length.toLocaleString('sv-SE')} ord${f.pos + f.neg ? ` · ${f.pos} gröna, ${f.neg} röda` : ''}${f.trasig ? ' · en färgmarkering är inte stängd' : ''}`;
+      };
+      const wvy = $('[data-ad-wordvy]');
+      const visa = (vad: 'red' | 'godk' | 'stryk' | 'gvy' | 'word' | null) => {
+        red.hidden = vad !== 'red' && !(vad === 'gvy' && !red.hidden);
+        godk.hidden = vad !== 'godk';
+        stryk.hidden = vad !== 'stryk';
+        gvy.hidden = vad !== 'gvy';
+        wvy.hidden = vad !== 'word';
+      };
+      // Word: listan över bilderna att ta med (analyshusens urkryssade), sedan filen ur texten som sidan visar.
+      const visning = document.querySelector<HTMLElement>('[data-ad-visning]');
+      $('[data-ad-word]').addEventListener('click', async () => {
+        const { bilderI } = await import('../../lib/wordexport');
+        const lista = $('[data-ad-wordbilder]');
+        const bilder = visning ? bilderI(visning) : [];
+        lista.innerHTML = bilder.length
+          ? bilder.map((b, i) => `<li><label><input type="checkbox" data-src="${esc(b.src)}" ${b.tredjePart ? '' : 'checked'} /> ${esc(b.text.slice(0, 140))}${b.text.length > 140 ? ' …' : ''}${b.tredjePart ? ' <span class="meta">– analyshusets sida</span>' : ''}</label></li>`).join('')
+          : '<li class="meta">Inga bilder i texten.</li>';
+        ruta.querySelector<HTMLInputElement>('input[name="ad-wordsyfte"]:checked')?.dispatchEvent(new Event('change'));
+        visa('word');
+      });
+      // Syftet sätter kryssen: till kollegorna utan analyshusens sidor, för att skriva om med alla bilder.
+      for (const r of ruta.querySelectorAll<HTMLInputElement>('input[name="ad-wordsyfte"]'))
+        r.addEventListener('change', () => {
+          const alla = r.value === 'skriva' && r.checked;
+          for (const box of ruta.querySelectorAll<HTMLInputElement>('[data-ad-wordbilder] input')) box.checked = alla || !box.closest('li')?.querySelector('.meta');
+        });
+      $('[data-ad-wordkor]').addEventListener('click', async () => {
+        if (!visning) return;
+        lasa(true);
+        status.textContent = 'Gör Word-filen …';
+        try {
+          const { analysTillWord } = await import('../../lib/wordexport');
+          const utan = new Set([...ruta.querySelectorAll<HTMLInputElement>('[data-ad-wordbilder] input:not(:checked)')].map((i) => i.dataset.src ?? ''));
+          const dag = idag();
+          const blob = await analysTillWord(visning, { titel: `${namn}: min analys`, rad: `${namn} · min analys · ${dag}`, utan, farg: document.querySelector<HTMLInputElement>('[data-ad-wordfarg]')?.checked ?? true });
+          const url = URL.createObjectURL(blob);
+          const l = Object.assign(document.createElement('a'), { href: url, download: `${namn.replace(/[\\/:*?"<>|]/g, '')}, min analys ${dag}.docx` });
+          document.body.append(l);
+          l.click();
+          l.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+          wvy.hidden = true;
+          status.textContent = 'Word-filen är nedladdad.';
+        } catch (e) {
+          status.textContent = `Word-filen gick inte att göra: ${(e as Error).message}`;
+        } finally {
+          lasa(false);
+        }
+      });
+      // Markeringen av om granskningen gäller texten i rutan.
+      const galler = document.querySelector<HTMLElement>('[data-ad-galler]');
+      const kollaGaller = () => {
+        if (!galler || !galler.dataset.nyckel) return;
+        galler.textContent = textnyckel(falt.value) === galler.dataset.nyckel ? 'Gäller texten som står nu.' : 'Analysen har ändrats sedan granskningen.';
+      };
+      let timer = 0;
+      falt.addEventListener('input', () => {
+        ord();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          skrivLokalt(falt.value.trim() === original.trim() ? null : falt.value);
+          kollaGaller();
+        }, 600);
+      });
+      $('[data-ad-skriv]').addEventListener('click', () => {
+        visa('red');
+        ord();
+        falt.focus();
+      });
+      $('[data-ad-aterstall]').addEventListener('click', () => {
+        const l = las();
+        if (l) falt.value = l.text;
+        $('[data-ad-lokal]').hidden = true;
+        visa('red');
+        ord();
+        kollaGaller();
+      });
+      $('[data-ad-slang]').addEventListener('click', () => {
+        skrivLokalt(null);
+        $('[data-ad-lokal]').hidden = true;
+      });
+      for (const b of ruta.querySelectorAll<HTMLButtonElement>('[data-ad-avbryt]'))
+        b.addEventListener('click', () => {
+          if (b.closest('[data-ad-redigera]')) red.hidden = true;
+          else visa(red.hidden ? null : 'red');
+          status.textContent = '';
+        });
+      const posta = async (kropp: Record<string, unknown>) => {
+        const r = await fetch('/api/dagbok', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(kropp) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+        return j as { id: string; klockslag: string };
+      };
+      const lasa = (pa: boolean) => {
+        for (const b of ruta.querySelectorAll<HTMLButtonElement>('button')) b.disabled = pa;
+      };
+      const kvittera = () => {
+        try {
+          const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}');
+          k[`analys:${bolag}`] = new Date().toISOString();
+          localStorage.setItem('noterat-klart', JSON.stringify(k));
+        } catch {
+          /* inget */
+        }
+      };
+      $('[data-ad-spara]').addEventListener('click', async () => {
+        const text = falt.value.trim();
+        if (text.length < 200) {
+          status.textContent = 'Analysen är för kort för att sparas som version.';
+          return;
+        }
+        lasa(true);
+        status.textContent = 'Sparar versionen …';
+        try {
+          const j = await posta({ typ: 'databank', datum: idag(), bolag: [bolag], avser: utkast, besked: 'version', titel: namn, text });
+          aktuell = j.id;
+          skrivLokalt(null);
+          try {
+            localStorage.setItem(SPARAD, JSON.stringify({ text, id: j.id, klockslag: j.klockslag, tid: new Date().toISOString() }));
+          } catch {
+            /* inget */
+          }
+          status.textContent = `Version sparad kl. ${j.klockslag}. Granska den, eller godkänn när du är nöjd.`;
+          kvittera();
+        } catch (e) {
+          status.textContent = `Gick inte att spara: ${(e as Error).message}`;
+        } finally {
+          lasa(false);
+        }
+      });
+      // Granskningen: det som står i rutan, sparat eller inte.
+      for (const b of ruta.querySelectorAll<HTMLButtonElement>('[data-ad-granska]')) b.addEventListener('click', () => visa('gvy'));
+      /** Markdown → enkel HTML för den nya granskningen: rubriker, listor, fet och kursiv. */
+      const html = (md: string) => {
+        const inl = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<em>$2</em>');
+        const ut: string[] = [];
+        const rader = md.split('\n');
+        let i = 0;
+        while (i < rader.length) {
+          const r = rader[i];
+          const h = /^(#{1,4})\s+(.*)$/.exec(r);
+          if (h) {
+            ut.push(`<h3>${inl(h[2])}</h3>`);
+            i++;
+            continue;
+          }
+          if (/^\s*([-*]|\d+\.)\s+/.test(r)) {
+            const num = /^\s*\d+\./.test(r);
+            const lista: string[] = [];
+            while (i < rader.length && /^\s*([-*]|\d+\.)\s+/.test(rader[i])) {
+              lista.push(`<li>${inl(rader[i].replace(/^\s*(?:[-*]|\d+\.)\s+/, ''))}</li>`);
+              i++;
+            }
+            ut.push(num ? `<ol>${lista.join('')}</ol>` : `<ul>${lista.join('')}</ul>`);
+            continue;
+          }
+          if (r.trim()) ut.push(`<p>${inl(r)}</p>`);
+          i++;
+        }
+        return ut.join('');
+      };
+      const DOM: Record<string, string> = { redo: 'Redo att godkänna', nastan: 'Nästan – några frågor kvar', inte: 'Inte än' };
+      $('[data-ad-kor]').addEventListener('click', async () => {
+        const text = falt.value.trim();
+        const underlag = JSON.parse(document.querySelector('[data-ad-underlag]')?.textContent ?? '{}');
+        const fokus = $<HTMLInputElement>('[data-ad-fokus]').value.trim();
+        const sparad = text === original.trim() || (() => {
+          try {
+            return JSON.parse(localStorage.getItem(SPARAD) ?? 'null')?.text === text;
+          } catch {
+            return false;
+          }
+        })();
+        lasa(true);
+        gvy.hidden = true;
+        const start = Date.now();
+        const tick = window.setInterval(() => (status.textContent = `Sparringpartnern granskar … ${Math.round((Date.now() - start) / 1000)} s`), 1000);
+        try {
+          const r = await fetch('/api/analysgranskning', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ bolag, namn, utkast, granskad: sparad ? aktuell : 'osparad', nyckel: textnyckel(text), text, fokus, underlag }),
+          });
+          const t = await r.text();
+          const j = JSON.parse(t.trim() || '{}');
+          if (!r.ok || j.fel) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+          ny.innerHTML = `<h2>Sparringpartnerns granskning <span class="meta">nu</span></h2><p class="sans">${j.dom ? `<span class="tagg">${esc(DOM[j.dom] ?? j.dom)}</span> ` : ''}<span class="meta">Gäller texten i rutan${sparad ? '' : ' – som inte sparats som version'}.</span></p><div class="prosa">${html(j.text)}</div><p class="meta liten">${esc(j.varning ?? 'Sparad – den står på sidan när sajten byggts om.')}${j.kostnad?.usd != null ? ` ${j.kostnad.usd.toFixed(2).replace('.', ',')} USD.` : ''}</p>`;
+          ny.hidden = false;
+          ny.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          status.textContent = 'Granskningen är klar.';
+          kvittera();
+        } catch (e) {
+          status.textContent = `Granskningen gick inte: ${(e as Error).message}`;
+        } finally {
+          window.clearInterval(tick);
+          lasa(false);
+        }
+      });
+      // Ladda upp Word: filen blir Markdown i rutan Skriv om (src/lib/wordimport.ts) – nya bilder sparas som dagbokens bilder.
+      const wordfil = $<HTMLInputElement>('[data-ad-wordfil]');
+      $('[data-ad-wordupp]').addEventListener('click', () => wordfil.click());
+      wordfil.addEventListener('change', async () => {
+        const fil = wordfil.files?.[0];
+        wordfil.value = '';
+        if (!fil) return;
+        lasa(true);
+        status.textContent = `Läser ${fil.name} …`;
+        try {
+          const { wordTillMarkdown } = await import('../../lib/wordimport');
+          const alt = new Map([...(visning?.querySelectorAll<HTMLImageElement>('img') ?? [])].map((i) => [i.getAttribute('src') ?? '', i.alt]));
+          const r = await wordTillMarkdown(fil, {
+            altFor: (src) => alt.get(src) ?? 'Bild',
+            laddaUpp: async (data) => {
+              const svar = await fetch('/api/bild', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ data }) });
+              const j = await svar.json().catch(() => ({}));
+              if (!svar.ok || !j.sokvag) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+              return j.sokvag as string;
+            },
+          });
+          if (r.text.trim().length < 200) throw new Error('filen innehåller nästan ingen text.');
+          falt.value = r.text;
+          skrivLokalt(r.text);
+          visa('red');
+          ord();
+          kollaGaller();
+          const bilder = [r.kandaBilder ? `${r.kandaBilder} bilder från sajten` : '', r.nyaBilder ? `${r.nyaBilder} nya bilder sparade` : ''].filter(Boolean).join(', ');
+          status.textContent = `Inläst ur Word${bilder ? ` (${bilder})` : ''}. Titta igenom texten och tryck Spara version.${r.varningar.length ? ` Obs: ${r.varningar.slice(0, 3).join(' ')}` : ''}`;
+        } catch (e) {
+          status.textContent = `Word-filen gick inte att läsa: ${(e as Error).message}`;
+        } finally {
+          lasa(false);
+        }
+      });
+      $('[data-ad-godkann]').addEventListener('click', () => visa('godk'));
+      ruta.querySelector('[data-ad-stryk]')?.addEventListener('click', () => visa('stryk'));
+      godk.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = new FormData(godk);
+        const text = falt.value.trim();
+        if (text.length < 200) {
+          status.textContent = 'Analysen saknas eller är för kort.';
+          return;
+        }
+        if (!f.get('overtygelse') || !f.get('risk_reward')) {
+          status.textContent = 'Sätt övertygelse och risk/reward (1–5).';
+          return;
+        }
+        lasa(true);
+        status.textContent = 'Godkänner …';
+        try {
+          const kropp = {
+            typ: 'databank',
+            datum: idag(),
+            bolag: [bolag],
+            avser: utkast,
+            besked: 'godkand',
+            titel: namn,
+            text,
+            malkurs: f.get('malkurs'),
+            valuta: String(f.get('valuta') ?? '').toUpperCase(),
+            kop_lag: f.get('kop_lag'),
+            kop_hog: f.get('kop_hog'),
+            overtygelse: Number(f.get('overtygelse')),
+            risk_reward: Number(f.get('risk_reward')),
+          };
+          const j = await posta(kropp);
+          let mal = '';
+          if (f.get('som_malkurs')) {
+            try {
+              await posta({ typ: 'malkurs', datum: idag(), bolag: [bolag], malkurs: kropp.malkurs, valuta: kropp.valuta, text: `Riktkursen i min godkända analys i Analysdatabanken (/analysdatabank/${bolag}/).` });
+              mal = ' Riktkursen är bolagets målkurs.';
+            } catch (err) {
+              mal = ` Målkursen gick inte att spara: ${(err as Error).message}`;
+            }
+          }
+          skrivLokalt(null);
+          godk.hidden = true;
+          red.hidden = true;
+          status.textContent = `Godkänd kl. ${j.klockslag} – analysen står i banken när sajten byggts om.${mal}`;
+          kvittera();
+        } catch (err) {
+          status.textContent = `Gick inte att godkänna: ${(err as Error).message}`;
+        } finally {
+          lasa(false);
+        }
+      });
+      stryk.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        lasa(true);
+        try {
+          const skal = String(new FormData(stryk).get('text') ?? '').trim();
+          const j = await posta({ typ: 'databank', datum: idag(), bolag: [bolag], avser: utkast, besked: 'struken', titel: namn, ...(skal ? { text: skal } : {}) });
+          stryk.hidden = true;
+          status.textContent = `Sparat kl. ${j.klockslag} – analysen läggs inte i banken.`;
+          kvittera();
+        } catch (err) {
+          status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+        } finally {
+          lasa(false);
+        }
+      });
+    }
+  </script>
+</Base>
+
+<style>
+  .tillbaka {
+    margin-bottom: 0.2rem;
+    font-size: 0.86rem;
+  }
+  .ad-steg {
+    display: flex;
+    gap: 0;
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 10px;
+    counter-reset: steg;
+  }
+  .ad-steg li {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 10px;
+    border-top: 3px solid var(--line-strong);
+    font-size: 0.84rem;
+  }
+  .ad-steg li.klar {
+    border-top-color: var(--massing);
+  }
+  .ad-steg-namn {
+    font-weight: 600;
+  }
+  .ad-tal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    margin: 6px 0 4px;
+    font-size: 0.9rem;
+  }
+  .ad-tal dt {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .ad-tal dd {
+    margin: 0;
+  }
+  .ad-nasta {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--gron);
+    background: var(--paper);
+    font-size: 0.92rem;
+  }
+  .ad-attkolla {
+    border-left-color: var(--massing);
+  }
+  .ad-attkolla ul {
+    margin: 6px 0 0;
+    padding-left: 20px;
+  }
+  .ad-lankar {
+    margin: 6px 0 14px;
+    font-size: 0.86rem;
+  }
+  .ad-arbete {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 10px 14px;
+    margin: 0 0 22px;
+  }
+  .ad-knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 4px 0;
+  }
+  .ad-knapp {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  a.ad-knapp {
+    display: inline-block;
+    text-decoration: none;
+  }
+  .ad-knapp--fylld {
+    background: var(--massing);
+    border-color: var(--massing);
+    color: #fff;
+  }
+  .ad-knapp--tyst {
+    border-color: transparent;
+    color: var(--ink-3);
+  }
+  .ad-knapp:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .ad-redigera textarea {
+    width: 100%;
+    min-height: 60vh;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 0.86rem;
+    line-height: 1.5;
+    padding: 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--bg, #fff);
+    color: var(--ink);
+  }
+  .ad-form {
+    margin: 10px 0 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .ad-form-rubrik {
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .ad-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin: 8px 0;
+  }
+  .ad-rad label,
+  .ad-fokus {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.82rem;
+    gap: 2px;
+  }
+  .ad-fokus {
+    margin: 8px 0;
+  }
+  .ad-rad input {
+    width: 8rem;
+  }
+  .ad-rad input[name='valuta'] {
+    width: 4.5rem;
+  }
+  .ad-fokus input {
+    width: 100%;
+  }
+  .ad-matare {
+    border: 0;
+    padding: 0;
+    margin: 8px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .ad-matare legend {
+    font-size: 0.82rem;
+    margin-bottom: 4px;
+  }
+  .ad-wordval {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 6px 0;
+  }
+  .ad-wordbilder {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0;
+  }
+  .ad-wordbilder li {
+    margin: 3px 0;
+  }
+  .ad-kryss {
+    display: block;
+    margin: 8px 0;
+    font-size: 0.86rem;
+  }
+  .ad-form textarea {
+    width: 100%;
+  }
+  .ad-nygranskning,
+  .ad-granskning {
+    margin: 0 0 26px;
+    padding: 12px 16px;
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--rod, #b4462b);
+    border-radius: 4px;
+  }
+  .ad-nygranskning :global(h2),
+  .ad-granskning h2 {
+    font-size: 1.1rem;
+    margin-top: 0;
+  }
+  .ad-gtext :global(h2),
+  .ad-nygranskning :global(h3) {
+    font-size: 0.98rem;
+    margin: 1.1rem 0 0.3rem;
+  }
+  .ad-rubrik {
+    font-family: var(--sans);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .ad-text :global(table) {
+    font-size: 0.86rem;
+  }
+  /* Bilderna: hela bredden på vit botten, bildtexten kursiv under i mindre stil; ett tryck förstorar (Base.astro). En
+     sida med originalsida står i en ram (.kallbild) med texten att markera, och ⤢ förstorar den (src/lib/kallbilder.ts). */
+  .ad-text :global(p:has(> img, > .kallbild)) {
+    margin: 1.5rem 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .ad-text :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 0.5rem;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+  .ad-text :global(.kallbild > img) {
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ad-text :global(.kallbild--original > img) {
+    cursor: auto;
+  }
+  /* Färgkoden ({+ … +} och {- … -} i texten, src/lib/fargkod.ts): grönt för det som talar starkt för caset, rött för
+     det som talar starkt emot – för snabbläsning. Rutan släcker färgerna. */
+  .ad-analysen :global(.fk-pos) {
+    color: #22673f;
+  }
+  .ad-analysen :global(.fk-neg) {
+    color: #a8321f;
+  }
+  .ad-analysen:has([data-ad-fargkod]:not(:checked)) :global(.fk-pos),
+  .ad-analysen:has([data-ad-fargkod]:not(:checked)) :global(.fk-neg) {
+    color: inherit;
+  }
+  .ad-fargkod label {
+    cursor: pointer;
+  }
+  .ad-sparet {
+    margin: 2rem 0;
+  }
+  .ad-spar-lista {
+    padding-left: 1.2em;
+  }
+  .ad-spar {
+    margin: 0 0 12px;
+    padding-left: 8px;
+    border-left: 3px solid var(--line);
+  }
+  .ad-spar--rod {
+    border-left-color: #dc4a3a;
+  }
+  .ad-spar--gron {
+    border-left-color: #4aa762;
+  }
+  .ad-spar--gul {
+    border-left-color: #f5c518;
+  }
+  .ad-spar-citat {
+    margin: 0;
+  }
+  .ad-spar-avg {
+    color: #2b2a6b;
+    font-weight: 700;
+  }
+  .ad-spar-kommentar {
+    font-style: italic;
+  }
+  .ad-spar-status {
+    margin: 2px 0 0;
+  }
+  .ad-tidigare details {
+    margin: 6px 0;
+  }
+  .ad-historik ul {
+    padding-left: 1.1em;
+  }
+  .ad-historik .tagg {
+    margin-left: 6px;
+  }
+  .ad-struken {
+    margin: 0 0 20px;
+  }
+  .ad-lokal {
+    margin: 4px 0;
+  }
+  @media (max-width: 640px) {
+    .ad-steg {
+      flex-wrap: wrap;
+    }
+    .ad-steg li {
+      flex-basis: 50%;
+    }
+  }
+</style>

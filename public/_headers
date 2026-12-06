@@ -1,0 +1,29 @@
+/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/_astro/*
+  Cache-Control: private, max-age=31536000, immutable
+
+# AI-analysernas interaktiva versioner (ai-analyser/_om-ai-analyser.md): Claudes artefakter körs alltid spärrade – egen,
+# tom origin (sandbox utan allow-same-origin), så att skriptet aldrig når inloggningen, dagboken eller /api/; inga
+# anrop ut (connect-src 'none'); bara inbäddade i sajtens egen sida (frame-ancestors 'self'). Länkarna öppnas i en ny flik.
+/ai-analyser/:id/interaktiv.html
+  Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  Cache-Control: private, no-cache
+
+# De interaktiva delarna i texten: samma spärr, utan typsnitt utifrån. En sida laddar filen en gång per del, så den får
+# ligga kvar i webbläsaren en stund (den ändras aldrig – en ny version blir en ny fil).
+/ai-analyser/:id/delar.html
+  Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  Cache-Control: private, max-age=3600
+
+# Delningslänkarna till one-pagers (onepager/delat.yaml): det enda på sajten som går att läsa utan inloggning. Aldrig
+# i sökmotorer eller mellanlager, och den som följer en länk i PDF:en lämnar ingen adress efter sig.
+/delat/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+  Cache-Control: private, no-store

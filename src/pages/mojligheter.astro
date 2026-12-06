@@ -1,0 +1,717 @@
+---
+// Möjligheter: Möjlighetstavlan – innehaven per portfölj, och kandidaterna, rangordnade efter omvärderingen: förväntad
+// avkastning per år = avkastningskravet (kravet på eget kapital ur WACC) + omvärderingen (kursen mot målkursen). Räknat
+// i src/lib/mojligheter.ts ur målkurserna, kurserna, nyckeltalen, Portföljkonstruktion och mojligheter/regler.yaml.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import MalkursKnapp from '../components/MalkursKnapp.astro';
+import { url, kort, kortAr } from '../lib/data';
+import { kursText } from '../lib/kurser';
+import { konstruktion } from '../lib/konstruktion';
+import { tavla, type Mojlighet } from '../lib/mojligheter';
+import { malkursKalla } from '../lib/oversyn';
+import { simuleras } from '../lib/simulering';
+
+const T = await tavla();
+// Bara PA och PA-Mini simuleras på sajten – Globalfond i Excel sedan 4 december 2026 (simulering/regler.yaml).
+const simulerad = await simuleras();
+const R = T.regler;
+const K = await konstruktion();
+const korgNamn = (k: string | null) => (k ? (K.namn.korgar.get(k) ?? k) : null);
+
+/** Procent per år: "8,4 %", med riktigt minustecken (tecken = true ger plus också). */
+const proc = (x: number | null | undefined, tecken = false) =>
+  x == null ? '–' : `${x < 0 ? '−' : tecken && x > 0 ? '+' : ''}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+const helt = (x: number) => `${x.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} %`;
+
+// Staplarna: samma skala på hela sidan, så att raderna går att jämföra mellan portföljerna.
+const { min, max } = T.skala;
+const x = (v: number) => ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
+type Del = { fran: number; till: number; slag: 'tillvaxt' | 'omvardering'; titel: string; standard: boolean };
+/** Kravet satt direkt (inte ur WACC): delen ritas randig och titeln säger varför. */
+const kravText = (m: Mojlighet) => (m.kravKalla.typ === 'wacc' ? `ur WACC ${helt(R.wacc)}, D/V ${Math.round(m.kravKalla.dv * 100)} %` : `satt direkt – ${m.kravKalla.skal}`);
+function delar(m: Mojlighet): Del[] {
+  const ut: Del[] = [];
+  const o = m.omvardering ?? 0;
+  // Kravet från noll; omvärderingen läggs på efter kravet, åt höger om den är positiv och tillbaka åt vänster om den
+  // är negativ – så att stapeln slutar på den förväntade avkastningen.
+  ut.push({ fran: Math.min(0, m.krav), till: Math.max(0, m.krav), slag: 'tillvaxt', titel: `Avkastningskrav ${proc(m.krav)} per år (${kravText(m)})`, standard: m.kravKalla.typ === 'direkt' });
+  if (o > 0) ut.push({ fran: m.krav, till: m.krav + o, slag: 'omvardering', titel: `Omvärdering ${proc(o, true)} per år`, standard: false });
+  else if (o < 0) ut.push({ fran: m.krav + o, till: m.krav, slag: 'omvardering', titel: `Omvärdering ${proc(o, true)} per år`, standard: false });
+  return ut;
+}
+const stil = (d: Del) => `left:${x(d.fran).toFixed(2)}%;width:${Math.max(0.6, x(d.till) - x(d.fran)).toFixed(2)}%`;
+const noll = x(0);
+// Skalans streck under staplarna: var femte procent.
+const streck: number[] = [];
+for (let v = min; v <= max + 1e-9; v += max - min > 40 ? 10 : 5) streck.push(v);
+
+// Målkursen och var den kommer ifrån; pennan ✎ bredvid sätter en ny direkt (MalkursKnapp.astro).
+const kallaText = (m: Mojlighet) => (m.malkurs ? `(${malkursKalla(m.malkurs)} ${kort(m.malkurs.datum)})` : '');
+const mkFor = (m: Mojlighet) =>
+  m.malkurs ? { kurs: m.malkurs.kurs, valuta: m.malkurs.valuta, lag: m.malkurs.lag, hog: m.malkurs.hog, metod: m.malkurs.metod } : null;
+const ntText = (m: Mojlighet) => {
+  const n = m.nyckeltal;
+  if (!n) return null;
+  const d: string[] = [];
+  if (n.omsattning != null) d.push(`omsättning ${proc(n.omsattning, true)}`);
+  if (n.direkt != null) d.push(`direktavkastning ${proc(n.direkt)}`);
+  if (n.roe != null) d.push(`ROE ${proc(n.roe)}`);
+  return d.length ? `Rapporterat, R12${n.period ? ` (${n.period.replace(/^R12 t\.o\.m\.\s*/, 't.o.m. ')})` : ''}: ${d.join(', ')}` : null;
+};
+const ko = (pf: string) => url.skriv({ typ: 'bedomning', ko: '1', alla: '1', kopf: pf });
+
+// För "Pröva en idé": varje portföljs omvärdering per innehav, sjunkande, och det sämsta innehavet.
+const ideData = JSON.stringify({
+  horisont: R.horisont,
+  malkursen: R.malkursen,
+  wacc: R.wacc,
+  laneranta: R.laneranta,
+  skatt: R.skatt,
+  portfoljer: T.portfoljer.map((p) => ({ id: p.id, namn: p.namn, varden: p.rader.map((r) => Math.round(r.omvardering! * 10) / 10), samsta: p.samsta ? { namn: p.samsta.namn, omvardering: Math.round(p.samsta.omvardering! * 10) / 10 } : null })),
+});
+---
+<Base titel="Möjligheter" aktiv="mojligheter" bred portfoljval="filter">
+  <p class="sans tillbaka"><a href="/portfoljkonstruktion/">Portföljkonstruktion</a></p>
+  <h1>Möjligheter</h1>
+  <SaRaknas>
+    <p>
+    Förväntad avkastning per år de kommande {R.horisont} åren = <strong>avkastningskravet</strong> (kravet på eget kapital ur WACC {helt(R.wacc)} och bolagets
+    skuld – det du tjänar när kursen står på värdet) + <strong>omvärderingen</strong> (att kursen går mot värdet per aktie i dag, målkursen, utslaget på {R.horisont}&nbsp;år).
+    Innehaven rangordnas efter omvärderingen – avkastningen utöver bolagets eget krav – så att skulden inte lyfter ett bolag. Inga sannolikheter – siffrorna är dina basfall.
+  </p>
+  </SaRaknas>
+
+  <nav class="hopp sans" aria-label="Portföljerna">
+    {T.portfoljer.map((p) => <a href={`#${p.id}`}>{p.namn}</a>)}
+    {T.kandidater.length + T.kandidaterUtan.length > 0 && <a href="#kandidater">Kandidater</a>}
+    <a href="#prova">Pröva en idé</a>
+  </nav>
+
+  <p class="forklaring sans" aria-hidden="true">
+    <span class="nyckel nyckel--tillvaxt" /> Avkastningskrav (randigt: satt direkt) <span class="nyckel nyckel--omvardering" /> Omvärdering <span class="nyckel nyckel--total" /> Förväntad avkastning per år
+  </p>
+
+  {
+    T.portfoljer.map((p) => {
+      const ribba = Math.max(0, p.samsta?.omvardering ?? -Infinity);
+      return (
+        <section class="sektion tavla" id={p.id} data-portfolj={p.id}>
+          <div class="sektion-huvud">
+            <h2>{p.namn}</h2>
+            <span class="antal">
+              {p.rader.length} innehav{T.senasteKurs && ` · kurser ${kortAr(T.senasteKurs)}`}
+              {simulerad(p.id) && (
+                <>
+                  {' · '}
+                  <a href={`/portfoljsimulering/?portfolj=${p.id}#malvikter`}>Pröva i simuleringen →</a>
+                </>
+              )}
+            </span>
+          </div>
+          <div class="nycklar sans">
+            <div class="nyckeltal">
+              <span class="tal">{proc(p.viktad)}</span>
+              <span class="etikett">förväntad avkastning per år, viktad</span>
+              <span class="under">krav {proc(p.viktadKrav)} + omvärdering {proc(p.viktadOmv, true)}</span>
+            </div>
+            <div class="nyckeltal">
+              <span class="tal">{proc(ribba, true)}</span>
+              <span class="etikett">ribban för en ny idé – omvärdering per år över kravet</span>
+              <span class="under">
+                {p.samsta ? (
+                  <>
+                    sämsta innehavet med målkurs: <a href={`#${p.id}-${p.samsta.id}`}>{p.samsta.namn}</a> ({proc(p.samsta.omvardering, true)}) – och minst noll
+                  </>
+                ) : (
+                  <>noll – inget innehav har målkurs än</>
+                )}
+              </span>
+            </div>
+            <div class="nyckeltal">
+              <span class="tal">
+                {p.egnaMalkurs} av {p.rader.length + p.utanKurs.length}
+              </span>
+              <span class="etikett">med målkurs</span>
+              {p.egnaVikt != null && <span class="under">{Math.round(p.egnaVikt * 100)} % av vikten</span>}
+            </div>
+          </div>
+          {p.utanKurs.length > 0 && (
+            <p class="uppmaning sans">
+              Utan målkurs räknas ingen omvärdering, och innehavet står inte på tavlan. <a href={ko(p.id)}>Gå igenom innehaven i bedömningskön →</a>
+            </p>
+          )}
+          {p.rho !== null && (
+            <p class="meta">
+              Vikt mot omvärdering (innehaven med målkurs): rangkorrelation {p.rho.toLocaleString('sv-SE', { maximumFractionDigits: 2 })} –{' '}
+              {p.rho > 0.3 ? 'de största innehaven är också de med störst omvärdering.' : p.rho < -0.1 ? 'de största innehaven har mindre omvärdering kvar än de mindre.' : 'vikterna hänger knappt ihop med omvärderingen.'}
+            </p>
+          )}
+
+          <ol class="rader">
+            {p.rader.map((m, i) => (
+              <li class="rad" id={`${p.id}-${m.id}`}>
+                <span class="plats sans">{i + 1}</span>
+                <div class="vem">
+                  <a class="namn" href={url.bolag(m.id)}>
+                    {m.namn}
+                  </a>
+                  {korgNamn(m.korg) && <span class="tagg">{korgNamn(m.korg)}</span>}
+                  {m.flagga === 'under' && (
+                    <span class="tagg tagg--varning" title="Kursen över din målkurs: förväntad avkastning under bolagets avkastningskrav">
+                      Under kravet
+                    </span>
+                  )}
+                  {m.flagga === 'oka' && (
+                    <span class="tagg tagg--ljus" title="Omvärdering minst fyra procentenheter per år och under målvikten i Portföljkonstruktion">
+                      Under målvikt
+                    </span>
+                  )}
+                </div>
+                <span class:list={['total', 'siffra', { svag: m.omvardering! < 0 }]}>{proc(m.forvantad)}</span>
+                <div class="stapel" role="img" aria-label={`Avkastningskrav ${proc(m.krav)}, omvärdering ${proc(m.omvardering ?? 0)}, förväntad avkastning ${proc(m.forvantad)} per år`}>
+                  <span class="noll" style={`left:${noll.toFixed(2)}%`} />
+                  {delar(m).map((dl) => (
+                    <span class:list={['del', `del--${dl.slag}`, { 'del--standard': dl.standard }]} style={stil(dl)} title={dl.titel} />
+                  ))}
+                  <span class="markor" style={`left:${x(m.forvantad!).toFixed(2)}%`} title={`Förväntad avkastning ${proc(m.forvantad)} per år`} />
+                </div>
+                <p class="delar sans">
+                  <span>
+                    Avkastningskrav <strong>{proc(m.krav)}</strong> <span class:list={['kalla', { standard: m.kravKalla.typ === 'direkt' }]}>{kravText(m)}</span>
+                  </span>
+                  <span>
+                    Omvärdering <strong>{m.omvardering == null ? '–' : proc(m.omvardering, true)}</strong>{' '}
+                    {m.malkurs && m.kurs ? (
+                      <span class="kalla">
+                        {kursText(m.kurs)} →{' '}
+                        <a href={m.malkurs.href}>
+                          <span data-mk-visa="mal" data-mk-bolag={m.id}>{kursText({ kurs: m.malkurs.kurs, valuta: m.malkurs.valuta })}</span>{' '}
+                          <span data-mk-visa="kalla" data-mk-bolag={m.id}>{kallaText(m)}</span>
+                        </a>
+                        ,{' '}
+                        <span data-mk-visa="upp" data-mk-bolag={m.id} data-mk-kurs={m.kurs.kurs} data-mk-kursvaluta={m.kurs.valuta}>
+                          {proc(m.uppsida, true)}
+                        </span>
+                      </span>
+                    ) : (
+                      <>
+                        <span class="kalla standard" data-mk-visa="dold" data-mk-bolag={m.id}>ingen målkurs</span>
+                        <span class="kalla" data-mk-visa="visa" data-mk-bolag={m.id} hidden>
+                          {m.kurs && `${kursText(m.kurs)} → `}
+                          <span data-mk-visa="mal" data-mk-bolag={m.id} />,{' '}
+                          <span data-mk-visa="upp" data-mk-bolag={m.id} data-mk-kurs={m.kurs?.kurs} data-mk-kursvaluta={m.kurs?.valuta} />
+                        </span>
+                      </>
+                    )}
+                    <MalkursKnapp bolag={m.id} namn={m.namn} kurs={m.kurs} malkurs={mkFor(m)} />
+                  </span>
+                </p>
+                <p class="vikt sans">
+                  {m.vikt != null && <span>vikt {helt(Math.round(m.vikt * 10) / 10)}</span>}
+                  {m.malvikt != null && <span>målvikt {helt(Math.round(m.malvikt * 10) / 10)}</span>}
+                  {m.overtygelse != null && <span>övertygelse {m.overtygelse}</span>}
+                  {m.riskReward != null && <span>risk/reward {m.riskReward}</span>}
+                  <a class="radknapp radknapp--kontur" href={m.skriv}>
+                    Ändra målkursen
+                  </a>
+                </p>
+              </li>
+            ))}
+            <li class="rad rad--skala" aria-hidden="true">
+              <div class="skala sans">
+                {streck.map((v) => (
+                  <span style={`left:${x(v).toFixed(2)}%`}>{v.toLocaleString('sv-SE')} %</span>
+                ))}
+              </div>
+            </li>
+          </ol>
+          {p.utanKurs.length > 0 && (
+            <p class="meta">
+              Utan målkurs eller kurs (räknas inte):{' '}
+              {p.utanKurs.map((m, j) => (
+                <>
+                  {j > 0 && ', '}
+                  <a href={m.skriv}>{m.namn}</a>
+                </>
+              ))}
+              .
+            </p>
+          )}
+        </section>
+      );
+    })
+  }
+
+  {
+    T.kandidater.length + T.kandidaterUtan.length > 0 && (
+      <section class="sektion tavla" id="kandidater">
+        <div class="sektion-huvud">
+          <h2>Kandidater</h2>
+          <span class="antal">analyslistan och sålda innehav som följs</span>
+        </div>
+        <p class="meta">
+          Bolag du tittar på eller har sålt, räknade på samma sätt när de har en målkurs. Slår en kandidat ribban i en portfölj – omvärderingen – är den
+          värd en djupanalys – räkna på resten under <a href="#prova">Pröva en idé</a>.
+        </p>
+        {T.kandidater.length > 0 && (
+          <ol class="rader">
+            {T.kandidater.map((m) => (
+              <li class="rad" id={`kandidat-${m.id}`}>
+                <span class="plats sans">·</span>
+                <div class="vem">
+                  <a class="namn" href={url.bolag(m.id)}>
+                    {m.namn}
+                  </a>
+                  <span class="tagg tagg--massing">{m.kandidat}</span>
+                  {m.ags.map((pf) => (
+                    <PortfoljMarke portfolj={pf} />
+                  ))}
+                  <a
+                    class="meta prova-sim"
+                    href={`/portfoljsimulering/?${(() => {
+                      // Ägs bolaget redan i en portfölj prövas det i den andra; annars i den portfölj som är vald.
+                      const annan = m.ags.length ? T.portfoljer.map((p) => p.id).filter(simulerad).find((pf) => !m.ags.includes(pf)) : undefined;
+                      return annan ? `portfolj=${annan}&` : '';
+                    })()}lagg=${encodeURIComponent(m.id)}#malvikter`}
+                    title="Lägger bolaget i simuleringen – i portföljen där det inte redan ägs, annars den som är vald"
+                  >
+                    pröva i simuleringen
+                  </a>
+                </div>
+                <span class:list={['total', 'siffra', { svag: m.omvardering! < 0 }]}>{proc(m.forvantad)}</span>
+                <div class="stapel" role="img" aria-label={`Förväntad avkastning ${proc(m.forvantad)} per år`}>
+                  <span class="noll" style={`left:${noll.toFixed(2)}%`} />
+                  {delar(m).map((dl) => (
+                    <span class:list={['del', `del--${dl.slag}`, { 'del--standard': dl.standard }]} style={stil(dl)} title={dl.titel} />
+                  ))}
+                  <span class="markor" style={`left:${x(m.forvantad!).toFixed(2)}%`} title={`Förväntad avkastning ${proc(m.forvantad)} per år`} />
+                </div>
+                <p class="delar sans">
+                  <span>
+                    Avkastningskrav <strong>{proc(m.krav)}</strong> <span class:list={['kalla', { standard: m.kravKalla.typ === 'direkt' }]}>{kravText(m)}</span>
+                  </span>
+                  <span>
+                    Omvärdering <strong>{m.omvardering == null ? '–' : proc(m.omvardering, true)}</strong>{' '}
+                    {m.malkurs && m.kurs ? (
+                      <span class="kalla">
+                        {kursText(m.kurs)} →{' '}
+                        <a href={m.malkurs.href}>
+                          <span data-mk-visa="mal" data-mk-bolag={m.id}>{kursText({ kurs: m.malkurs.kurs, valuta: m.malkurs.valuta })}</span>{' '}
+                          <span data-mk-visa="kalla" data-mk-bolag={m.id}>{kallaText(m)}</span>
+                        </a>
+                      </span>
+                    ) : (
+                      <>
+                        <span class="kalla standard" data-mk-visa="dold" data-mk-bolag={m.id}>ingen målkurs</span>
+                        <span class="kalla" data-mk-visa="visa" data-mk-bolag={m.id} hidden>
+                          {m.kurs && `${kursText(m.kurs)} → `}
+                          <span data-mk-visa="mal" data-mk-bolag={m.id} />
+                        </span>
+                      </>
+                    )}
+                    <MalkursKnapp bolag={m.id} namn={m.namn} kurs={m.kurs} malkurs={mkFor(m)} />
+                  </span>
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {T.kandidaterUtan.length > 0 && (
+          <p class="meta utan-siffror">
+            Utan målkurs eller kurs på sajten:{' '}
+            {T.kandidaterUtan.map((m, j) => (
+              <>
+                {j > 0 && ', '}
+                {m.kurs ? <a href={url.bolag(m.id)}>{m.namn}</a> : m.namn} <span class="kalla">({m.kandidat ? m.kandidat[0].toLowerCase() + m.kandidat.slice(1) : ''})</span>
+              </>
+            ))}
+            .
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  <section class="sektion prova" id="prova">
+    <h2>Pröva en idé</h2>
+    <p class="meta">Kursen, värdet per aktie i dag och avkastningskravet – eller nettoskulden och börsvärdet, så räknas kravet ur WACC {helt(R.wacc)} – så räknas idén som innehaven, och du ser var den hamnar. Inget sparas.</p>
+    <form class="prova-form sans" id="prova-form" autocomplete="off">
+      <label>
+        Kurs
+        <input name="kurs" inputmode="decimal" placeholder="t.ex. 180" />
+      </label>
+      <label>
+        Värde per aktie
+        <input name="varde" inputmode="decimal" placeholder="t.ex. 240" />
+      </label>
+      <label>
+        Nettoskuld
+        <input name="nd" inputmode="decimal" placeholder="miljoner, minus = kassa" />
+      </label>
+      <label>
+        Börsvärde
+        <input name="bv" inputmode="decimal" placeholder="miljoner, samma valuta" />
+      </label>
+      <label>
+        Krav på eget kapital, %
+        <input name="krav" inputmode="decimal" placeholder={`ur WACC ${R.wacc} %`} />
+      </label>
+    </form>
+    <div class="prova-svar sans" id="prova-svar" aria-live="polite"></div>
+  </section>
+
+  <section class="sektion om sans">
+    <h2>Så räknas tavlan</h2>
+    <ul>
+      <li>
+        <strong>Förväntad avkastning per år</strong> = (1 + kravet) × (värdet / kursen)<sup>1/{R.horisont}</sup> − 1 = <strong>avkastningskravet + omvärderingen</strong>. Värdet är målkursen – den senaste,
+        var den än sattes (översyn, affär, bedömning, DCF eller direkt med pennan ✎ vid målkursen) – {R.malkursen === 'idag' ? 'räknad som värdet per aktie i dag' : 'räknad som värdet om ett år och diskonterad ett år med kravet'}, i kursens valuta.
+      </li>
+      <li>
+        <strong>Avkastningskravet</strong> är kravet på eget kapital ur WACC {helt(R.wacc)}: (WACC − D/V × låneräntan {helt(R.laneranta)} × (1 − skatten {helt(R.skatt)})) / (1 − D/V),
+        där D/V = nettoskulden / (börsvärdet + nettoskulden) ur de rapporterade nyckeltalen – samma formel som DCF:n. Det är vad värdet växer med när kursen redan står på värdet.
+        Saknas D/V, eller ligger det utanför {R.dv_granser[0] * 100} till {R.dv_granser[1] * 100} % (banker, fastighets- och investmentbolag), sätts kravet direkt till {helt(R.krav_direkt)} – randigt i stapeln.
+      </li>
+      <li>
+        <strong>Omvärderingen</strong> är resten: att kursen går mot målkursen, utslaget på {R.horisont}&nbsp;år. Tavlan rangordnar efter den – avkastningen utöver bolagets
+        eget krav. Negativ betyder att kursen står över målkursen.
+      </li>
+      <li>
+        <strong>Ribban</strong> för en ny idé är en omvärdering över noll, och minst det sämsta innehavets i portföljen.
+      </li>
+      <li>WACC, låneräntan, skatten, gränserna, kravet per bolag och horisonten står i <code>mojligheter/regler.yaml</code> – be Claude ändra dem.</li>
+    </ul>
+  </section>
+  <script type="application/json" id="ide-data" set:html={ideData} />
+</Base>
+
+<script>
+  // Pröva en idé: samma räkning som tavlan, i webbläsaren – och platsen bland innehaven i varje portfölj.
+  type Data = { horisont: number; malkursen: string; wacc: number; laneranta: number; skatt: number; portfoljer: { id: string; namn: string; varden: number[]; samsta: { namn: string; omvardering: number } | null }[] };
+  const D = JSON.parse(document.getElementById('ide-data')!.textContent!) as Data;
+  const form = document.getElementById('prova-form') as HTMLFormElement;
+  const svar = document.getElementById('prova-svar')!;
+  const tom = (s: FormDataEntryValue | null) => String(s ?? '').trim() === '';
+  const tal = (s: FormDataEntryValue | null) => Number(String(s ?? '').replace(/\s/g, '').replace(',', '.').replace('−', '-').replace('%', ''));
+  const proc = (x: number, tecken = false) => `${x < 0 ? '−' : tecken && x > 0 ? '+' : ''}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+  function rakna() {
+    const f = new FormData(form);
+    const kurs = tal(f.get('kurs'));
+    const varde = tal(f.get('varde'));
+    if (!(kurs > 0) || !(varde > 0)) {
+      svar.innerHTML = '';
+      return;
+    }
+    // Kravet: ifyllt, annars ur WACC och D/V (nettoskulden och börsvärdet), annars WACC.
+    let krav = D.wacc;
+    let kalla = `WACC ${proc(D.wacc)} utan skuld`;
+    if (!tom(f.get('krav')) && Number.isFinite(tal(f.get('krav')))) {
+      krav = tal(f.get('krav'));
+      kalla = 'ditt';
+    } else if (!tom(f.get('nd')) && tal(f.get('bv')) > 0) {
+      const nd = tal(f.get('nd'));
+      const bv = tal(f.get('bv'));
+      const dv = nd / (bv + nd);
+      if (dv < 0.9) {
+        krav = (D.wacc - dv * D.laneranta * (1 - D.skatt / 100)) / (1 - dv);
+        kalla = `ur WACC ${proc(D.wacc)}, D/V ${Math.round(dv * 100)} %`;
+      }
+    }
+    const idag = D.malkursen === 'om-ett-ar' ? varde / (1 + krav / 100) : varde;
+    const e = ((1 + krav / 100) * Math.pow(idag / kurs, 1 / D.horisont) - 1) * 100;
+    const omv = e - krav;
+    const rader = D.portfoljer.map((p) => {
+      const plats = p.varden.filter((v) => v > omv).length + 1;
+      const ribba = Math.max(0, p.samsta?.omvardering ?? -Infinity);
+      const slar = omv >= ribba;
+      return `<li><strong>${p.namn}</strong>: plats ${plats} av ${p.varden.length + 1} – ${
+        slar ? `slår ribban ${proc(ribba, true)}` : `under ribban ${proc(ribba, true)}${p.samsta && p.samsta.omvardering > 0 ? ` (det sämsta innehavet, ${p.samsta.namn})` : ''}`
+      }.</li>`;
+    });
+    svar.innerHTML = `<p class="prova-tal"><span>${proc(e)}</span> per år</p><p>Avkastningskrav ${proc(krav)} (${kalla}) och omvärdering ${proc(omv, true)} per år.</p><ul>${rader.join('')}</ul>`;
+  }
+  form.addEventListener('input', rakna);
+</script>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .inledning {
+    max-width: var(--read);
+  }
+  .hopp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.9rem;
+    margin: 0.8rem 0 0.4rem;
+  }
+  .forklaring {
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0.6rem 0 0;
+  }
+  .nyckel {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+  .nyckel--tillvaxt {
+    background: var(--tillvaxt);
+  }
+  .nyckel--omvardering {
+    background: var(--omvardering);
+  }
+  .nyckel--total {
+    width: 3px;
+    height: 14px;
+    background: var(--ink);
+    border-radius: 1px;
+  }
+  .nyckel--ribba {
+    width: 0;
+    height: 14px;
+    border-left: 2px dashed var(--ink-3);
+    border-radius: 0;
+  }
+  .tavla,
+  .forklaring {
+    /* Två färger ur valideringen (dataviz-skriptet) mot benvitt: teal och mässing – skilda för färgblinda och läsbara. */
+    --tillvaxt: #008571;
+    --omvardering: #b5732a;
+  }
+  .nycklar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 0.4rem 0 0.8rem;
+  }
+  .nyckeltal {
+    display: flex;
+    flex-direction: column;
+    max-width: 18rem;
+  }
+  .nyckeltal .tal {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .nyckeltal .etikett {
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .nyckeltal .under {
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .uppmaning {
+    font-size: 0.86rem;
+    max-width: var(--read);
+    border-left: 3px solid var(--massing);
+    padding-left: 12px;
+  }
+  .rader {
+    list-style: none;
+    margin: 0.8rem 0 0;
+    padding: 0;
+  }
+  .rad {
+    display: grid;
+    grid-template-columns: 1.6rem minmax(9rem, 15rem) 4.6rem 1fr;
+    grid-template-areas:
+      'plats vem total stapel'
+      '. delar delar delar'
+      '. vikt vikt vikt';
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .plats {
+    grid-area: plats;
+    color: var(--ink-3);
+    font-size: 0.8rem;
+    text-align: right;
+  }
+  .vem {
+    grid-area: vem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    min-width: 0;
+  }
+  .vem .namn {
+    font-weight: 600;
+  }
+  .vem .tagg {
+    font-size: 0.7rem;
+  }
+  .total {
+    grid-area: total;
+    text-align: right;
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .total.svag {
+    color: var(--ink-3);
+  }
+  .stapel {
+    grid-area: stapel;
+    position: relative;
+    height: 18px;
+    background: var(--ground);
+    border-radius: 3px;
+  }
+  .stapel .noll {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 1px;
+    background: var(--line-strong);
+  }
+  .stapel .ribba {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    border-left: 2px dashed var(--ink-3);
+    opacity: 0.7;
+  }
+  .stapel .del {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    border-radius: 2px;
+    /* 2 px benvit glipa mellan delarna. */
+    box-shadow: 0 0 0 1px var(--ground);
+  }
+  .del--tillvaxt {
+    background: var(--tillvaxt);
+  }
+  .del--omvardering {
+    background: var(--omvardering);
+  }
+  .del--standard {
+    /* Standardvärdet: samma färg, randig – inte min siffra. */
+    background: repeating-linear-gradient(135deg, var(--tillvaxt) 0 3px, color-mix(in srgb, var(--tillvaxt) 35%, var(--ground)) 3px 6px);
+  }
+  .stapel .markor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    background: var(--ink);
+    border-radius: 1px;
+  }
+  .delar {
+    grid-area: delar;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    font-size: 0.82rem;
+    margin: 0.15rem 0 0;
+  }
+  .kalla {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+  }
+  .kalla.standard {
+    font-style: italic;
+  }
+  .vikt {
+    grid-area: vikt;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    margin: 0;
+  }
+  .vikt .nt {
+    flex-basis: 100%;
+  }
+  .vikt .radknapp {
+    margin-left: auto;
+  }
+  .rad--skala {
+    border-top: none;
+    padding-top: 0;
+  }
+  .skala {
+    grid-area: stapel;
+    position: relative;
+    height: 1.1rem;
+    font-size: 0.7rem;
+    color: var(--ink-3);
+  }
+  .skala span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+  .prova-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin: 0.6rem 0;
+  }
+  .prova-form label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    gap: 3px;
+  }
+  .prova-form input {
+    font: inherit;
+    font-size: 1rem;
+    width: 9rem;
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #fff;
+  }
+  .prova-svar :global(.prova-tal) {
+    margin: 0.2rem 0;
+    font-size: 0.9rem;
+  }
+  .prova-svar :global(.prova-tal span) {
+    font-size: 1.6rem;
+    font-weight: 600;
+  }
+  .prova-svar :global(ul) {
+    padding-left: 1.1rem;
+    font-size: 0.88rem;
+  }
+  .om ul {
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+    max-width: var(--read);
+  }
+  .om li {
+    margin: 0.4rem 0;
+  }
+  @media (max-width: 640px) {
+    .rad {
+      grid-template-columns: 1.2rem 1fr 4.2rem;
+      grid-template-areas:
+        'plats vem total'
+        '. stapel stapel'
+        '. delar delar'
+        '. vikt vikt';
+      row-gap: 4px;
+    }
+  }
+</style>

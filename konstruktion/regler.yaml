@@ -1,0 +1,102 @@
+# Portföljkonstruktion – reglerna som sidan /portfoljkonstruktion/ räknar med, och Claudes utkast till
+# värdedrivare, faktorer och korg per innehav. Ändra här; sajten byggs om vid push.
+#
+# Tanken: positionsstorleken ska följa övertygelsen (hur säker jag är på min bild av verksamheten) och
+# risk/reward (vad priset betalar mig för utfallen), med balans i portföljen – olika värdedrivare och inget
+# beroende av ett fåtal faktorer som påverkar många innehav. Övertygelse och risk/reward per innehav kommer
+# i första hand ur min senaste bedömning på sajten (dagbokens typ `bedomning`), annars ur den senaste affären
+# i Beslutsloggen eller dagboken – den senaste bedömningen gäller, var den än gjordes.
+
+modell:
+  # Poängen är övertygelse × risk/reward (1–25). Målvikten är poängens andel av summan över de bedömda
+  # innehaven, skalad till deras sammanlagda vikt, med tak och golv. Få antaganden – hellre ungefär rätt
+  # än exakt fel.
+  exponent: 1            # 1 = målvikten är proportionell mot poängen; 1,5 ger en brantare kurva (toppen väger mer)
+  tak: 10                # högsta målvikt i procent (Baillie Gifford LTGG och UCITS: 10 % per bolag)
+  golv: 1.5              # lägsta målvikt för ett innehav som ska ägas, procent – mindre än så är "grow or go"
+  ager_inte_under: 4     # poäng under detta betyder "bör inte ägas" (t.ex. övertygelse 1 × risk/reward 3)
+  avvikelse_flagga: 2    # flagga när faktisk vikt och målvikt skiljer sig mer än så många procentenheter
+
+# Rutnätets band: poängintervall → etikett och ungefärlig vikt. Övertygelse 4 × risk/reward 4 = 16 är kärna.
+band:
+  - { fran: 16, namn: 'Kärna', text: '6–10 %' }
+  - { fran: 9, namn: 'Normal', text: '3–6 %' }
+  - { fran: 4, namn: 'Liten', text: '1,5–3 %' }
+  - { fran: 0, namn: 'Bör inte ägas', text: '0 %' }
+
+balans:
+  faktor_tak: 25         # procent av portföljen som får bero på en och samma faktor (Baillie Gifford LTGG: 25 % per tema)
+  faktor_varning: 20     # gul flagga från
+  drivare_min: 4         # så många olika värdedrivare, med minst 5 % av portföljen var, vill jag ha
+  topp5_tak: 45          # de fem största innehaven får väga högst så här mycket
+  n_eff_min: 12          # effektivt antal innehav (1 / summan av kvadrerade vikter) ska vara minst så här
+  storsta_tak: 12        # ett innehav som vuxit över detta ska ses över (trim bara om risk/reward fallit)
+
+# Vad som ska få aktien att gå – välj 1–3 per innehav. Portföljen ska ha flera olika. (kort = etiketten i tabellen)
+vardedrivare:
+  - { id: organisk, namn: 'Organisk tillväxt', kort: 'Organisk' }
+  - { id: marginal, namn: 'Marginalexpansion', kort: 'Marginal' }
+  - { id: aterhamtning, namn: 'Cyklisk återhämtning', kort: 'Återhämtning' }
+  - { id: forvarv, namn: 'Förvärv och kapitalallokering', kort: 'Förvärv' }
+  - { id: multipel, namn: 'Multipelomvärdering', kort: 'Multipel' }
+  - { id: substans, namn: 'Substansrabatt och SOTP', kort: 'Substans' }
+  - { id: kapitalretur, namn: 'Utdelning och återköp', kort: 'Kapitalretur' }
+  - { id: skuld, namn: 'Skuldminskning', kort: 'Skuld' }
+  - { id: katalysator, namn: 'Katalysator och strukturaffär', kort: 'Katalysator' }
+
+# Gemensamma faktorer som påverkar flera innehav samtidigt – välj 1–3 per innehav. Här mäts beroendet.
+faktorer:
+  - { id: rantor, namn: 'Räntor och kreditspreadar', kort: 'Räntor' }
+  - { id: bygg, namn: 'Byggkonjunktur, ännu ej uppdelad', kort: 'Bygg (odelad)' }
+  - { id: bygg-bostad, namn: 'Bostadsnybyggnation', kort: 'Bostadsbygge' }
+  - { id: bygg-lokal, namn: 'Lokaler och kommersiellt byggande', kort: 'Lokalbygge' }
+  - { id: rot, namn: 'ROT, renovering och eftermarknad', kort: 'ROT' }
+  - { id: fastighet, namn: 'Fastighetsvärden och transaktionsmarknad', kort: 'Fastighet' }
+  - { id: kredit, namn: 'Kreditkvalitet och NPL-marknad', kort: 'Kredit' }
+  - { id: industri, namn: 'Industrikonjunktur och capex', kort: 'Industri' }
+  - { id: konsument, namn: 'Konsumentefterfrågan', kort: 'Konsument' }
+  - { id: valfard, namn: 'Svensk välfärdspolitik', kort: 'Välfärd' }
+  - { id: usa, namn: 'USA-konjunktur och dollarn', kort: 'USA' }
+  - { id: ai-datacenter, namn: 'AI- och datacenterinvesteringar', kort: 'AI/datacenter' }
+  - { id: it-budgetar, namn: 'Företagens IT-budgetar', kort: 'IT-budgetar' }
+  - { id: kina, namn: 'Kina, tullar och handel', kort: 'Kina' }
+  - { id: ravaror, namn: 'Råvaror och energi', kort: 'Råvaror' }
+  - { id: infrastruktur, namn: 'Offentliga infrastrukturinvesteringar', kort: 'Infrastruktur' }
+  - { id: lakemedel, namn: 'Läkemedels- och biotechbudgetar', kort: 'Läkemedel' }
+  - { id: borsklimat, namn: 'Börsklimat, riskaptit och handelsvolymer', kort: 'Börsklimat' }
+  - { id: reglering, namn: 'Reglering och politik', kort: 'Reglering' }
+  - { id: japan, namn: 'Japan och yenen', kort: 'Japan' }
+  - { id: agarflode, namn: 'Ägaröverhäng och storägares flöden', kort: 'Ägarflöde' }
+
+# Korgarna i min portföljkonstruktion.
+korgar:
+  - { id: karna, namn: 'Compounding Core', kort: 'Core' }
+  - { id: tillvaxt, namn: 'Organic Growth', kort: 'Growth' }
+  - { id: special, namn: 'Special Situations', kort: 'Special' }
+
+# Claudes utkast per innehav (2026-12-06), ur portföljfilernas "drivare" – fondernas största innehav per 30 september
+# 2026. Gäller bara tills jag sparat en bedömning för innehavet på sajten – då är det mina val som räknas. Nyckeln är
+# bolagets id; ett nytt innehav utan rad här får sitt utkast när jag ber om det.
+utkast:
+  alphabet: { korg: karna, vardedrivare: [organisk, multipel], faktorer: [ai-datacenter, konsument, reglering] }
+  tsmc: { korg: karna, vardedrivare: [organisk, marginal], faktorer: [ai-datacenter, kina] }
+  microsoft: { korg: karna, vardedrivare: [organisk, multipel], faktorer: [ai-datacenter, it-budgetar] }
+  nvidia: { korg: tillvaxt, vardedrivare: [organisk, marginal], faktorer: [ai-datacenter, kina, reglering] }
+  amazon: { korg: karna, vardedrivare: [organisk, marginal], faktorer: [ai-datacenter, konsument] }
+  apple: { korg: karna, vardedrivare: [organisk, kapitalretur], faktorer: [konsument, kina] }
+  broadcom: { korg: tillvaxt, vardedrivare: [organisk, marginal], faktorer: [ai-datacenter, it-budgetar] }
+  iberdrola: { korg: karna, vardedrivare: [organisk, kapitalretur], faktorer: [infrastruktur, rantor, reglering] }
+  emerson: { korg: karna, vardedrivare: [organisk, marginal, forvarv], faktorer: [industri] }
+  analog-devices: { korg: karna, vardedrivare: [aterhamtning, marginal], faktorer: [industri, kina] }
+  prologis: { korg: karna, vardedrivare: [organisk, substans], faktorer: [fastighet, rantor, ai-datacenter] }
+  eli-lilly: { korg: tillvaxt, vardedrivare: [organisk, marginal], faktorer: [lakemedel, reglering] }
+  waste-connections: { korg: karna, vardedrivare: [organisk, forvarv], faktorer: [usa, infrastruktur] }
+  mckesson: { korg: karna, vardedrivare: [organisk, kapitalretur, forvarv], faktorer: [lakemedel, usa] }
+  amphenol: { korg: tillvaxt, vardedrivare: [organisk, forvarv], faktorer: [ai-datacenter, industri] }
+  jpmorgan: { korg: karna, vardedrivare: [kapitalretur, organisk], faktorer: [rantor, kredit, reglering] }
+  waste-management: { korg: karna, vardedrivare: [organisk, marginal], faktorer: [usa, infrastruktur] }
+  sompo: { korg: special, vardedrivare: [kapitalretur, marginal], faktorer: [japan, rantor] }
+  national-grid: { korg: karna, vardedrivare: [organisk], faktorer: [infrastruktur, rantor, reglering] }
+  asml: { korg: karna, vardedrivare: [organisk, multipel], faktorer: [ai-datacenter, kina] }
+  arista: { korg: tillvaxt, vardedrivare: [organisk, marginal], faktorer: [ai-datacenter, it-budgetar] }
+  costco: { korg: karna, vardedrivare: [organisk], faktorer: [konsument, usa] }

@@ -1,0 +1,38 @@
+# Rapporthämtningen (scripts/rapporter_hamta.py, arbetsflödet Rapporter): var bolagens rapporter och presentationer
+# finns, när det inte räcker med standardkällorna. Bolagets id som i portföljfilerna.
+#
+# Standard: nordiska bolag ur pressmeddelandet på MFN eller Cision (rapporten, och presentationen när den bifogats
+# eller kommer som eget pressmeddelande), amerikanska ur SEC (8-K eller 10-Q, EX-99.1, och ett bildspel bland
+# bilagorna). Presentationen hämtas för alla bolag. Här kan ett bolag få:
+#   ir: [adresser]   – IR-sidor där PDF-länkarna för perioden finns. Kvartalets egen sida ett steg ned följs, liksom
+#                       rapportarkiv som sidan hämtar från Modular Finance (Datablocks). Platshållare i adressen:
+#                       {q} q3, {Q} Q3, {n} 3, {ar} 2026, {ar2} 26 (periodens), {datum} 2026-10-22, {ar_pub} och
+#                       {manad} (rapportdagens år och månad).
+#   rapport: / presentation: 'adress' – direkt adress till dokumentet med samma platshållare, när IR-sidan byggs
+#                       med JavaScript men filerna följer ett mönster.
+#   presentation: false – bolaget gör ingen presentation (eller bara en som inte går att hämta); inget saknas då.
+#   ar_forskjutning: 1 – räkenskapsåret bär nästa års namn (kalenderns Q3 2026 heter Q3 FY2027 hos bolaget).
+#   sec: true        – hämta ur SEC trots utländsk notering (bolag som lämnar 6-K), med sec_ticker eller cik.
+#   mfn: [sluggar]   – bolagets namn på MFN när det inte går att gissa (också i bevakning/kallor/rss.yaml).
+#   hoppa: true      – hämta inget för bolaget (skälet i kommentaren).
+# "verifierad <datum>" = en provkörning hittade filen. Notiserna i arbetsflödet säger vad som saknas, och "kör
+# rapporthämtningen med sond <adress>" visar vad en sida innehåller (adress|filter visar bara länkarna som matchar).
+
+lasning_fran: 2026-11-03
+lasning_alla_fran: 2026-12-03
+bolag:
+  # Mallen, 6 december 2026: de utländska innehaven som lämnar 6-K till SEC hämtas därifrån. Roche, Iberdrola, Sompo,
+  # Samsung Electronics, SK Hynix och Tencent lämnar inget till SEC – säg "lägg till IR-sidan för <bolag>: <adress>"
+  # när arbetsflödet säger att deras rapport saknas.
+  asml:
+    sec: true
+    sec_ticker: ASML
+  hsbc:
+    sec: true
+    sec_ticker: HSBC
+  shell:
+    sec: true
+    sec_ticker: SHEL
+  national-grid:
+    sec: true
+    sec_ticker: NGG

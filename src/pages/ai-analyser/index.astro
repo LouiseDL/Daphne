@@ -1,0 +1,51 @@
+---
+// AI-analyserna (ai-analyser/_om-ai-analyser.md): analyser som Claude gjort när jag bett om det i chatten, senaste först.
+// Claudes ord, inte mina – mina egna analyser står under Analyser.
+import Base from '../../layouts/Base.astro';
+import { url, kortAr } from '../../lib/data';
+import { aiAnalyser, interaktivFil, interaktivaDelar } from '../../lib/aianalyser';
+import { bolagsidor } from '../../lib/bolagsbild';
+const lista = await aiAnalyser();
+const sidor = new Set(await bolagsidor());
+---
+<Base titel="AI-analyser" aktiv="aianalyser">
+  <h1>AI-analyser</h1>
+  <p class="meta">
+    Analyser som Claude gjort när jag bett om det i chatten – en värdering, en genomgång av ett bolag – med originalen (Word, Excel) att ladda ner och, när
+    analysen kom som en interaktiv sida, grafer och tabeller i texten att dra i (märkt Interaktiv). Claudes ord och
+    bedömningar, inte mina: de står inte bland mina <a href="/analyser/">egna analyser</a> och läses aldrig in i Tes-banken som min analys. De går att markera och
+    kommentera som förstudierna, och Sparringpartnern svarar på kommentarerna.
+  </p>
+  {
+    lista.length === 0 ? (
+      <p class="meta">Inga AI-analyser ännu.</p>
+    ) : (
+      <ul class="rader">
+        {lista.map((a) => (
+          <li>
+            <div class="rad-huvud">
+              <a class="titel" href={url.aiAnalys(a.id)}>
+                {a.data.titel}
+              </a>
+              {sidor.has(a.data.bolag) ? <a href={url.bolag(a.data.bolag)}>{a.data.namn}</a> : <span>{a.data.namn}</span>}
+              <span class="meta">{kortAr(a.data.datum)}</span>
+              <span class="tagg">{a.data.av}</span>
+              {interaktivaDelar(a.id) ? (
+                <a class="tagg" href={`${url.aiAnalys(a.id)}#interaktiv`} title="Graferna och tabellerna i texten räknar om när kursen eller antagandena ändras">
+                  Interaktiv
+                </a>
+              ) : (
+                interaktivFil(a.id) && (
+                  <a class="tagg" href={url.aiAnalysInteraktiv(a.id)} title="Claudes interaktiva sida">
+                    Interaktiv
+                  </a>
+                )
+              )}
+            </div>
+            <p class="rad-text">{a.data.sammanfattning}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>

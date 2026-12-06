@@ -1,0 +1,489 @@
+---
+// En djupdykning (prompter/djupdykning.md): Claudes fullständiga genomgång av ett bolag i Djupanalys – slutsatsen
+// (förslaget till min dom), svaret på min fråga, min tes och min fråga från kortet och knapparna överst, sedan
+// innehållet och hela analysen.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ListSkal from '../ListSkal.astro';
+import Markeringar from '../Markeringar.astro';
+import { url, kortAr, STEG, DOM } from '../../lib/data';
+import { analyslista } from '../../lib/analyslista';
+import { djupdykningar, SLUTSATS, SLUTSATS_TAGG, SAKERHET } from '../../lib/djupdykning';
+import { forstudier, SLUTSATS as FS_SLUTSATS } from '../../lib/forstudie';
+import BevakaKnapp from '../BevakaKnapp.astro';
+import BevakaRuta from '../BevakaRuta.astro';
+import { bevakadFor } from '../../lib/bevakningslista';
+import { dcfData } from '../../lib/dcfdata';
+import { scenarioFor } from '../../lib/dcfscenario';
+import { analysFor, STATUS as ANALYS_STATUS } from '../../lib/analysdatabank';
+
+interface Props {
+  n: Awaited<ReturnType<typeof djupdykningar>>[number];
+}
+const { n } = Astro.props;
+const t = (x: string | null | undefined) => ((x ?? ''));
+const egenHref = `/djupdykning/${n.id}/`;
+const fler = [];
+
+const { Content, headings } = await render(n);
+const x = (await analyslista()).find((l) => l.id === n.data.bolag);
+const andra = (await djupdykningar()).filter((m) => m.data.bolag === n.data.bolag && m.id !== n.id);
+const forstudie = (n.data.forstudie && (await forstudier()).find((f) => f.id === n.data.forstudie)) || (await forstudier()).find((f) => f.data.bolag === n.data.bolag) || null;
+const skriv = (steg: string, extra: Record<string, string> = {}) => url.skriv({ typ: 'pipeline', bolag: n.data.bolag, steg, ...extra });
+const bev = await bevakadFor(n.data.bolag);
+// DCF:n: bolagets sida när Börsdatas siffror finns, annars sidan för ett nytt bolag – med basfallet ur studien
+// förifyllt när den har ett (fältet dcf i huvudet, eller tabellen Förslag till DCF-antaganden i texten).
+// Min analys i Analysdatabanken när jag dömt Investera – utkastet, min version eller den godkända.
+const analys = await analysFor(n.data.bolag);
+const scenario = scenarioFor('djupdykning', n);
+const harDcf = (await dcfData()).bolag.some((b) => b.id === n.data.bolag);
+const dcfHref = scenario ? `${harDcf ? `/dcf/${n.data.bolag}/` : '/dcf/ny/'}?scenario=${encodeURIComponent(scenario.id)}` : harDcf ? `/dcf/${n.data.bolag}/` : `/dcf/ny/?namn=${encodeURIComponent(n.data.namn)}`;
+const rader: [string, string | undefined][] = [
+  ['Kurs', n.data.kurs],
+  ['Basfall', n.data.forvantad],
+  ['Uppsida', n.data.uppsida],
+  ['Nedsida', n.data.nedsida],
+  ['Storlek (förslag)', n.data.slutsats === 'investera' ? n.data.storlek : undefined],
+  ['Nästa fråga (förslag)', n.data.slutsats === 'fortsatt' ? n.data.nasta_fraga : undefined],
+  ['Väcks om (förslag)', n.data.slutsats === 'avfarda' ? n.data.vaknar : undefined],
+  ['Säkerhet', n.data.sakerhet && SAKERHET[n.data.sakerhet]],
+  ['Underlag', n.data.underlag],
+  ['Luckor', n.data.luckor],
+];
+// Innehållet: analysens rubriker (##), med underrubrikerna (###) under sin del – analysen är lång.
+type Rubrik = { slug: string; text: string; under: { slug: string; text: string }[] };
+const innehall: Rubrik[] = [];
+for (const h of headings) {
+  if (h.depth === 2) innehall.push({ slug: h.slug, text: h.text, under: [] });
+  else if (h.depth === 3 && innehall.length) innehall.at(-1)!.under.push({ slug: h.slug, text: h.text });
+}
+const ord = (n.body ?? '').split(/\s+/).filter(Boolean).length;
+const minuter = Math.max(1, Math.round(ord / 220));
+import DelaKnapp from '../DelaKnapp.astro';
+import DelatAv from '../DelatAv.astro';
+---
+<Base titel={`Djupdykning: ${n.data.namn}`} aktiv={'djupdykning'}>
+  <p class="sans tillbaka">{<><a href="/djupdykning/">Djupdykningar</a> · <a href="/analyslista/">Analyslistan</a></>}</p>
+  <h1>{n.data.namn}</h1>
+  <DelatAv fran={(n.data as any).fran} delat={(n.data as any).delat} text={(n.data as any).delat_text} />
+  <DelaKnapp typ="djupdykning" id={n.id} titel={`Djupdykning: ${n.data.namn}`} fran={(n.data as any).fran} />
+  <p class="meta">
+    Djupdykning {kortAr(n.data.datum)} · prompt v{n.data.prompt} · {ord.toLocaleString('sv-SE')} ord, cirka {minuter} minuters läsning · Claudes analys{', inte mina ord'}.
+    {x && ` På analyslistan: ${STEG[x.steg]}${x.steg === 'djup' ? `, sedan ${kortAr(x.sedan)}` : ''}.`}
+    {x && <> <a href={`${url.bolag(n.data.bolag)}#fragor`}>Bolagssidan med mina frågor och teser</a>.</>}
+    {forstudie && <> <a href={`/forstudie/${forstudie.id}/`}>Förstudien {kortAr(forstudie.data.datum)}</a> ({FS_SLUTSATS[forstudie.data.slutsats]}).</>}
+  </p>
+
+  <section class="fs-huvud">
+    <p class="fs-slutsats">
+      <span class:list={['tagg', SLUTSATS_TAGG[n.data.slutsats]]}>{SLUTSATS[n.data.slutsats]}</span>
+      <span>{t(n.data.sammanfattning)}</span>
+      {<span class="fs-bevaka">
+        <BevakaKnapp bolag={n.data.bolag} namn={n.data.namn} bevakad={bev} stil="liten" text={bev ? 'På bevakningslistan – ändra' : '+ Bevaka'} forslag={{ roll: 'lage' }} />
+      </span>}
+    </p>
+    {null}
+    {x && x.steg === 'djup' && (
+      <dl class="fs-mina sans">
+        <dt>Min tes – varför intressant</dt>
+        <dd>{x.tes ?? <span class="meta">{x.medEttKlick ? 'ur mina markeringar i förstudien' : 'inte angiven'}</span>}</dd>
+        <dt>Min fråga – vad avgör?</dt>
+        <dd>
+          {x.fraga ??
+            (x.medEttKlick && forstudie ? (
+              <span class="meta">
+                mina frågor och markeringar i <a href={`/forstudie/${forstudie.id}/`}>förstudien</a>
+              </span>
+            ) : (
+              <span class="meta">inte angiven</span>
+            ))}
+        </dd>
+        {x.lutning && (
+          <>
+            <dt>Min lutning</dt>
+            <dd>{x.lutning}</dd>
+          </>
+        )}
+        {x.dom && (
+          <>
+            <dt>Min dom</dt>
+            <dd>{DOM[x.dom]}</dd>
+          </>
+        )}
+      </dl>
+    )}
+    {t(n.data.svar) && (
+      <p class="fs-svar">
+        <span class="meta">{x?.medEttKlick && !x.fraga ? 'Svaret på den avgörande frågan:' : 'Svaret på min fråga:'}</span> {t(n.data.svar)}
+      </p>
+    )}
+    {x && x.steg !== 'djup' && (
+      <p class="fs-skal sans">
+        <span class="meta">Mitt skäl på listan:</span> <ListSkal x={x} max={240} />
+      </p>
+    )}
+    <dl class="fs-falt">
+      {rader
+        .map(([k, v]) => [k, t(v)] as const)
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </>
+        ))}
+    </dl>
+    {<p class="fs-dcf sans">
+      <a class="radknapp radknapp--ljus" href={dcfHref} title={scenario ? 'Öppnar DCF:n med basfallets antaganden ifyllda – Claudes förslag, ett utkast tills du sparar' : 'Öppnar DCF:n för bolaget'}>
+        {scenario ? 'DCF med basfallet →' : 'Öppna DCF:n →'}
+      </a>
+      <span class="meta">
+        {scenario
+          ? `antagandena i basfallet förifyllda${harDcf ? '' : ' – bolaget saknar Börsdatas siffror, så utgångsläget fylls i för hand'}${scenario.utgang && scenario.utgang.omsattning != null ? ' (utgångsläget ur studien)' : ''}`
+          : harDcf
+            ? 'förslaget ur historiken – studien har inget basfall att fylla i'
+            : 'ett nytt bolag utan Börsdatas siffror – studien har inget basfall att fylla i'}
+      </span>
+    </p>}
+    {n.data.avbrott.length > 0 && (
+      <>
+        <h2 class="fs-rubrik">Avbrottsvillkor (förslag)</h2>
+        <ol class="fs-fragor">
+          {n.data.avbrott.map((f) => t(f)).filter(Boolean).map((f) => (
+            <li>{f}</li>
+          ))}
+        </ol>
+      </>
+    )}
+    {analys && (
+      <p class="fs-dcf sans">
+        <a class="radknapp" href={analys.href}>Min analys →</a>
+        <span class="meta">{ANALYS_STATUS[analys.status]} i Analysdatabanken</span>
+      </p>
+    )}
+    {null}
+    {x && x.steg === 'djup' && (
+      <p class="knappar sans">
+        <a class="radknapp" href={skriv('djup')} title="Min lutning eller nästa fråga">
+          Lutning / ny fråga
+        </a>
+        <a class="radknapp radknapp--ljus" href={skriv('djup', { dom: 'ja' })} title="Gå vidare och skriv analysen, fortsätt eller avfärda – domen är min">
+          Dom
+        </a>
+      </p>
+    )}
+  </section>
+
+  {
+    innehall.length > 2 && (
+      <nav class="fs-innehall sans" aria-label="Innehåll">
+        <h2 class="fs-rubrik">Innehåll</h2>
+        <ol>
+          {innehall.map((r) => (
+            <li>
+              <a href={`#${r.slug}`}>{r.text}</a>
+              {r.under.length > 0 && (
+                <ol>
+                  {r.under.map((u) => (
+                    <li>
+                      <a href={`#${u.slug}`}>{u.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    )
+  }
+
+  {<Markeringar sida={`/djupdykning/${n.id}/`} titel={`Djupdykning: ${n.data.namn}`} bolag={[n.data.bolag]} />}
+
+  <div class="prosa fs-text" data-markera={''}>
+    {<Content />}
+  </div>
+
+  {
+    andra.length > 0 && (
+      <p class="sans meta andra">
+        Andra djupdykningar av bolaget:{' '}
+        {andra.map((m, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={`/djupdykning/${m.id}/`}>{kortAr(m.data.datum)}</a> ({SLUTSATS[m.data.slutsats]})
+          </>
+        ))}
+        .
+      </p>
+    )
+  }
+  {null}
+  <p class="sans liten upp"><a href="#">Till början</a></p>
+  <script>
+    // Bilderna ur källorna med originalsida: sidan som i PDF:en, med texten att markera (src/lib/kallbilder.ts).
+    import { startaKallbilder } from '../../lib/kallbilder';
+    const text = document.querySelector<HTMLElement>('.fs-text');
+    if (text) startaKallbilder(text);
+  </script>
+  {<BevakaRuta />}
+</Base>
+
+<style>
+  .fs-huvud {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 14px 16px 12px;
+    margin: 14px 0 20px;
+  }
+  .fs-slutsats {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .fs-slutsats .tagg {
+    flex: none;
+  }
+  /* Mina ord från Djupanalys-kortet – det djupdykningen prövar. */
+  .fs-mina {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-left: 2px solid var(--line-strong);
+    font-size: 0.92rem;
+  }
+  .fs-mina dt {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 6px;
+  }
+  .fs-mina dt:first-child {
+    margin-top: 0;
+  }
+  .fs-mina dd {
+    margin: 2px 0 0;
+  }
+  .fs-svar {
+    margin: 12px 0 0;
+    font-size: 0.98rem;
+  }
+  .fs-skal {
+    margin: 10px 0 0;
+    font-size: 0.92rem;
+  }
+  .fs-dcf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0.7rem 0 0.2rem;
+    font-size: 0.86rem;
+  }
+  .fs-falt {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 4px 12px;
+    margin: 12px 0 0;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .fs-falt dt {
+    color: var(--ink-3);
+  }
+  .fs-falt dd {
+    margin: 0;
+  }
+  .fs-rubrik {
+    margin: 14px 0 4px;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .fs-fragor {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .knappar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0 0;
+  }
+  /* Innehållet: analysen är lång – delarna som länkar, underrubrikerna under sin del. */
+  .fs-innehall {
+    margin: 0 0 24px;
+    padding: 10px 16px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 0.9rem;
+  }
+  .fs-innehall .fs-rubrik {
+    margin-top: 0;
+  }
+  .fs-innehall ol {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  .fs-innehall ol ol {
+    list-style: none;
+    padding-left: 0.6em;
+    font-size: 0.84rem;
+  }
+  .fs-innehall li {
+    margin: 2px 0;
+  }
+  .fs-text :global(h2) {
+    scroll-margin-top: 16px;
+  }
+  .fs-text :global(h3) {
+    scroll-margin-top: 16px;
+  }
+  /* Tabellerna (src/lib/loader.ts, tabeller; prompten, "Läsflyt, tabeller och bilder"): en siffertabell rullar i sidled
+     i sin ram (.tabell-rull) i stället för att trycka ihop kolumnerna till ett ord per rad, och korta celler bryts inte.
+     En tabell med mycket text i cellerna (.tabell-text) visas som ett kort per rad: första cellen som rubrik och de
+     andra som fält med kolumnrubriken som etikett – de smala textkolumnerna är det som är svårläst. */
+  .fs-text :global(.tabell-rull) {
+    overflow-x: auto;
+    margin: 1rem 0 1.4rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fs-text :global(.tabell-rull table) {
+    display: table;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    overflow: visible;
+  }
+  .fs-text :global(th) {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--ink-2);
+    border-bottom: 2px solid var(--gron);
+  }
+  .fs-text :global(th),
+  .fs-text :global(td) {
+    overflow-wrap: normal;
+    word-break: normal;
+    min-width: 4.5em;
+  }
+  .fs-text :global(td.kort),
+  .fs-text :global(th.kort),
+  .fs-text :global(td:first-child) {
+    white-space: nowrap;
+  }
+  .fs-text :global(.tabell-text) {
+    overflow-x: visible;
+  }
+  .fs-text :global(.tabell-text table),
+  .fs-text :global(.tabell-text tbody) {
+    display: block;
+    width: 100%;
+  }
+  .fs-text :global(.tabell-text thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .fs-text :global(.tabell-text tr) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 22px;
+    border-top: 1px solid var(--line-strong);
+    padding: 8px 0 8px;
+  }
+  .fs-text :global(.tabell-text tr:last-child) {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .fs-text :global(.tabell-text td) {
+    display: block;
+    flex: 1 1 13rem;
+    max-width: 100%;
+    min-width: 0;
+    border: 0;
+    padding: 2px 0;
+    white-space: normal;
+    font-size: 0.86rem;
+  }
+  .fs-text :global(.tabell-text td[data-label])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 1px;
+  }
+  .fs-text :global(.tabell-text td:first-child) {
+    flex-basis: 100%;
+    font-family: var(--serif);
+    font-size: 1rem;
+    font-weight: 600;
+    padding-bottom: 2px;
+  }
+  .fs-text :global(.tabell-text td:first-child)::before {
+    display: none;
+  }
+  .fs-text :global(.tabell-text td.tom) {
+    display: none;
+  }
+  .fs-text :global(table + p > em:only-child) {
+    font-size: 0.82rem;
+    color: var(--ink-3);
+  }
+  /* Graferna och bilderna ur källorna: hela bredden på vit botten, bildtexten under i mindre stil; ett tryck förstorar
+     en graf (Base.astro). En sida med originalsida står i en ram (.kallbild, global.css) med texten att markera, och
+     knappen ⤢ förstorar den (src/lib/kallbilder.ts). */
+  .fs-text :global(p:has(> img, > .kallbild)) {
+    margin: 1.5rem 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .fs-text :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 0.5rem;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+  .fs-text :global(.kallbild > img) {
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .fs-text :global(.kallbild--original > img) {
+    cursor: auto;
+  }
+  .andra {
+    margin-top: 24px;
+  }
+  .upp {
+    margin-top: 28px;
+  }
+  @media (max-width: 640px) {
+    .fs-falt {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .fs-falt dd {
+      margin-bottom: 6px;
+    }
+  }
+</style>

@@ -1,0 +1,154 @@
+---
+// Annat läsvärt: Claudes sammanfattningar av det jag lagt i Drive-mappen Annat läsvärt – analyshusens rapporter,
+// expertsamtal, artiklar – en dag i taget, senaste först (lasvart/, prompter/lasvart.md, körningen Läsvärt varje morgon
+// 05.13, före morgonbriefen). Varje rad länkar både till sammanfattningen och direkt till dokumentet i Drive. Filtret
+// "Rör mina innehav" visar bara det som säger något om innehaven – det som också står i morgonbriefen.
+import Base from '../../layouts/Base.astro';
+import { SAJTEN } from '../../lib/sajt';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { lasvart, SLAG, lasvartUrl, synPa, type Lasvart } from '../../lib/lasvart';
+import { bolagskandidater } from '../../lib/markeringar';
+import { data, url, medVeckodag, kortAr, iso } from '../../lib/data';
+
+const lista = await lasvart();
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+// Portföljerna där bolaget ägs i dag – märket efter namnet på innehaven.
+const pfFor = new Map<string, string[]>();
+for (const i of (await data()).innehav) {
+  if (i.data.salt) continue;
+  pfFor.set(i.data.bolag_id, [...(pfFor.get(i.data.bolag_id) ?? []), i.data.portfolj]);
+}
+const dagar = new Map<string, Lasvart[]>();
+for (const l of lista) {
+  const d = iso(l.data.datum);
+  dagar.set(d, [...(dagar.get(d) ?? []), l]);
+}
+// Dagen utskriven (inte "I dag" – sidan är byggd och kan stå kvar till nästa dag).
+const dagRubrik = (d: string) => medVeckodag(new Date(d + 'T00:00:00Z'));
+const slagen = [...new Set(lista.map((l) => l.data.slag))];
+const medInnehav = lista.filter((l) => l.data.innehav.length > 0).length;
+// Bolagen i en rad: innehaven först, sedan de övriga.
+const bolagI = (l: Lasvart) => [...new Set([...l.data.innehav, ...l.data.bolag])];
+---
+<Base titel="Annat läsvärt" aktiv="lasvart">
+  <h1>Annat läsvärt</h1>
+  <p class="meta">
+    Det jag lagt i Drive-mappen {SAJTEN.drive.lasvart ? <a href={`https://drive.google.com/drive/folders/${SAJTEN.drive.lasvart}`}>Annat läsvärt</a> : <>Annat läsvärt</>} – analyshusens rapporter,
+    expertsamtal och annat – sammanfattat av Claude varje morgon 05.13, före morgonbriefen: allt som lagts dit sedan förra körningen. Det som rör mina
+    innehav står också kort i morgonbriefen. Dokumenten stannar i Drive; <em>Drive ↗</em> öppnar dem direkt.
+  </p>
+  {
+    lista.length === 0 ? (
+      <p class="meta">Inget sammanfattat ännu.</p>
+    ) : (
+      <>
+        <form class="lv-filter sans" data-lv-filter>
+          <label>
+            <input type="checkbox" name="innehav" /> Rör mina innehav ({medInnehav})
+          </label>
+          {slagen.length > 1 && (
+            <select name="slag" aria-label="Slag">
+              <option value="">Alla slag</option>
+              {slagen.map((s) => (
+                <option value={s}>{SLAG[s]}</option>
+              ))}
+            </select>
+          )}
+        </form>
+        {[...dagar].map(([d, poster]) => (
+          <section class="lv-dag" data-lv-dag>
+            <h2 id={`d-${d}`}>
+              {dagRubrik(d)} <span class="meta">({poster.length})</span>
+            </h2>
+            <ul class="rader">
+              {poster.map((l) => (
+                <li id={l.id} data-lv-rad data-innehav={l.data.innehav.length > 0 ? '1' : undefined} data-slag={l.data.slag}>
+                  <div class="rad-huvud">
+                    <a class="titel" href={lasvartUrl(l.id)}>
+                      {l.data.titel}
+                    </a>
+                    {l.data.utgivare && <span class="meta">{l.data.utgivare}</span>}
+                    <span class="tagg">{SLAG[l.data.slag]}</span>
+                    <a class="lv-drive sans" href={l.data.drive.url} title="Öppna dokumentet i Google Drive">
+                      Drive ↗
+                    </a>
+                  </div>
+                  <p class="rad-text">{l.data.ingress}</p>
+                  {bolagI(l).length > 0 && (
+                    <p class="rad-text sans lv-bolag">
+                      {bolagI(l).map((b, i) => (
+                        <>
+                          {i > 0 && ', '}
+                          <a href={url.bolag(b)} class={synPa(l, b).klass} title={synPa(l, b).title}>
+                            {namn.get(b) ?? b}
+                          </a>
+                          {l.data.innehav.includes(b) && (pfFor.get(b) ?? []).map((p) => <> <PortfoljMarke portfolj={p} /></>)}
+                        </>
+                      ))}
+                      {l.data.dokumentdatum && iso(l.data.dokumentdatum) !== d && <span class="meta"> · daterat {kortAr(l.data.dokumentdatum)}</span>}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <p class="meta lv-tomt" data-lv-tomt hidden>
+          Inget i urvalet.
+        </p>
+      </>
+    )
+  }
+</Base>
+
+<script>
+  // Filtret i webbläsaren: Rör mina innehav och slaget. Valet står i adressen (?innehav=1&slag=analys).
+  const form = document.querySelector<HTMLFormElement>('[data-lv-filter]');
+  if (form) {
+    const q = new URLSearchParams(location.search);
+    const box = form.elements.namedItem('innehav') as HTMLInputElement;
+    const slag = form.elements.namedItem('slag') as HTMLSelectElement | null;
+    box.checked = q.get('innehav') === '1';
+    if (slag) slag.value = q.get('slag') ?? '';
+    const visa = () => {
+      let antal = 0;
+      for (const dag of document.querySelectorAll<HTMLElement>('[data-lv-dag]')) {
+        let synliga = 0;
+        for (const rad of dag.querySelectorAll<HTMLElement>('[data-lv-rad]')) {
+          const ok = (!box.checked || rad.dataset.innehav === '1') && (!slag?.value || rad.dataset.slag === slag.value);
+          rad.hidden = !ok;
+          if (ok) synliga++;
+        }
+        dag.hidden = synliga === 0;
+        antal += synliga;
+      }
+      const tomt = document.querySelector<HTMLElement>('[data-lv-tomt]');
+      if (tomt) tomt.hidden = antal > 0;
+      const u = new URL(location.href);
+      box.checked ? u.searchParams.set('innehav', '1') : u.searchParams.delete('innehav');
+      slag?.value ? u.searchParams.set('slag', slag.value) : u.searchParams.delete('slag');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    };
+    form.addEventListener('change', visa);
+    visa();
+  }
+</script>
+
+<style>
+  .lv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+    font-size: 0.9rem;
+    margin: 0.8rem 0 0.2rem;
+  }
+  .lv-drive {
+    font-size: 0.82rem;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .lv-bolag {
+    font-size: 0.88rem;
+  }
+</style>

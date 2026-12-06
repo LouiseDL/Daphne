@@ -1,0 +1,256 @@
+---
+// Ett idékort (ideer/_om-ideer.md): rangen, bolaget med börsvärdet, vad det gör, meningen om felprissättningen,
+// poängkortet och knapparna för min dom. Namnet leder till bolagets sida (/ideer/bolag/<id>/). När jag tagit ställning
+// fälls kortet ihop till en rad (data-klart sätts av IdeDom) och försvinner från listan vid nästa bygge.
+import IdeDom from './IdeDom.astro';
+import { KORT, kortPoang, PRIO, facitId, type Ide } from '../lib/ideer';
+import { bolagUrl, type Dom } from '../lib/idefacit';
+
+interface Props {
+  i: Ide['data']['ideer'][number];
+  korning: string;
+  nr: number;
+  dom: Dom;
+  /** Visa vägen in (körningens sida). */
+  vag?: boolean;
+}
+const { i, korning, nr, dom, vag = false } = Astro.props;
+const href = bolagUrl(facitId(i.ticker));
+const tal = (x: number | undefined, dec = 1) => (x == null ? null : x.toFixed(dec).replace('.', ','));
+const snabb = [
+  i.tal?.ev_ebita ? `EV/EBITA ${tal(i.tal.ev_ebita[0])}` : null,
+  i.tal?.tillvaxt ? `Tillväxt ${tal(i.tal.tillvaxt[0], 0)} %` : null,
+  i.tal?.roic ? `ROIC ${tal(i.tal.roic[0], 0)} %` : null,
+].filter(Boolean);
+---
+<li class={`ik ik-${i.prio}`} data-ide-kort data-klart={dom ? (dom.slag === 'nej' ? 'nej' : 'lista') : ''}>
+  <p class="ik-huvud">
+    <span class="ik-rang">{nr}</span>
+    <span class="ik-namn">
+      <a href={href}><strong>{i.namn}</strong></a> <span class="ik-ticker">{i.ticker}</span>
+    </span>
+    <span class={`ik-prio ik-prio-${i.prio}`}>{PRIO[i.prio]}</span>
+  </p>
+  <div class="ik-kropp">
+    <p class="ik-typ">
+      {i.typ}
+      {i.borsvarde != null && <span class="ik-mcap">Börsvärde {String(i.borsvarde).replace('.', ',')} mdr kr</span>}
+      {i.portfolj && (
+        <span class="tagg tagg--bevaka" title="Kommer bara ur en screen märkt PA: bedömd mot min privata positionsstorlek, för liten för fonden.">
+          PA
+        </span>
+      )}
+    </p>
+    {i.gor && <p class="ik-gor">{i.gor}</p>}
+    <p class="ik-mening">{i.mening}</p>
+    {snabb.length > 0 && <p class="ik-snabb">{snabb.join(' · ')}</p>}
+    {
+      i.kort && (
+        <dl class="ik-pk" title="Betyg 1–5 på fem saker – fem fyllda rutor är bäst. Kvalitet och värdering väger 30 % var, övergående problem 20 %, svar inom ett år och nytt i portföljen 10 % var.">
+          {KORT.map((x) => (
+            <div title={`${x.fraga}: ${i.kort![x.id]} av 5`}>
+              <dt>{x.namn}</dt>
+              <dd aria-label={`${i.kort![x.id]} av 5`}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i class:list={{ pa: n <= i.kort![x.id] }} />
+                ))}
+              </dd>
+            </div>
+          ))}
+          <div class="ik-pk-sum">
+            <dt>Poäng</dt>
+            <dd>{kortPoang(i.kort)}</dd>
+          </div>
+        </dl>
+      )
+    }
+    {vag && <p class="ik-vag">Väg in: {i.vag}.</p>}
+    {i.bestandig === false && <p class="ik-bestandig">Finns om tio år? Tveksamt. {i.bestandig_not} Står inte på listan.</p>}
+    <p class="ik-las">
+      <a href={href}>Läs om bolaget →</a>
+    </p>
+  </div>
+  {(
+    <IdeDom korning={korning} namn={i.namn} ticker={i.ticker} prio={i.prio} dom={dom} mening={i.mening} />
+  )}
+</li>
+
+<style is:global>
+  .ik {
+    list-style: none;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--massing);
+    border-radius: 0 0 4px 4px;
+    background: var(--ground);
+    padding: 10px 14px 10px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .ik-1 {
+    border-top-color: var(--gron);
+  }
+  .ik-2 {
+    border-top-color: var(--green);
+  }
+  .ik p {
+    margin: 0.2rem 0;
+  }
+  .ik-kropp {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  /* När jag tagit ställning: bara rubrikraden och domen står kvar tills sajten byggts om. */
+  .ik[data-klart='nej'],
+  .ik[data-klart='lista'] {
+    background: transparent;
+    border-top-width: 1px;
+    opacity: 0.75;
+  }
+  .ik[data-klart='nej'] .ik-kropp,
+  .ik[data-klart='lista'] .ik-kropp,
+  .ik[data-klart='nej'] .ik-prio,
+  .ik[data-klart='lista'] .ik-prio {
+    display: none;
+  }
+  .ik-huvud {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .ik-rang {
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--massing-text);
+    min-width: 1.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ik-namn {
+    flex: 1;
+    font-size: 1rem;
+  }
+  .ik-namn a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ik-namn a:hover {
+    text-decoration: underline;
+  }
+  .ik-ticker {
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .ik-prio {
+    border: 1px solid var(--massing);
+    border-radius: 3px;
+    padding: 0 6px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .ik-prio-1 {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: #fff;
+  }
+  .ik-typ {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .ik-mcap {
+    float: right;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 0.78rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 6px;
+  }
+  .ik-gor {
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  .ik-mening {
+    line-height: 1.45;
+  }
+  .ik-snabb {
+    font-size: 0.8rem;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ik-vag {
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .ik-las {
+    margin-top: auto !important;
+    padding-top: 0.2rem;
+    font-size: 0.82rem;
+  }
+  .ik-bestandig {
+    font-size: 0.8rem;
+    color: var(--massing-text);
+    border-left: 2px solid var(--massing);
+    padding-left: 8px;
+  }
+  .ik-pk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 0.45rem 0 0.3rem;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .ik-pk div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ik-pk dt {
+    font-size: 0.68rem;
+    color: var(--ink-2);
+  }
+  .ik-pk dd {
+    margin: 0;
+    display: flex;
+    gap: 2px;
+  }
+  .ik-pk i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .ik-pk i.pa {
+    background: var(--gron);
+  }
+  .ik-pk-sum {
+    margin-left: auto;
+    text-align: right;
+  }
+  .ik-pk-sum dd {
+    justify-content: flex-end;
+    font-family: var(--serif);
+    font-size: 1.05rem;
+    line-height: 1;
+    color: var(--gron);
+  }
+  .ik-rutnat {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 12px;
+  }
+</style>

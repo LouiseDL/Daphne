@@ -1,0 +1,96 @@
+# Källjobbet: öppna källor till repot – Finansinspektionens insyns- och blankningsregister, SEC EDGAR för
+# de amerikanska innehaven, Riksbankens räntor och bolagens pressmeddelanden (RSS). Inga konton och inga
+# nycklar; SEC vill veta vem som frågar (EDGAR_KONTAKT – namn och e-post, ingen hemlighet).
+# Körs vardagar 16.20 (före Kursjobbet 16.35 och Kvällsbevakningen 18.12) och 05.30 (före morgonbriefen),
+# svensk vintertid. Starta för hand under Actions → Källor → Run workflow; "sond" hämtar en adress och visar
+# svaret (för Claude, när en källa ändrat form).
+name: Källor
+
+on:
+  schedule:
+    - cron: '20 15 * * 1-5'
+    - cron: '30 4 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      delar:
+        description: 'Delar: insyn, blankning, edgar, rantor, press, konsensus, indikatorer (kommaseparerat). Tomt = alla.'
+        required: false
+        default: ''
+      provkorning:
+        description: 'Provkörning: hämta och visa, men spara inget.'
+        type: boolean
+        default: false
+      sond:
+        description: 'Sond (för Claude): adresser avdelade med semikolon. Visar svaret; inget sparas.'
+        required: false
+        default: ''
+      sond_filter:
+        description: 'Sond: visa bara länkar som matchar (regex).'
+        required: false
+        default: ''
+      sond_len:
+        description: 'Sond: antal tecken av svaret som visas.'
+        required: false
+        default: ''
+      sond_raw:
+        description: 'Sond: visa råtexten runt denna sträng.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kallor
+  cancel-in-progress: false
+
+jobs:
+  kallor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyYAML och pypdf
+        run: python3 -c 'import yaml, pypdf' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pyyaml pypdf
+
+      - name: Hämta ur källorna
+        id: kallor
+        working-directory: repo
+        env:
+          # Ditt namn och din e-post, som SEC vill ha: lägg in dem som variabel under Settings → Secrets and variables
+          # → Actions → Variables (namnet EDGAR_KONTAKT), t.ex. "Förnamn Efternamn namn@exempel.se".
+          EDGAR_KONTAKT: ${{ vars.EDGAR_KONTAKT }}
+          DELAR: ${{ inputs.delar }}
+          PROVKORNING: ${{ inputs.provkorning }}
+          SOND: ${{ inputs.sond }}
+          SOND_FILTER: ${{ inputs.sond_filter }}
+          SOND_LEN: ${{ inputs.sond_len }}
+          SOND_RAW: ${{ inputs.sond_raw }}
+        run: python3 scripts/kallor.py
+
+      - name: Kontroll, commit och push
+        if: ${{ inputs.provkorning != true && !inputs.sond }}
+        working-directory: repo
+        env:
+          MEDDELANDE: ${{ steps.kallor.outputs.meddelande }}
+        run: |
+          FILER="bevakning/data bevakning/kallor"
+          if [ -z "$(git status --porcelain -- $FILER)" ]; then
+            echo "Inget nytt att spara."
+            exit 0
+          fi
+          python3 scripts/kontroll.py
+          git config user.name "Källjobbet"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in $FILER; do [ -e "$f" ] && git add -- "$f"; done
+          git commit --quiet -m "${MEDDELANDE:-Källor}"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 10
+          done
+          echo "::error::Push till main misslyckades."
+          exit 1

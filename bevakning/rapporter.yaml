@@ -1,0 +1,161 @@
+# Rapportkalendern för fondernas innehav och bevakningslistan: en rad per rapport.
+# Sajten påminner om en översyn av tesen och målkursen när rapportdagen passerat. Fylls på av kursjobbet,
+# morgonbriefen och agenten Rapportkalendern. Ett datum som inte är bekräftat får "bekraftad: false" – de flesta
+# rapportdagar i januari–mars 2027 är uppskattade ur förra årets dag (6 december 2026) och bekräftas av agenten
+# Rapportkalendern när bolagen meddelar dem. Rader tas aldrig bort; ett flyttat datum ändras på raden.
+rapporter:
+  - bolag: broadcom
+    datum: 2026-12-09
+    rapport: Q4 2026
+    kalla: 'Broadcom, pressmeddelande 9 november 2026 (efter stängning i USA)'
+    call_tid: '23.00'
+    call_kalla: 'Broadcom: samtal 14.00 Pacific Time'
+  - bolag: costco
+    datum: 2026-12-10
+    rapport: Q1 2027
+    kalla: 'Costcos IR-sida: Q1 2027 Earnings Call 10 december 2026 (efter stängning i USA)'
+    call_tid: '23.00'
+    call_kalla: 'Costcos IR-sida: samtal 14.00 Pacific Time'
+  - bolag: jpmorgan
+    datum: 2027-01-14
+    rapport: 'Q4 2026'
+    kalla: 'JPMorganChase (pressmeddelande: Q4 2026 torsdag 14 januari 2027, resultatet cirka 12.45 svensk tid, samtalet 14.30)'
+  - bolag: tsmc
+    datum: 2027-01-15
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: prologis
+    datum: 2027-01-20
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom onsdag 21 januari 2026 (Prologis)'
+  - bolag: amphenol
+    datum: 2027-01-27
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom onsdag 28 januari 2026 (Amphenol, pressmeddelande)'
+  - bolag: asml
+    datum: 2027-01-27
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: meta
+    datum: 2027-01-27
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom 28 januari 2026 (Meta); arincen.com anger 27 januari 2027'
+  - bolag: tesla
+    datum: 2027-01-27
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom 28 januari 2026 (Tesla); arincen.com anger 27 januari 2027'
+  - bolag: waste-management
+    datum: 2027-01-27
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i slutet av januari'
+  - bolag: microsoft
+    datum: 2027-01-28
+    rapport: 'Q2 2027 (räkenskapsår till juni)'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: roche
+    datum: 2027-01-28
+    rapport: 'Helår 2026'
+    kalla: 'Roche (investerarsidan: Full Year Results 2026, 28 januari 2027)'
+  - bolag: samsung-electronics
+    datum: 2027-01-28
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i slutet av januari; preliminära siffror brukar komma i början av januari'
+  - bolag: sk-hynix
+    datum: 2027-01-28
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i slutet av januari'
+  - bolag: apple
+    datum: 2027-01-29
+    rapport: 'Q1 2027 (räkenskapsår till september)'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: visa
+    datum: 2027-01-29
+    rapport: 'Q1 2027 (räkenskapsår till september)'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: emerson
+    datum: 2027-02-02
+    rapport: 'Q1 2027 (räkenskapsår till september)'
+    bekraftad: false
+    kalla: 'Uppskattat: Q1 2026 kom tisdag 3 februari 2026 (Emerson)'
+  - bolag: eli-lilly
+    datum: 2027-02-03
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom onsdag 4 februari 2026 (Lilly)'
+  - bolag: mckesson
+    datum: 2027-02-03
+    rapport: 'Q3 2027 (räkenskapsår till mars)'
+    bekraftad: false
+    kalla: 'Uppskattat: Q3 2026 kom onsdag 4 februari 2026 (McKesson)'
+  - bolag: alphabet
+    datum: 2027-02-04
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: shell
+    datum: 2027-02-04
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom torsdag 5 februari 2026 (Shell)'
+  - bolag: amazon
+    datum: 2027-02-05
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: waste-connections
+    datum: 2027-02-10
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i mitten av februari'
+  - bolag: arista
+    datum: 2027-02-11
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: Q4 2025 kom torsdag 12 februari 2026 (Arista); arincen.com anger 11 februari 2027'
+  - bolag: sompo
+    datum: 2027-02-12
+    rapport: 'Q3 2026 (räkenskapsår till mars)'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i mitten av februari'
+  - bolag: analog-devices
+    datum: 2027-02-17
+    rapport: 'Q1 2027 (räkenskapsår till oktober)'
+    bekraftad: false
+    kalla: 'Uppskattat: Q1 2026 kom onsdag 18 februari 2026 (Analog Devices)'
+  - bolag: hsbc
+    datum: 2027-02-24
+    rapport: 'Helår 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: helåret 2025 kom onsdag 25 februari 2026 (HSBC)'
+  - bolag: iberdrola
+    datum: 2027-02-24
+    rapport: 'Helår 2026'
+    bekraftad: false
+    kalla: 'Uppskattat: helåret 2025 presenterades onsdag 25 februari 2026 (Iberdrola)'
+  - bolag: nvidia
+    datum: 2027-02-25
+    rapport: 'Q4 2027 (räkenskapsår till januari)'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: tencent
+    datum: 2027-03-17
+    rapport: 'Helår 2026'
+    bekraftad: false
+    kalla: 'Uppskattat ur förra årets rapportdag i mitten av mars'
+  - bolag: national-grid
+    datum: 2027-05-13
+    rapport: 'Helår 2026/27'
+    bekraftad: false
+    kalla: 'Uppskattat: helårsresultatet brukar komma i mitten av maj'

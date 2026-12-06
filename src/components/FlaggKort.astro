@@ -1,0 +1,55 @@
+---
+// Briefens flaggkort ur YAML-huvudet: Åtgärd (röd), Bevaka (bärnsten) och Ljuspunkt (grön).
+// Kortets text börjar med bolaget (och punkt-ID) före " — "; den delen blir kortets rubrik.
+import { inlineMd } from '../lib/md';
+import { punktKarta } from '../lib/punkter';
+import { FLAGG_NAMN } from '../lib/data';
+import { bolagsidor, bolagsnamn } from '../lib/bolagsbild';
+interface Props {
+  flaggor: { typ: string; bolag?: string[]; punkt?: string; text: string }[];
+  /** På startsidan: texten kortas till några rader. */
+  kompakt?: boolean;
+}
+const { flaggor, kompakt = false } = Astro.props;
+const karta = await punktKarta();
+// Bolaget först i rubriken länkar till bolagssidan: det fulla namnet, namnet utan aktieslag eller första ordet –
+// det som rubriken faktiskt börjar med.
+const sidor = new Set(await bolagsidor());
+const former = new Map<string, string[]>();
+for (const f of flaggor)
+  for (const b of f.bolag ?? []) {
+    if (!sidor.has(b) || former.has(b)) continue;
+    const n = await bolagsnamn(b);
+    former.set(b, [...new Set([n, n.replace(/\s+(ser\.?\s+)?[AB]$/, ''), n.split(' ')[0]])].filter((x) => x.length >= 2));
+  }
+const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const kort = flaggor.map((f) => {
+  const i = f.text.indexOf(' — ');
+  const rubrik = i > 0 && i < 160 ? f.text.slice(0, i) : null;
+  let rubrikHtml = rubrik ? inlineMd(rubrik, karta) : null;
+  const b = (f.bolag ?? []).length === 1 ? f.bolag![0] : null;
+  if (rubrikHtml && b && former.has(b)) {
+    const traff = former.get(b)!.find((x) => rubrikHtml!.startsWith(esc(x)) && !/[\p{L}\d]/u.test(rubrikHtml!.charAt(esc(x).length)));
+    if (traff) rubrikHtml = `<a class="bolag-lank" href="/bolag/${b}/">${esc(traff)}</a>${rubrikHtml.slice(esc(traff).length)}`;
+  }
+  return {
+    typ: f.typ,
+    bolag: (f.bolag ?? []).join(' ') || undefined,
+    rubrik: rubrikHtml,
+    text: inlineMd(rubrik ? f.text.slice(i + 3) : f.text, karta),
+  };
+});
+---
+{
+  kort.length > 0 && (
+    <ul class:list={['flaggkort', { 'flaggkort--kompakt': kompakt }]}>
+      {kort.map((k) => (
+        <li class={`flaggkort--${k.typ}`} data-bolag={k.bolag}>
+          <span class="flaggkort-typ">{FLAGG_NAMN[k.typ] ?? k.typ}</span>
+          {k.rubrik && <strong class="flaggkort-rubrik" set:html={k.rubrik} />}
+          <span class="flaggkort-text" set:html={k.text} />
+        </li>
+      ))}
+    </ul>
+  )
+}

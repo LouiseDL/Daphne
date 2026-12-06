@@ -1,0 +1,2403 @@
+---
+// Analyslistan: bolagen jag tittar på – djupanalysen (max två åt gången), listan i prioritetsordning och de
+// avfärdade som databas med varför och vad som skulle väcka dem. Allt kommer ur dagbokens pipeline-inlägg;
+// varje ändring är ett nytt inlägg, så historiken står kvar. Agenten Avfärdade bevakar "väcks om".
+// Listan är en tät tabell överst: en rad per bolag i grupperna Djupanalys,
+// 1 Nu, 2 Snart, 3 Sen och Avfärdade, med varför, nyckeltalen ur kursjobbet (bevakning/data/bevakningslista.yaml –
+// bolagen på listan med en ticker, och innehaven) och förstudiens slutsats. Ett tryck på raden fäller ut det korten
+// visade: hela skälet med bilden, förstudiens sammanfattning, utvecklingen, inläggen och knapparna. Listans rader dras
+// i handtaget – eller flyttas med pilarna – till en ny plats; flytten sparas direkt som ett pipeline-inlägg med flytt:
+// true (prioriteten och fore, raden den lades ovanför) och gäller i den här webbläsaren tills sajten byggts om
+// (noterat-flytt).
+// Bilderna: har jag klistrat in en skärmdump i ett inlägg om bolaget – oftast ur HOLT – visar den utfällda raden den
+// senaste som en tumnagel, och ett tryck på den visar den stor (data-bild, bildvisaren i Base.astro). Ett skäl som bara
+// är en bild, eller texten Holt-screen, står som etiketten Holt-screen (skalet() i src/lib/analyslista.ts).
+// Radera (✕ på raden): bolaget tas bort från listan utan att avfärdas – ett bolag som lagts in två gånger, eller av
+// misstag. Raderingen sparas direkt som ett pipeline-inlägg med steg: raderad, och raden står kvar med Ångra (en flytt
+// tillbaka till samma plats). De raderade står sist på sidan med tillbaka.
+// Djupanalys med ett klick: knappen Djupanalys på en rad sparar direkt ett pipeline-inlägg med
+// steg: djup och snabb: true – inget formulär. Raden blir en rad med Ångra (tillbaka till samma plats, ett snabb-inlägg
+// med steg: lista), och djupdykningen utgår från mina markeringar och frågor i förstudien. Med egna ord – tes och
+// fråga – går det fortfarande via Lutning / ny fråga på Djupanalys-kortet.
+// Excelmodellen: min DCF-mall med Bloomberg-data laddas upp till bolaget – på raden när
+// bolaget just tagits till Djupanalys med ett klick, eller på Djupanalys-kortet. Workern (POST /api/modell) sparar filen i
+// grenen filer och en post i dcf/modeller/; djupdykningen läser modellen när den finns (src/lib/modeller.ts).
+// Djupanalys: korten byter plats med handtaget eller pilarna – en flytt med steg: djup och
+// fore, sparad direkt som ett pipeline-inlägg (noterat-djupflytt tills sajten byggts om). Ordningen är också
+// djupdykningens kö: det första kortet först.
+import SaRaknas from './SaRaknas.astro';
+import Takt from './Takt.astro';
+import Md from './Md.astro';
+import ListSkal from './ListSkal.astro';
+import { bevakningslista, utvText, utvKlass, multipel } from '../lib/bevakningslista';
+import { getCollection } from 'astro:content';
+import { data, url, kort, kortAr, idag, dagarMellan, STEG, DOM, PRIORITET } from '../lib/data';
+import { analyslista, paListan, iDjupanalys, iAnalys, avfardade, investerade, raderade, bildRubrik, skalet } from '../lib/analyslista';
+import { analyser as databanken, DJUP_DAGAR, STATUS as ANALYS_STATUS, STATUS_TAGG as ANALYS_TAGG, LAGE, LAGE_TAGG } from '../lib/analysdatabank';
+import { forstudier, senastePerBolag, korningen, ko, SLUTSATS, SLUTSATS_TAGG } from '../lib/forstudie';
+import { djupdykningar, senastePerBolag as djupPerBolag, korningen as djupKorningen, ko as djupKo, franVarvet, SLUTSATS as DJUP_SLUTSATS, SLUTSATS_TAGG as DJUP_TAGG } from '../lib/djupdykning';
+import { senasteModeller } from '../lib/modeller';
+import { bbg, bbgDag, andel, procent, finansEllerFastighet } from '../lib/bloomberg';
+import Bolagsgrafer from './Bolagsgrafer.astro';
+
+const alla = await analyslista();
+const tx = (t: string | null | undefined) => t ?? '';
+const fsHref = (id: string) => (`/forstudie/${id}/`);
+const ddHref = (id: string) => (`/djupdykning/${id}/`);
+const djup = iDjupanalys(alla);
+const lista = paListan(alla);
+const bort = avfardade(alla);
+const inne = investerade(alla);
+// Min analys: domen Gå vidare – analysen skrivs och godkänns, sedan köper jag.
+const analysSteg = iAnalys(alla);
+// Analysdatabanken: analysen (utkastet, min version eller den godkända) för bolagen jag dömt Gå vidare.
+const analysAv = new Map((await databanken()).map((a) => [a.bolag, a]));
+const borttagna = raderade(alla);
+const nu = idag();
+const signaler = (await getCollection('signaler')).sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime());
+const signalerFor = (id: string) => signaler.filter((s) => s.data.bolag === id);
+// Förstudierna (prompter/forstudie.md): den senaste per bolag syns på kortet med slutsatsen och skälet.
+const natt = await senastePerBolag();
+const fsKorning = await korningen();
+// Bolagen som står på tur nästa körning (de utan förstudie, i listans ordning) – kortet säger det.
+const fsKo = await ko();
+const paTur = new Set(fsKo.nasta.map((r) => r.post.id));
+// Djupdykningarna (prompter/djupdykning.md): den senaste från det här varvet i Djupanalys syns på Djupanalys-kortet.
+const djupSenast = await djupPerBolag();
+const djupKorning = await djupKorningen();
+const djupPaTur = new Set((await djupKo()).nasta.map((r) => r.post.id));
+// Excelmodellerna (DCF-mallen med Bloomberg-data) jag laddat upp: den senaste per bolag står på Djupanalys-kortet.
+const modeller = await senasteModeller();
+// De avfärdade: alla förstudier och djupdykningar om bolaget, äldst först, så att jag kan gå tillbaka till dem efter domen
+//. Filerna är låsta och står kvar; tidigare syntes de bara under Läsning och på bolagssidan.
+const studierFor = new Map<string, { href: string; text: string; titel: string }[]>();
+for (const n of [...(await forstudier())].reverse())
+  studierFor.set(n.data.bolag, [...(studierFor.get(n.data.bolag) ?? []), { href: fsHref(n.id), text: `förstudie ${kort(n.data.datum)}`, titel: `Förstudie ${kortAr(n.data.datum)}: ${SLUTSATS[n.data.slutsats] ?? n.data.slutsats}` }]);
+for (const n of [...(await djupdykningar())].reverse())
+  studierFor.set(n.data.bolag, [...(studierFor.get(n.data.bolag) ?? []), { href: ddHref(n.id), text: `djupdykning ${kort(n.data.datum)}`, titel: `Djupdykning ${kortAr(n.data.datum)}: ${DJUP_SLUTSATS[n.data.slutsats] ?? n.data.slutsats}` }]);
+const fsTid = fsKorning.schema.replace(/^varje dag /, '');
+const skriv = (id: string, steg: string, mer: Record<string, string> = {}) => url.skriv({ typ: 'pipeline', bolag: id, steg, ...mer });
+// Grupperna på listan; bolag utan prioritet (äldre inlägg) står i en egen grupp, som man bara kan dra ifrån.
+const utan = lista.filter((x) => !x.prioritet);
+const banor = [1, 2, 3, ...(utan.length ? [0] : [])].map((n) => ({ n, namn: n ? PRIORITET[n] : 'Utan prioritet', kort: n ? lista.filter((x) => x.prioritet === n) : utan }));
+// Tabellen: varför är tesen för ett bolag i djupanalysen (annars skälet), skälet på listan och varför för de avfärdade.
+// Nyckeltalen: kursjobbets siffror för bolaget (bolag) eller, för ett innehav, innehavets (innehav).
+const bl = await bevakningslista();
+// Bolag som bara står på analyslistan (inte på bevakningslistan) har siffrorna direkt under bolag i kursjobbets fil
+// (bolagTal). Före 9 november 2026 visade tabellen streck för dem, trots att jobbet hämtat siffrorna.
+const talFor = (id: string) => bl.lista.find((b) => b.id === id)?.tal ?? bl.alla.find((b) => b.id === id)?.tal ?? bl.innehavTal[id] ?? bl.bolagTal[id] ?? null;
+const kortad = (t: string, max: number) => {
+  const s = t.replace(/\s+/g, ' ').trim();
+  return s.length > max ? s.slice(0, max - 10).replace(/\s+\S*$/, '') + ' …' : s;
+};
+type Grupp = 'djup' | 'lista' | 'avfardad';
+type Rad = { x: (typeof alla)[number]; grupp: Grupp; varfor: string; holt: boolean; lang: string; tal: ReturnType<typeof talFor>; b: ReturnType<typeof bbg> };
+const rad = (x: (typeof alla)[number], grupp: Grupp): Rad => {
+  const s = grupp === 'djup' && x.tes ? { text: kortad(x.tes, 200), holt: false } : skalet(x, 200);
+  const lang = grupp === 'djup' && x.tes ? x.tes : skalet(x, 2000).text;
+  return { x, grupp, varfor: s.holt ? s.text : tx(s.text), holt: s.holt, lang: tx(lang), tal: talFor(x.id), b: bbg(x.id) };
+};
+// Grupperna: Djupanalys, 1 Nu, 2 Snart, 3 Sen (alltid, så att man kan dra till en tom), utan prioritet när sådana
+// finns, och Avfärdade. prio sätts bara för listans grupper – de går att dra mellan.
+const grupper = [
+  ...(djup.length ? [{ prio: null as number | null, klass: 'djup', tecken: 'D', namn: 'Djupanalys', rader: djup.map((x) => rad(x, 'djup')) }] : []),
+  ...banor.map((b) => ({ prio: b.n as number | null, klass: String(b.n), tecken: b.n ? String(b.n) : '–', namn: b.namn, rader: b.kort.map((x) => rad(x, 'lista')) })),
+  ...(bort.length ? [{ prio: null as number | null, klass: 'avf', tecken: '×', namn: 'Avfärdade', rader: bort.map((x) => rad(x, 'avfardad')) }] : []),
+];
+const KOLUMNER = 13;
+// Graferna längst ned: bolagen i Djupanalys och på listan med Bloombergs tal, ett tal mot ett
+// annat, för att se vilka som ser mest attraktiva ut och bör analyseras först. Avfärdade är inte med.
+const plottRader = grupper.filter((g) => g.klass !== 'avf').flatMap((g) => g.rader.map((r) => ({ r, grupp: g.klass === 'djup' ? 'djup' : String(g.prio ?? 0) })));
+const medBbg = plottRader.filter((x) => x.r.b).length;
+// Graferna ritas av Bolagsgrafer.astro (delas med sidan Värdering under Portfölj); fonden är den vägda punkten.
+const allaInnehav = await getCollection('innehav');
+const sektorAv = new Map(allaInnehav.map((i) => [i.data.bolag_id, i.data.sektor as string | undefined]));
+const grafBolag = plottRader.map(({ r, grupp }) => ({ id: r.x.id, namn: r.x.namn, grupp, href: `#rad-${r.x.id}`, finans: finansEllerFastighet(r.x.namn, sektorAv.get(r.x.id)) }));
+const forstaFond = (await data()).portfoljer.find((p) => p.id !== 'pa' && !p.data.avslutad);
+const fondVagd = { namn: forstaFond?.data.namn ?? 'Fonden', innehav: allaInnehav.filter((i) => i.data.portfolj === forstaFond?.id && !i.data.salt && typeof i.data.vikt === 'number').map((i) => ({ id: i.data.bolag_id, vikt: i.data.vikt as number, finans: finansEllerFastighet(i.data.bolag, i.data.sektor) })) };
+const bbgDagKort = bbgDag ? kort(new Date(`${bbgDag}T12:00:00Z`)) : null;
+const talDag = bl.uppdaterad ? kort(bl.uppdaterad) : null;
+/** Börsvärdet kort, för kolumnen: "8,9 mdr $", "2 052 mdr $", "840 mn SEK" – valutan som tecken när det finns ett. */
+const TECKEN: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', JPY: '¥' };
+const bvKort = (x: number | null | undefined, valuta: string | null | undefined) => {
+  if (x == null || !Number.isFinite(x) || x <= 0) return '–';
+  const v = TECKEN[(valuta ?? '').toUpperCase()] ?? (valuta ?? '').toUpperCase();
+  if (x >= 1000) return `${(x / 1000).toLocaleString('sv-SE', { maximumFractionDigits: x >= 100_000 ? 0 : 1 })} mdr ${v}`.trim();
+  return `${Math.round(x).toLocaleString('sv-SE')} mn ${v}`.trim();
+};
+---
+  <div class="sektion-huvud">
+    <h1>Analyslistan</h1>
+    {<a class="radknapp ny" href={url.skriv({ typ: 'pipeline', steg: 'lista' })}>+ Nytt bolag</a>}
+  </div>
+  {(
+  <SaRaknas rubrik="Om listan">
+    <p>
+      Bolagen jag tittar på. Listan är en tabell i prioritetsordning – dra raderna för att ändra den; två platser i djupanalysen där veckans timmar läggs; de avfärdade
+      sparas med varför och med vad som skulle göra dem intressanta igen – agenten Avfärdade bevakar det och signalerar när det inträffar. Nyckeltalen
+      kommer ur Börsdata via kursjobbet – för bolag med en ticker (skriv den med <em>ändra</em>) och för innehaven. Ett bolag som
+      inte hör hemma på listan – ett bolag inlagt två gånger, eller av misstag – tas bort med ✕ eller <em>radera</em>: bolaget avfärdas inte och hamnar inte
+      bland de avfärdade, och Ångra eller <em>tillbaka</em> under Raderade lägger tillbaka det. Varje ändring är ett inlägg i dagboken.
+      {fsKorning.aktiv && (
+        <>
+          Varje dag gör Claude en kort förstudie av högst {fsKo.inst.perDag} bolag med prioritet 1 (Nu), i listans ordning – slutsatsen syns på raden (<a href="/forstudie/">Förstudier</a>) – så länge det finns bolag med prioritet 1 utan förstudie; bolag med prioritet 2 och 3 får ingen.
+        </>
+      )}
+      {djupKorning.aktiv && (
+        <>
+          {' '}Knappen Djupanalys tar ett bolag dit med ett klick – utan formulär. Där får det en fullständig djupdykning med mina markeringar och frågor i förstudien som utgångspunkt (och min tes och fråga när jag skrivit dem) – ett förslag till domen (<a href="/djupdykning/">Djupdykningar</a>).
+        </>
+      )}
+    </p>
+  </SaRaknas>
+  )}
+
+  {<Takt />}
+
+  <section class="sektion" id="listan">
+    <div class="sektion-huvud">
+      <h2>Listan</h2>
+      <span class="antal">
+        {djup.length} i djupanalys · {lista.length} på listan · {bort.length} {bort.length === 1 ? 'avfärdat' : 'avfärdade'}{<> · <span class="ob-innehav">●</span> innehav</>}
+      </span>
+    </div>
+    <p class="liten hjalp">
+      <span class="skrivbar">Dra i ⋮⋮ eller tryck ↑ ↓ för att ändra prioriteten – mellan grupperna byts den; ✕ raderar från listan utan att avfärda; Djupanalys i den utfällda raden tar bolaget dit med ett klick. Allt sparas direkt i dagboken. </span>Tryck på raden för hela skälet, förstudien och knapparna.
+      {bbgDagKort ? (
+        <> P/E, EV/EBIT och FCF-yield är Bloombergs estimat för de kommande tolv månaderna och ROIC snittet över de senaste räkenskapsåren (screenfilen sparad {bbgDagKort}); ett tal i grå kursiv är bakåtblickande, för att estimatet saknas. <a href="#grafer">Graferna längst ned</a> ställer talen mot varandra.</>
+      ) : (
+        <> Bloombergs estimat är inte inlästa än – de kommer när screenfilen sparats med datakörningarna; tills dess visas Börsdatas tal för de senaste tolv månaderna i grå kursiv.</>
+      )}
+      {talDag && <> Börsvärdet och kursutvecklingen ur Börsdata {talDag} – ett bolag utan dem behöver en ticker, som skrivs med <em>ändra</em>.</>}
+    </p>
+    <p class="flytt-status sans" role="status" aria-live="polite" hidden></p>
+    <div class="ob-ram">
+      <table class="overblick sans" data-overblick data-api={'/api/dagbok'} data-vem={'/api/vem'}>
+        <colgroup>
+          <col class="k-dra" />
+          <col class="k-bolag" />
+          <col class="k-varfor" />
+          <col class="k-bv" />
+          <col class="k-tal" />
+          <col class="k-tal" />
+          <col class="k-tal" />
+          <col class="k-tal" />
+          <col class="k-tal" />
+          <col class="k-tal" />
+          <col class="k-rapport" />
+          <col class="k-fs" />
+          <col class="k-pil" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th />
+            <th>Bolag</th>
+            <th>Varför</th>
+            <th class="tal" title="Börsvärdet i kursens valuta">Börsvärde</th>
+            <th class="tal" title="P/E på Bloombergs estimat för de kommande tolv månaderna. Kursivt och grått: Bloomberg saknas – Börsdatas tal för de senaste tolv månaderna.">P/E 12 m</th>
+            <th class="tal" title="EV/EBIT på Bloombergs estimat för de kommande tolv månaderna. Kursivt och grått: Bloomberg saknas – Börsdatas tal för de senaste tolv månaderna.">EV/EBIT</th>
+            <th class="tal" title="Fritt kassaflöde efter aktiebaserad ersättning / börsvärde: på Bloombergs estimat för de kommande tolv månaderna, annars (kursivt) det senaste året. Ersättningen räknas som en kostnad; ° = ojusterat, ersättningen saknas i Bloomberg">FCF-yield</th>
+            <th class="tal" title="ROIC enligt Bloomberg, snitt över de senaste räkenskapsåren (högst fem)">ROIC snitt</th>
+            <th class="tal" title="Kursutvecklingen tre månader">3 mån</th>
+            <th class="tal" title="Kursutvecklingen i år">I år</th>
+            <th title="Nästa rapport">Rapport</th>
+            <th>Förstudie</th>
+            <th />
+          </tr>
+        </thead>
+        {grupper.map((g) => (
+          <>
+            <tbody class="ob-rubrik">
+              <tr>
+                <th colspan={KOLUMNER}>
+                  <span class:list={['prio', `prio--${g.klass}`]}>{g.tecken}</span> {g.namn}{' '}
+                  <span class="ob-antal" data-ob-antal={g.prio ?? undefined}>
+                    {g.rader.length}
+                  </span>
+                </th>
+              </tr>
+            </tbody>
+            <tbody class="ob-lista" data-ob-prio={g.prio ?? undefined}>
+              {g.rader.map((r) => {
+                const x = r.x;
+                const fs = natt.get(x.id);
+                const dd = r.grupp === 'djup' && franVarvet(x, djupSenast.get(x.id) ?? null) ? djupSenast.get(x.id)! : null;
+                const flyttbar = r.grupp === 'lista';
+                const t = r.tal;
+                const bild = x.bilder[0];
+                return (
+                  <>
+                    <tr
+                      class:list={['ob-rad', `ob-rad--${r.grupp}`]}
+                      id={`rad-${x.id}`}
+                      data-id={flyttbar ? x.id : undefined}
+                      data-rad={x.id}
+                      data-bolag={x.bolag}
+                      data-namn={x.namn}
+                      data-klar={`pipeline:${x.id}`}
+                    >
+                      <td class="ob-dra-cell">
+                        {flyttbar && (
+                          <button type="button" class="ob-dra skrivbar" aria-label={`Dra ${x.namn} till en ny plats`} title="Dra till en ny plats">
+                            ⋮⋮
+                          </button>
+                        )}
+                      </td>
+                      <td class="ob-bolag">
+                        <button type="button" class="ob-visa" aria-expanded="false" aria-controls={`detalj-${x.id}`} title="Visa allt om bolaget">
+                          ▸
+                        </button>
+                        {(
+                          <>
+                            <a href={url.bolag(x.id)} title={`${x.namn} – bolagssidan`}>
+                              {x.namn}
+                            </a>
+                            {x.innehav && <span class="ob-innehav" title="Innehav">●</span>}
+                          </>
+                        )}
+                      </td>
+                      <td class="ob-varfor" title={r.lang}>
+                        <span class="ob-varfor-text">
+                          {r.holt ? <span class="holt-etikett">{r.varfor}</span> : r.varfor || <span class="meta">–</span>}
+                        </span>
+                        <span class="ob-raderad-text" />
+                      </td>
+                      <td class="tal" title={t?.kurs != null ? `Kurs ${t.kurs.toLocaleString('sv-SE')} ${t.valuta ?? ''} (${t.kursdag ?? ''})` : undefined}>
+                        {bvKort(t?.borsvarde, t?.valuta)}
+                      </td>
+                      <td class:list={['tal', { 'ob-bakat': r.b?.pe == null && t?.pe != null }]} title={r.b?.pe != null ? 'Bloombergs estimat, tolv månader fram' : t?.pe != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>
+                        {multipel(r.b?.pe ?? t?.pe)}
+                      </td>
+                      <td class:list={['tal', { 'ob-bakat': r.b?.evebit == null && t?.evebit != null }]} title={r.b?.evebit != null ? 'Bloombergs estimat, tolv månader fram' : t?.evebit != null ? 'Senaste tolv månaderna, Börsdata – Bloombergs estimat saknas' : undefined}>
+                        {multipel(r.b?.evebit ?? t?.evebit)}
+                      </td>
+                      <td class:list={['tal', { 'ob-bakat': r.b?.fcfYield != null && !r.b.fcfFram }]} title={r.b?.fcfYield != null ? `${r.b.fcfFram ? 'Estimerat fritt kassaflöde tolv månader fram / börsvärdet' : 'Fritt kassaflöde det senaste året / börsvärdet – estimat saknas'}${r.b.fcfSbc ? ` – efter aktiebaserad ersättning (drar ${andel(r.b.sbcAndel)}-enheter)` : ' – ojusterat: aktieersättningen saknas i Bloomberg'}` : undefined}>
+                        {andel(r.b?.fcfYield)}{r.b?.fcfYield != null && !r.b.fcfSbc && <span class="meta" aria-hidden="true">°</span>}
+                      </td>
+                      <td class="tal" title={r.b?.roicSnitt != null ? `Snitt över ${r.b.roicAr} räkenskapsår, Bloomberg` : undefined}>{andel(r.b?.roicSnitt, 0)}</td>
+                      <td class:list={['tal', utvKlass(t?.utv_3m)]}>{utvText(t?.utv_3m, 0)}</td>
+                      <td class:list={['tal', utvKlass(t?.utv_ar)]}>{utvText(t?.utv_ar, 0)}</td>
+                      <td class="ob-rapport" title={t?.rapport_typ ?? undefined}>
+                        {t?.rapport ? kort(new Date(`${t.rapport}T12:00:00Z`)) : <span class="meta">–</span>}
+                      </td>
+                      <td class="ob-fs">
+                        {dd ? (
+                          <a href={ddHref(dd.id)} title={`Djupdykning ${kort(dd.data.datum)}: ${tx(dd.data.sammanfattning)}`}>
+                            <span class:list={['tagg', DJUP_TAGG[dd.data.slutsats]]}>{DJUP_SLUTSATS[dd.data.slutsats]}</span>
+                          </a>
+                        ) : fs ? (
+                          <a href={fsHref(fs.id)} title={`Förstudie ${kort(fs.data.datum)}: ${tx(fs.data.sammanfattning)}`}>
+                            <span class:list={['tagg', SLUTSATS_TAGG[fs.data.slutsats]]}>{SLUTSATS[fs.data.slutsats]}</span>
+                          </a>
+                        ) : flyttbar && fsKorning.aktiv && paTur.has(x.id) ? (
+                          <span class="meta" title={`Förstudien görs nästa körning${fsTid ? ` kl. ${fsTid}` : ''}`}>
+                            på tur
+                          </span>
+                        ) : (
+                          <span class="meta">–</span>
+                        )}
+                      </td>
+                      <td class="ob-pil-cell">
+                        {flyttbar && (
+                          <span class="ob-pilar skrivbar">
+                            <button type="button" data-ob-pil="upp" aria-label={`Flytta ${x.namn} upp`} title="Flytta upp">
+                              ↑
+                            </button>
+                            <button type="button" data-ob-pil="ner" aria-label={`Flytta ${x.namn} ner`} title="Flytta ner">
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              class="ob-radera"
+                              data-radera
+                              aria-label={`Radera ${x.namn} från listan`}
+                              title="Radera från listan – inte avfärda (t.ex. ett bolag inlagt två gånger)"
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                    <tr class="ob-detalj" id={`detalj-${x.id}`} data-detalj={x.id} hidden>
+                      <td />
+                      <td colspan={KOLUMNER - 1}>
+                        <div class="ob-detalj-ram">
+                          <div class="ob-detalj-text">
+                            {r.grupp === 'djup' && (
+                              <dl class="ob-dl">
+                                <dt>Tes</dt>
+                                <dd>{x.tes ?? <span class="meta">{x.medEttKlick ? 'ur mina markeringar i förstudien' : 'inte angiven'}</span>}</dd>
+                                <dt>Veckans fråga</dt>
+                                <dd>{x.fraga ?? <span class="meta">{x.medEttKlick ? 'mina frågor i förstudien' : 'inte angiven'}</span>}</dd>
+                                <dt>Lutning</dt>
+                                <dd>{x.lutning ?? <span class="meta">ingen ännu</span>}</dd>
+                                {x.dom && (
+                                  <>
+                                    <dt>Dom</dt>
+                                    <dd>{DOM[x.dom]}</dd>
+                                  </>
+                                )}
+                              </dl>
+                            )}
+                            {(x.senaste.body?.trim() || bild) && (
+                              <p class="ob-skal">
+                                {<ListSkal x={x} max={2000} />}
+                                {x.inlagg.length > 1 && (
+                                  <a class="meta" href={url.dagbok(x.senaste.id)}>
+                                    {' '}
+                                    ({x.inlagg.length} inlägg)
+                                  </a>
+                                )}
+                              </p>
+                            )}
+                            {r.grupp === 'avfardad' && x.vaknar && (
+                              <p class="ob-skal">
+                                <strong>Väcks om:</strong> {x.vaknar}
+                              </p>
+                            )}
+                            {fs && (
+                              <a class:list={['fs-ruta', `fs-ruta--${fs.data.slutsats}`]} href={fsHref(fs.id)}>
+                                <span class="fs-ruta-topp">
+                                  <span class="natt-etikett">Förstudie klar {kort(fs.data.datum)}</span>
+                                  <span class:list={['tagg', SLUTSATS_TAGG[fs.data.slutsats]]}>{SLUTSATS[fs.data.slutsats]}</span>
+                                </span>
+                                <span class="fs-ruta-text">{tx(fs.data.sammanfattning)}</span>
+                                <span class="fs-ruta-las">Läs hela förstudien →</span>
+                              </a>
+                            )}
+                            {dd && (
+                              <a class="fs-ruta" href={ddHref(dd.id)}>
+                                <span class="fs-ruta-topp">
+                                  <span class="natt-etikett">Djupdykning klar {kort(dd.data.datum)}</span>
+                                  <span class:list={['tagg', DJUP_TAGG[dd.data.slutsats]]}>{DJUP_SLUTSATS[dd.data.slutsats]}</span>
+                                </span>
+                                <span class="fs-ruta-text">{tx(dd.data.sammanfattning)}</span>
+                                <span class="fs-ruta-las">Läs hela djupdykningen →</span>
+                              </a>
+                            )}
+                          </div>
+                          <div class="ob-detalj-sida">
+                            <p class="meta">
+                              {r.grupp === 'lista' ? `På listan sedan ${kort(x.forst)}` : r.grupp === 'djup' ? `I djupanalys sedan ${kort(x.sedan)}, ${dagarMellan(x.sedan, nu)} dagar` : `Avfärdat ${kortAr(x.sedan)}`}
+                            </p>
+                            {t && (
+                              <p class="ob-utv">
+                                {t.kurs != null && (
+                                  <span>
+                                    Kurs {t.kurs.toLocaleString('sv-SE')} {t.valuta}
+                                  </span>
+                                )}
+                                <span>
+                                  1 mån <b class={utvKlass(t.utv_1m)}>{utvText(t.utv_1m, 0)}</b>
+                                </span>
+                                <span>
+                                  12 mån <b class={utvKlass(t.utv_12m)}>{utvText(t.utv_12m, 0)}</b>
+                                </span>
+                                {t.rapport && (
+                                  <span>
+                                    {t.rapport_typ ?? 'Rapport'} {kort(new Date(`${t.rapport}T12:00:00Z`))}
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                            {r.b && (
+                              <p class="ob-utv" title={`Bloombergs estimat${bbgDagKort ? `, ${bbgDagKort}` : ''}`}>
+                                {r.b.salesTillv != null && (
+                                  <span>
+                                    Försäljning {r.b.salesBas === '12m' ? '12 m fram' : 'nästa år'} <b class={utvKlass(r.b.salesTillv)}>{procent(r.b.salesTillv)}</b>
+                                  </span>
+                                )}
+                                {r.b.epsTillv != null && (
+                                  <span>
+                                    Vinst per aktie <b class={utvKlass(r.b.epsTillv)}>{procent(r.b.epsTillv)}</b>
+                                  </span>
+                                )}
+                                {r.b.rev3m != null && (
+                                  <span>
+                                    Estimaten 3 mån <b class={utvKlass(r.b.rev3m)}>{procent(r.b.rev3m)}</b>
+                                  </span>
+                                )}
+                                {r.b.uppsida != null && (
+                                  <span>
+                                    Riktkurs <b class={utvKlass(r.b.uppsida)}>{procent(r.b.uppsida)}</b>
+                                    {r.b.analytiker != null && ` (${r.b.analytiker} analytiker)`}
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                            <p class="knappar sans">
+                              {r.grupp === 'lista' && (
+                                <>
+                                  <a
+                                    class="radknapp radknapp--kontur"
+                                    href={skriv(x.id, 'djup')}
+                                    data-tilldjup
+                                    title="Tillräckligt intressant – till djupanalysen med ett klick. Djupdykningen utgår från dina markeringar och frågor i förstudien."
+                                  >
+                                    Djupanalys
+                                  </a>
+                                  {(
+                                    <>
+                                      <a class="radknapp radknapp--grå" href={skriv(x.id, 'avfardad')} title="Tillräckligt ointressant – avfärda med varför">
+                                        Avfärda
+                                      </a>
+                                      <a class="liten" href={skriv(x.id, 'lista')} title="En ny rad, tes, fråga eller ticker">
+                                        ändra
+                                      </a>
+                                    </>
+                                  )}
+                                  <button type="button" class="lankknapp skrivbar" data-radera title="Ta bort raden utan att avfärda bolaget">
+                                    radera
+                                  </button>
+                                </>
+                              )}
+                              {r.grupp === 'djup' && (
+                                <>
+                                  <a class="radknapp" href={skriv(x.id, 'djup')}>
+                                    Lutning / ny fråga
+                                  </a>
+                                  <a class="radknapp radknapp--ljus" href={skriv(x.id, 'djup', { dom: 'ja' })}>
+                                    Dom
+                                  </a>
+                                </>
+                              )}
+                              {r.grupp === 'avfardad' && (
+                                <a class="liten" href={skriv(x.id, 'lista')} title="Tillbaka på listan">
+                                  tillbaka på listan
+                                </a>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </>
+                );
+              })}
+              {g.prio != null && g.prio > 0 && (
+                <tr class="ob-tom" hidden={g.rader.length > 0}>
+                  <td colspan={KOLUMNER} class="meta">
+                    Tomt – dra hit
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </>
+        ))}
+      </table>
+    </div>
+  </section>
+  {(
+  <>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Djupanalys</h2>
+      <span class="antal">{djup.length} av 2 platser{djup.length > 2 && ' – en för mycket'}</span>
+    </div>
+    {djup.length === 0 && <p class="meta">Ingen djupanalys pågår. Välj ett Ja-bolag på listan.</p>}
+    {
+      djup.length > 1 && (
+        <>
+          <p class="liten hjalp skrivbar">
+            Byt plats på korten med pilarna, eller håll i handtaget och dra. Ordningen sparas direkt i dagboken – och det första kortet
+            {djupKorning.aktiv ? ' får djupdykningen först.' : ' står först.'}
+          </p>
+          <p class="flytt-status djup-status sans" role="status" aria-live="polite" hidden></p>
+        </>
+      )
+    }
+    <div class="kort-rad" data-djup={djup.length > 1 ? '' : undefined}>
+      {
+        djup.map((x) => (
+          <article class="djupkort" data-klar={`pipeline:${x.id}`} data-id={x.id} data-bolag={x.bolag} data-namn={x.namn}>
+            <div class="djup-topp">
+              {djup.length > 1 && (
+                <button type="button" class="dra skrivbar" aria-label={`Dra ${x.namn} till en ny plats`} title="Dra till en ny plats">
+                  <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+                    <circle cx="2" cy="2" r="1.5" />
+                    <circle cx="8" cy="2" r="1.5" />
+                    <circle cx="2" cy="8" r="1.5" />
+                    <circle cx="8" cy="8" r="1.5" />
+                    <circle cx="2" cy="14" r="1.5" />
+                    <circle cx="8" cy="14" r="1.5" />
+                  </svg>
+                </button>
+              )}
+              <h3>
+                {x.innehav ? <a href={url.bolag(x.id)}>{x.namn}</a> : x.namn}
+                <span class:list={['meta', { 'djup-lange': !x.dom && dagarMellan(x.sedan, nu) > DJUP_DAGAR }]} title={!x.dom && dagarMellan(x.sedan, nu) > DJUP_DAGAR ? `Mer än ${DJUP_DAGAR} dagar utan dom – avgör: Gå vidare och skriv analysen, Fortsätt med en ny fråga, Avfärda eller tillbaka på listan` : undefined}> sedan {kort(x.sedan)}, {dagarMellan(x.sedan, nu)} dagar</span>
+              </h3>
+              {djup.length > 1 && (
+                <span class="pilar djup-pilar skrivbar">
+                  <button type="button" data-djuppil="fore" aria-label={`Flytta ${x.namn} en plats framåt`} title="Byt plats med kortet före">
+                    ←
+                  </button>
+                  <button type="button" data-djuppil="efter" aria-label={`Flytta ${x.namn} en plats bakåt`} title="Byt plats med kortet efter">
+                    →
+                  </button>
+                </span>
+              )}
+            </div>
+            <dl>
+              <dt>Tes – varför intressant</dt>
+              <dd>{x.tes ?? <span class="meta">{x.medEttKlick ? 'ur mina markeringar i förstudien' : 'inte angiven'}</span>}</dd>
+              <dt>Veckans fråga – vad avgör?</dt>
+              <dd>{x.fraga ?? <span class="meta">{x.medEttKlick ? 'mina frågor i förstudien' : 'inte angiven'}</span>}</dd>
+              <dt>Lutning</dt>
+              <dd>{x.lutning ?? <span class="meta">ingen ännu</span>}</dd>
+              {x.dom && (
+                <>
+                  <dt>Dom</dt>
+                  <dd>{DOM[x.dom]}</dd>
+                </>
+              )}
+            </dl>
+            {(x.senaste.body?.trim() || x.bilder.length > 0) && (
+              <p class="senast">
+                <ListSkal x={x} max={240} />
+              </p>
+            )}
+            {natt.get(x.id) && (
+              <p class="lkort-natt">
+                <a class="natt-lank" href={`/forstudie/${natt.get(x.id)!.id}/`}>
+                  <span class="natt-etikett">Förstudie {kort(natt.get(x.id)!.data.datum)}</span>{' '}
+                  <span class:list={['tagg', SLUTSATS_TAGG[natt.get(x.id)!.data.slutsats]]}>{SLUTSATS[natt.get(x.id)!.data.slutsats]}</span>
+                </a>
+              </p>
+            )}
+            {franVarvet(x, djupSenast.get(x.id) ?? null) ? (
+              <p class="lkort-natt">
+                <a class="natt-lank" href={`/djupdykning/${djupSenast.get(x.id)!.id}/`}>
+                  <span class="natt-etikett">Djupdykning klar {kort(djupSenast.get(x.id)!.data.datum)}</span>{' '}
+                  <span class:list={['tagg', DJUP_TAGG[djupSenast.get(x.id)!.data.slutsats]]}>{DJUP_SLUTSATS[djupSenast.get(x.id)!.data.slutsats]}</span>
+                  <span class="natt-text"> {djupSenast.get(x.id)!.data.sammanfattning}</span>
+                </a>
+              </p>
+            ) : (
+              djupKorning.aktiv && (
+                <p class="meta liten">
+                  {djupPaTur.has(x.id) ? 'Djupdykningen görs nästa körning.' : 'Djupdykning: ingen från det här varvet än.'}
+                </p>
+              )
+            )}
+            {analysAv.get(x.id) && (
+              <p class="lkort-natt">
+                <a class="natt-lank" href={analysAv.get(x.id)!.href}>
+                  <span class="natt-etikett">Min analys</span> <span class:list={['tagg', ANALYS_TAGG[analysAv.get(x.id)!.status]]}>{ANALYS_STATUS[analysAv.get(x.id)!.status]}</span>
+                </a>
+              </p>
+            )}
+            <p class="meta liten modellrad" data-modell={x.id} data-uppladdad={modeller.get(x.id)?.uppladdadIso ?? ''}>
+              <span data-modelltext>
+                {modeller.get(x.id) ? `Excelmodell uppladdad ${kort(modeller.get(x.id)!.uppladdad)} · ${modeller.get(x.id)!.filnamn}.` : 'Excelmodell: ingen uppladdad (frivilligt).'}
+              </span>{' '}
+              <button type="button" class="modellknapp skrivbar" data-modellknapp>
+                {modeller.get(x.id) ? 'Ladda upp en ny' : 'Ladda upp'}
+              </button>
+            </p>
+            <p class="knappar sans">
+              <a class="radknapp" href={skriv(x.id, 'djup')}>
+                Lutning / ny fråga
+              </a>
+              <a class="radknapp radknapp--ljus" href={skriv(x.id, 'djup', { dom: 'ja' })}>
+                Dom
+              </a>
+            </p>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="sektion" id="min-analys">
+    <div class="sektion-huvud">
+      <h2>Min analys</h2>
+      <span class="antal">{analysSteg.length ? `${analysSteg.length} bolag` : 'inga just nu'}</span>
+    </div>
+    <p class="liten">
+      Bolagen jag dömt <em>Gå vidare</em> i Djupanalys. Claude skriver ett utkast samma eftermiddag; jag skriver om det, låter djävulens advokat
+      granska det och godkänner det i <a href="/analysdatabank/">Analysdatabanken</a>. Först när analysen är godkänd köper jag – och när bolaget
+      finns i en portfölj står det under Investerade.
+    </p>
+    {analysSteg.length === 0 && <p class="meta">Inget bolag väntar på sin analys.</p>}
+    <div class="kort-rad">
+      {
+        analysSteg.map((x) => {
+          const a = analysAv.get(x.id);
+          const godkand = a?.status === 'godkand';
+          const tal = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('sv-SE', { maximumFractionDigits: 2 }));
+          return (
+            <article class="djupkort analyskort" data-id={x.id}>
+              <h3>
+                {x.innehav ? <a href={url.bolag(x.id)}>{x.namn}</a> : x.namn}
+                <span class="meta"> sedan {kort(x.sedan)}, {dagarMellan(x.sedan, nu)} dagar</span>
+              </h3>
+              <ol class="analys-steg sans">
+                <li class:list={{ klar: Boolean(a) }}>Utkast</li>
+                <li class:list={{ klar: a ? a.versioner.some((p) => p.data.besked === 'version' || p.data.besked === 'godkand') : false }}>Min version</li>
+                <li class:list={{ klar: Boolean(a && a.granskningar.length) }}>Granskad</li>
+                <li class:list={{ klar: godkand }}>Godkänd</li>
+                <li>Köp</li>
+              </ol>
+              {a ? (
+                <p class="lkort-natt">
+                  <a class="natt-lank" href={a.href}>
+                    <span class="natt-etikett">Min analys</span> <span class:list={['tagg', ANALYS_TAGG[a.status]]}>{ANALYS_STATUS[a.status]}</span>
+                    {a.lage && (
+                      <>
+                        {' '}
+                        <span class:list={['tagg', LAGE_TAGG[a.lage]]}>{LAGE[a.lage]}</span>
+                      </>
+                    )}
+                  </a>
+                </p>
+              ) : (
+                <p class="meta liten">Utkastet skrivs vid nästa körning av Analysutkastet (varje dag 16.37) – eller direkt om jag ber om det i chatten: <em>skriv analysutkastet för {x.namn}</em>.</p>
+              )}
+              {a && (a.riktkurs || a.kopHog) && (
+                <p class="sans liten">
+                  Riktkurs{godkand ? '' : ' (förslag)'} {tal(a.riktkurs)} {a.valuta ?? ''} · köp {tal(a.kopLag)} till {tal(a.kopHog)}
+                  {a.kurs && <span class="meta"> · kursen {tal(a.kurs.kurs)} {a.kurs.valuta}</span>}
+                </p>
+              )}
+              <p class="knappar sans">
+                <a class="radknapp" href={a?.href ?? '/analysdatabank/'}>
+                  {godkand ? 'Läs analysen' : a ? 'Skriv om och granska' : 'Analysdatabanken'}
+                </a>
+                {godkand && (
+                  <a class="radknapp radknapp--ljus" href={url.skriv({ typ: 'beslut', bolag: x.id, atgard: 'Köp, ny post' })} title="Analysen är godkänd – genomför investeringen">
+                    Köp
+                  </a>
+                )}
+                <a class="radknapp radknapp--ljus" href={skriv(x.id, 'avfardad')}>
+                  Avfärda
+                </a>
+              </p>
+            </article>
+          );
+        })
+      }
+    </div>
+  </section>
+
+  <section class="sektion" id="avfardade">
+    <div class="sektion-huvud">
+      <h2>Avfärdade</h2>
+      <span class="antal">{bort.length} bolag – databasen</span>
+    </div>
+    <p class="liten">
+      Varför jag släppte bolaget, och vad som skulle göra det intressant igen. Agenten Avfärdade läser ”väcks om” varje fredag och lägger en signal
+      när det inträffat; signalen syns här, under Bevakning och på startsidan. Kursjobbet följer varje nej från stängningen den dag jag sa nej, mot index;
+      kursen då och nu och uppföljningen av nejen som rört sig mycket står under <a href="/analysdatabank/#nejen">Nejen i Analysdatabanken</a>, och hur
+      nejen gått sammantaget på <a href="/facit/#nejen">Facit</a>.
+    </p>
+    {bort.length === 0 && <p class="meta">Inga avfärdade ännu.</p>}
+    {
+      bort.length > 0 && (
+        <div class="tabell-ram">
+          <table class="tabell avfardade">
+            <thead>
+              <tr>
+                <th>Bolag</th>
+                <th>Avfärdat</th>
+                <th>Varför</th>
+                <th>Väcks om</th>
+                <th>Signaler</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {bort.map((x) => {
+                const sig = signalerFor(x.id).filter((s) => s.data.datum >= x.sedan);
+                return (
+                  <tr data-klar={`pipeline:${x.id}`}>
+                    <td class="bolag">
+                      {x.innehav ? <a href={url.bolag(x.id)}>{x.namn}</a> : x.namn}
+                      {(studierFor.get(x.id) ?? []).length > 0 && (
+                        <span class="studier">
+                          {(studierFor.get(x.id) ?? []).map((s) => (
+                            <a href={s.href} title={s.titel}>
+                              {s.text}
+                            </a>
+                          ))}
+                        </span>
+                      )}
+                    </td>
+                    <td class="siffra avfardat" data-etikett="Avfärdat">
+                      <a href={url.dagbok(x.senaste.id)}>{kortAr(x.sedan)}</a>
+                    </td>
+                    <td class="varfor" data-etikett="Varför">
+                      <ListSkal x={x} max={220} />
+                    </td>
+                    <td class="vaknar" data-etikett="Väcks om">{x.vaknar}</td>
+                    <td class="signaler" data-etikett="Signaler">
+                      {sig.length === 0 ? (
+                        <span class="meta">–</span>
+                      ) : (
+                        sig.slice(0, 2).map((s) => (
+                          <a class:list={['sig', { viktig: s.data.viktig }]} href={`/bevakning/#${s.id}`}>
+                            {kort(s.data.datum)}: {s.data.rubrik}
+                          </a>
+                        ))
+                      )}
+                    </td>
+                    <td class="knappar">
+                      <a class="liten" href={skriv(x.id, 'lista')} title="Tillbaka på listan">
+                        tillbaka
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
+
+  {
+    inne.length > 0 && (
+      <section class="sektion">
+        <div class="sektion-huvud">
+          <h2>Investerade</h2>
+          <span class="antal">{inne.length}</span>
+        </div>
+        <p class="sans">
+          {inne.map((x, i) => (
+            <>
+              {i > 0 && ', '}
+              {x.innehav ? <a href={url.bolag(x.id)}>{x.namn}</a> : x.namn} <span class="meta">({kort(x.sedan)})</span>
+              {analysAv.get(x.id) && (
+                <>
+                  {' '}
+                  <a class="liten" href={analysAv.get(x.id)!.href}>
+                    analysen: {ANALYS_STATUS[analysAv.get(x.id)!.status].toLowerCase()}
+                  </a>
+                </>
+              )}
+            </>
+          ))}
+        </p>
+      </section>
+    )
+  }
+
+  {
+    borttagna.length > 0 && (
+      <section class="sektion" id="raderade">
+        <div class="sektion-huvud">
+          <h2>Raderade</h2>
+          <span class="antal">{borttagna.length}</span>
+        </div>
+        <p class="liten">
+          Bolag jag tagit bort från listan utan att avfärda dem – till exempel ett som lagts in två gånger. Inläggen står kvar i dagboken;{' '}
+          <em>tillbaka</em> lägger kortet sist i sin grupp igen.
+        </p>
+        <ul class="raderade sans">
+          {borttagna.map((x) => (
+            <li data-klar={`pipeline:${x.id}`} data-id={x.id} data-bolag={x.bolag} data-namn={x.namn} data-prio={x.prioritet ?? 3}>
+              <span class="bolag">{x.namn}</span>{' '}
+              <span class="meta">
+                raderat <a href={url.dagbok((x.radering ?? x.senaste).id)}>{kort(x.sedan)}</a>
+                {x.prioritet && ` · var ${PRIORITET[x.prioritet]}`}
+              </span>{' '}
+              <button type="button" class="lankknapp skrivbar" data-tillbaka title="Tillbaka på listan, sist i sin grupp">
+                tillbaka
+              </button>
+              <span class="raderad-status" role="status" aria-live="polite" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+  <section class="sektion" id="grafer">
+    <div class="sektion-huvud">
+      <h2>Vad bör analyseras först?</h2>
+      <span class="antal">{medBbg} av {plottRader.length} bolag med Bloombergs tal{bbgDagKort && ` · ${bbgDagKort}`}</span>
+    </div>
+    <p class="liten">
+      Bolagen i Djupanalys och på listan, ett tal mot ett annat. Det skuggade hörnet är det attraktiva, de streckade linjerna är listans median, och ett tryck på en punkt går till bolagets rad.
+      Talen är analytikernas estimat ur Bloomberg – en första sållning av var det kan löna sig att börja läsa, inte en värdering: ett bolag kan ligga i det attraktiva hörnet för att estimaten är fel, och det är det läsningen ska svara på.
+      Avfärdade bolag är inte med, och ett bolag utan estimat står bara i tabellen. Romberna är referenspunkter: index (svart) och Globalfonden som en enda punkt (röd), viktad med innehavens vikter – de ritas i graferna där båda talen finns.
+    </p>
+    {
+      medBbg === 0 ? (
+        <p class="meta">Graferna ritas när Bloombergs tal lästs in – första gången screenfilen sparats med datakörningarna.</p>
+      ) : (
+        <Bolagsgrafer bolag={grafBolag} vagd={fondVagd} tabell />
+      )
+    }
+  </section>
+  </>
+  )}
+  {null}
+  {null}
+  {null}
+
+<script>
+  // Flyttar på listan: dra ett kort i handtaget (SortableJS, fungerar med fingret) eller tryck på pilarna. Varje
+  // flytt sparas direkt via /api/dagbok som ett pipeline-inlägg med flytt: true – prioriteten (gruppen) och fore,
+  // kortet det lades ovanför (inget fore = sist i gruppen). Sajten räknar fram samma ordning ur inläggen vid nästa
+  // bygge (src/lib/analyslista.ts); tills dess gäller de sparade flyttarna i den här webbläsaren (noterat-flytt).
+  // Flyttarna sparas i tur och ordning, ett kort i taget, så att ordningen i dagboken blir densamma som här.
+  // Radera sparar ett pipeline-inlägg med steg: raderad i samma kö; kortet blir en rad med Ångra, och kvittensen
+  // pipeline:<id> döljer det tills sajten byggts om (Base.astro). Ångra – och tillbaka under Raderade – sparar en flytt
+  // tillbaka till listan; det senaste inlägget gäller, så inget tas bort ur dagboken.
+  import Sortable from 'sortablejs';
+
+  const ram = document.querySelector<HTMLElement>('[data-overblick]');
+  const API = ram?.dataset.api ?? '/api/dagbok';
+  const VEM = ram?.dataset.vem ?? '/api/vem';
+
+  type Plats = { prio: number; fore: string | null };
+  type Flytt = Plats & { id: string; tid: string };
+  const LAGRING = 'noterat-flytt';
+  const NAMN: Record<number, string> = { 1: 'Nu', 2: 'Snart', 3: 'Sen' };
+  const RADERAT = 'Raderat från analyslistan – inte avfärdat.';
+
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+  /** Sparar ett inlägg i dagboken (Workern) och ger svaret – klockslaget – eller ett fel med Workerns förklaring. */
+  async function posta(inlagg: Record<string, unknown>): Promise<{ klockslag?: string; skriven?: string }> {
+    const svar = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true, body: JSON.stringify(inlagg) });
+    const j = await svar.json().catch(() => ({}));
+    if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+    return j;
+  }
+
+  /** Kvittensen pipeline:<id> (noterat-klart) döljer bolaget i listorna tills sajten byggts om; Ångra tar bort den. */
+  function kvittera(nyckel: string, klar: boolean, tid?: string) {
+    try {
+      const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}') as Record<string, string>;
+      // tid: commitens tid ur Workerns svar (skriven) – med webbläsarens klocka dolde kvittensen också bygget med inlägget.
+        if (klar) k[nyckel] = tid && Number.isFinite(Date.parse(tid)) ? new Date(Date.parse(tid)).toISOString() : new Date().toISOString();
+      else delete k[nyckel];
+      // Högst 200 kvittenser; de äldsta faller bort.
+      const poster = Object.entries(k)
+        .sort((a, b) => String(b[1]).localeCompare(String(a[1])))
+        .slice(0, 200);
+      localStorage.setItem('noterat-klart', JSON.stringify(Object.fromEntries(poster)));
+    } catch {
+      /* privat läge: kortet försvinner när sajten byggts om */
+    }
+  }
+
+  // ---------- Listan: tabellen ----------
+  // Raderna i listans grupper (tbody.ob-lista med data-ob-prio) flyttas med handtaget eller pilarna. Varje rad har en
+  // utfälld rad (tr.ob-detalj) direkt under sig, som följer med när raden flyttas.
+  const tabell = document.querySelector<HTMLElement>('[data-overblick]');
+  if (tabell) {
+    const status = document.querySelector<HTMLElement>('.flytt-status');
+    const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+    const grupper = () => [...tabell.querySelectorAll<HTMLElement>('tbody.ob-lista[data-ob-prio]')];
+    const gruppFor = (prio: number) => tabell.querySelector<HTMLElement>(`tbody.ob-lista[data-ob-prio="${prio}"]`);
+    const rader = () => [...tabell.querySelectorAll<HTMLElement>('tr.ob-rad[data-id]')];
+    const radFor = (id: string) => rader().find((r) => r.dataset.id === id) ?? null;
+    const detaljFor = (r: HTMLElement) => tabell.querySelector<HTMLElement>(`tr.ob-detalj[data-detalj="${CSS.escape(r.dataset.rad ?? '')}"]`);
+    /** En rad som står på listan: inte dold av en kvittens och inte raderad här. */
+    const paListan = (c: Element | null): c is HTMLElement => c instanceof HTMLElement && c.matches('tr.ob-rad[data-id]') && !c.hidden && !c.classList.contains('ob-rad--raderad');
+    const synliga = (tb: Element | null) => (tb ? [...tb.children].filter(paListan) : []);
+    const lika = (a: Plats, b: Plats) => a.prio === b.prio && a.fore === b.fore;
+
+    /** De utfällda raderna står alltid direkt under sin rad. */
+    function detaljerPaPlats() {
+      for (const r of tabell.querySelectorAll<HTMLElement>('tr.ob-rad')) {
+        const d = detaljFor(r);
+        if (d && r.nextElementSibling !== d) r.after(d);
+      }
+    }
+    /** Radens plats: gruppen och nästa rad på listan i den (raden ligger ovanför den). */
+    function platsAv(r: HTMLElement): Plats {
+      let n = r.nextElementSibling;
+      while (n && !paListan(n)) n = n.nextElementSibling;
+      return { prio: Number((r.parentElement as HTMLElement).dataset.obPrio), fore: (n as HTMLElement | null)?.dataset.id ?? null };
+    }
+    /** Lägger raden på en plats: ovanför fore i gruppen, annars sist i den – som sajten räknar. */
+    function laggPa(r: HTMLElement, p: Plats) {
+      const tb = gruppFor(p.prio);
+      if (!tb) return;
+      const fore = p.fore ? radFor(p.fore) : null;
+      const tom = tb.querySelector('tr.ob-tom');
+      if (fore && fore !== r && fore.parentElement === tb) tb.insertBefore(r, fore);
+      else if (tom) tb.insertBefore(r, tom);
+      else tb.append(r);
+      detaljerPaPlats();
+    }
+
+    /** Räknarna, de tomma grupperna och pilarna efter en flytt. */
+    function ritaOm() {
+      detaljerPaPlats();
+      for (const tb of grupper()) {
+        const n = synliga(tb).length;
+        const finns = [...tb.children].some((c) => c instanceof HTMLElement && c.matches('tr.ob-rad') && !c.hidden);
+        const tom = tb.querySelector<HTMLElement>('tr.ob-tom');
+        if (tom) tom.hidden = finns;
+        const antal = tabell.querySelector(`[data-ob-antal="${tb.dataset.obPrio}"]`);
+        if (antal) antal.textContent = String(n);
+      }
+      // Pilarna går genom grupperna 1, 2 och 3 i följd; utan prioritet (0) kan man bara flytta upp, till Sen.
+      const foljd = [1, 2, 3].flatMap((p) => synliga(gruppFor(p)));
+      for (const r of rader()) {
+        const i = foljd.indexOf(r);
+        const upp = r.querySelector<HTMLButtonElement>('[data-ob-pil="upp"]');
+        const ner = r.querySelector<HTMLButtonElement>('[data-ob-pil="ner"]');
+        if (upp) upp.disabled = i === 0 && r.closest<HTMLElement>('tbody')?.dataset.obPrio !== '0';
+        if (ner) ner.disabled = i < 0 || i === foljd.length - 1;
+      }
+    }
+
+    function visa(text: string, fel = false) {
+      if (!status) return;
+      status.hidden = false;
+      status.textContent = text;
+      status.classList.toggle('fel', fel);
+    }
+
+    const lasLokalt = (): Flytt[] => {
+      try {
+        const l = JSON.parse(localStorage.getItem(LAGRING) ?? '[]');
+        return Array.isArray(l) ? l : [];
+      } catch {
+        return [];
+      }
+    };
+    /** Minns en sparad flytt tills sajten byggts om med den (högst 100; de som bygget redan har faller bort). */
+    function minns(f: Flytt) {
+      try {
+        const l = lasLokalt().filter((x) => (Date.parse(x.tid) || 0) > byggd);
+        l.push(f);
+        localStorage.setItem(LAGRING, JSON.stringify(l.slice(-100)));
+      } catch {
+        /* privat läge: flytten syns när sajten byggts om */
+      }
+    }
+
+    // Flyttar som sparats efter bygget gäller redan här, i samma ordning som de sparades.
+    for (const f of lasLokalt()) {
+      if ((Date.parse(f.tid) || 0) <= byggd) continue;
+      const r = radFor(f.id);
+      if (r) laggPa(r, f);
+    }
+    ritaOm();
+
+    // Platsen som är sparad för varje rad – en flytt sparas bara när platsen ändrats.
+    const sparad = new Map<string, Plats>();
+    for (const r of rader()) sparad.set(r.dataset.id!, platsAv(r));
+    let ko: Promise<void> = Promise.resolve();
+    let stoppad = false;
+
+    function sparaNu(r: HTMLElement) {
+      const id = r.dataset.id!;
+      const fran = sparad.get(id);
+      const till = platsAv(r);
+      if (!till.prio || (fran && lika(fran, till))) return;
+      sparad.set(id, till);
+      const namn = r.dataset.namn ?? id;
+      const foreNamn = till.fore ? (radFor(till.fore)?.dataset.namn ?? till.fore) : null;
+      const var_ = `${till.prio} – ${NAMN[till.prio]}, ${foreNamn ? `före ${foreNamn}` : 'sist'}`;
+      const inlagg = {
+        typ: 'pipeline',
+        datum: idag(),
+        bolag: [r.dataset.bolag ?? id],
+        steg: 'lista',
+        prioritet: till.prio,
+        flytt: true,
+        ...(till.fore ? { fore: till.fore } : {}),
+        text: `Ny plats på analyslistan: prioritet ${var_}.`,
+      };
+      r.classList.add('sparar');
+      visa(`Sparar ${namn} …`);
+      ko = ko.then(async () => {
+        if (stoppad) return;
+        try {
+          const j = await posta(inlagg);
+          minns({ id, ...till, tid: new Date().toISOString() });
+          visa(`Sparat kl. ${j.klockslag ?? ''}: ${namn} – ${NAMN[till.prio]}, ${foreNamn ? `före ${foreNamn}` : 'sist i gruppen'}.`);
+        } catch (err) {
+          // Flyttarna efter den här bygger på den – sluta spara och be om en omladdning, som visar det som är sparat.
+          stoppad = true;
+          visa(`Flytten av ${namn} gick inte att spara: ${(err as Error).message} Ladda om sidan – då står listan som den är sparad.`, true);
+        } finally {
+          r.classList.remove('sparar');
+        }
+      });
+    }
+
+    // Pilarna: flera tryck på samma rad i följd blir en flytt (sparas när det varit stilla en stund).
+    let vantar: { r: HTMLElement; timer: number } | null = null;
+    function sparaVantande() {
+      if (!vantar) return;
+      clearTimeout(vantar.timer);
+      const r = vantar.r;
+      vantar = null;
+      sparaNu(r);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') sparaVantande();
+    });
+
+    function flyttaEtt(r: HTMLElement, steg: number) {
+      const tb = r.parentElement as HTMLElement;
+      const prio = Number(tb.dataset.obPrio);
+      const syskon = synliga(tb);
+      const i = syskon.indexOf(r);
+      if (prio === 0) {
+        if (steg < 0) laggPa(r, { prio: 3, fore: null });
+        return;
+      }
+      if (steg < 0) {
+        if (i > 0) tb.insertBefore(r, syskon[i - 1]);
+        else if (prio > 1) laggPa(r, { prio: prio - 1, fore: null });
+      } else if (i < syskon.length - 1) {
+        // Ovanför raden efter nästa (eller sist i gruppen).
+        laggPa(r, { prio, fore: syskon[i + 2]?.dataset.id ?? null });
+      } else if (prio < 3) {
+        laggPa(r, { prio: prio + 1, fore: synliga(gruppFor(prio + 1))[0]?.dataset.id ?? null });
+      }
+      detaljerPaPlats();
+    }
+
+    // ---------- Radera och Ångra ----------
+    /** Raden som raderad – eller tagen till Djupanalys med ett klick (till: 'djup'): namnet står kvar, skälet byts mot
+     *  en rad med Ångra. */
+    function visaRaderat(r: HTMLElement, klockslag?: string, till?: 'djup') {
+      r.classList.add('ob-rad--raderad');
+      if (till) r.dataset.till = till;
+      else delete r.dataset.till;
+      const d = detaljFor(r);
+      if (d) d.hidden = true;
+      r.querySelector('.ob-visa')?.setAttribute('aria-expanded', 'false');
+      const plats = r.querySelector<HTMLElement>('.ob-raderad-text');
+      if (!plats) return;
+      const angra = document.createElement('button');
+      angra.type = 'button';
+      angra.className = 'lankknapp';
+      angra.dataset.angra = '';
+      angra.textContent = 'Ångra';
+      plats.replaceChildren(
+        till === 'djup'
+          ? `Till Djupanalys${klockslag ? ` kl. ${klockslag}` : ''} – djupdykningen utgår från dina markeringar och frågor i förstudien. `
+          : `Raderat från listan${klockslag ? ` kl. ${klockslag}` : ''} – inte avfärdat. `,
+        angra,
+      );
+      if (till === 'djup') {
+        // Excelmodellen till bolaget, om jag har en (frivilligt) – skriptet längst ned sköter uppladdningen.
+        const modell = document.createElement('button');
+        modell.type = 'button';
+        modell.className = 'lankknapp modellknapp';
+        modell.dataset.modellknapp = '';
+        modell.textContent = 'Ladda upp Excelmodellen';
+        plats.append(' · ', modell);
+      }
+      angra.focus({ preventScroll: true });
+    }
+    function visaRaden(r: HTMLElement) {
+      r.classList.remove('ob-rad--raderad');
+      delete r.dataset.till;
+      r.querySelector('.ob-raderad-text')?.replaceChildren();
+    }
+
+    /** Djupanalys med ett klick: ett pipeline-inlägg med steg: djup och snabb: true – inget formulär. Raden blir en rad
+     *  med Ångra, och kvittensen pipeline:<id> döljer den tills sajten byggts om; då står bolaget bland Djupanalys-korten. */
+    function tillDjup(r: HTMLElement) {
+      sparaVantande();
+      const id = r.dataset.id!;
+      const namn = r.dataset.namn ?? id;
+      r.classList.add('sparar');
+      visa(`Tar ${namn} till Djupanalys …`);
+      ko = ko.then(async () => {
+        try {
+          const j = await posta({ typ: 'pipeline', datum: idag(), bolag: [r.dataset.bolag ?? id], steg: 'djup', snabb: true });
+          kvittera(`pipeline:${id}`, true, j.skriven);
+          visaRaderat(r, j.klockslag, 'djup');
+          ritaOm();
+          visa(`Till Djupanalys kl. ${j.klockslag ?? ''}: ${namn}. Djupdykningen utgår från dina markeringar och frågor i förstudien – kortet syns när sajten byggts om. Ångra på raden lägger tillbaka det.`);
+        } catch (err) {
+          visa(`${namn} gick inte att ta till Djupanalys: ${(err as Error).message}`, true);
+        } finally {
+          r.classList.remove('sparar');
+        }
+      });
+    }
+
+    function radera(r: HTMLElement) {
+      sparaVantande();
+      const id = r.dataset.id!;
+      const namn = r.dataset.namn ?? id;
+      r.classList.add('sparar');
+      visa(`Raderar ${namn} …`);
+      ko = ko.then(async () => {
+        try {
+          const j = await posta({ typ: 'pipeline', datum: idag(), bolag: [r.dataset.bolag ?? id], steg: 'raderad', text: RADERAT });
+          kvittera(`pipeline:${id}`, true, j.skriven);
+          visaRaderat(r, j.klockslag);
+          ritaOm();
+          visa(`Raderat kl. ${j.klockslag ?? ''}: ${namn} – inte avfärdat. Ångra på raden lägger tillbaka det.`);
+        } catch (err) {
+          visa(`${namn} gick inte att radera: ${(err as Error).message}`, true);
+        } finally {
+          r.classList.remove('sparar');
+        }
+      });
+    }
+
+    /** Ångra: en flytt tillbaka till platsen där raden står – gruppen och raden under (utan prioritet: sist i Sen). */
+    function angra(r: HTMLElement) {
+      sparaVantande();
+      const id = r.dataset.id!;
+      const namn = r.dataset.namn ?? id;
+      const p = platsAv(r);
+      const plats: Plats = p.prio ? p : { prio: 3, fore: null };
+      const foreNamn = plats.fore ? (radFor(plats.fore)?.dataset.namn ?? plats.fore) : null;
+      const knapp = r.querySelector<HTMLButtonElement>('[data-angra]');
+      if (knapp) knapp.disabled = true;
+      // Från Djupanalys (med ett klick) tillbaka: ett nytt steg, inte en flytt – snabb: true med steg lista.
+      const franDjup = r.dataset.till === 'djup';
+      visa(`Lägger tillbaka ${namn} …`);
+      ko = ko.then(async () => {
+        try {
+          const j = await posta({
+            typ: 'pipeline',
+            datum: idag(),
+            bolag: [r.dataset.bolag ?? id],
+            steg: 'lista',
+            prioritet: plats.prio,
+            ...(franDjup ? { snabb: true } : { flytt: true }),
+            ...(plats.fore ? { fore: plats.fore } : {}),
+            text: `Tillbaka på analyslistan (${franDjup ? 'Djupanalys ångrad' : 'raderingen ångrad'}): prioritet ${plats.prio} – ${NAMN[plats.prio]}, ${foreNamn ? `före ${foreNamn}` : 'sist'}.`,
+          });
+          kvittera(`pipeline:${id}`, false);
+          minns({ id, ...plats, tid: new Date().toISOString() });
+          visaRaden(r);
+          laggPa(r, plats);
+          sparad.set(id, plats);
+          ritaOm();
+          visa(`Tillbaka på listan kl. ${j.klockslag ?? ''}: ${namn} – ${NAMN[plats.prio]}, ${foreNamn ? `före ${foreNamn}` : 'sist i gruppen'}.`);
+        } catch (err) {
+          if (knapp) knapp.disabled = false;
+          visa(`${namn} gick inte att lägga tillbaka: ${(err as Error).message}`, true);
+        }
+      });
+    }
+
+    // ---------- Tryck i tabellen ----------
+    function fallUt(r: HTMLElement, oppen?: boolean) {
+      const d = detaljFor(r);
+      if (!d || r.classList.contains('ob-rad--raderad')) return;
+      const visas = oppen ?? d.hidden;
+      d.hidden = !visas;
+      r.classList.toggle('ob-rad--oppen', visas);
+      r.querySelector('.ob-visa')?.setAttribute('aria-expanded', String(visas));
+    }
+    tabell.addEventListener('click', (e) => {
+      const mal = e.target instanceof Element ? e.target : null;
+      if (!mal) return;
+      const pil = mal.closest<HTMLButtonElement>('[data-ob-pil]');
+      const rad = mal.closest<HTMLElement>('tr.ob-rad');
+      const detalj = mal.closest<HTMLElement>('tr.ob-detalj');
+      // Radera finns både på raden (✕) och i den utfällda raden.
+      const raderaKnapp = mal.closest<HTMLButtonElement>('[data-radera]');
+      if (raderaKnapp) {
+        if (raderaKnapp.disabled) return;
+        const r = rad ?? (detalj ? radFor(detalj.dataset.detalj ?? '') : null);
+        if (r) radera(r);
+        return;
+      }
+      if (mal.closest('[data-angra]')) {
+        if (rad) angra(rad);
+        return;
+      }
+      // Djupanalys i den utfällda raden: med ett klick, utan formulär (länken till formuläret är reserven utan skript).
+      const djupKnapp = mal.closest<HTMLElement>('[data-tilldjup]');
+      if (djupKnapp && detalj) {
+        e.preventDefault();
+        const r = radFor(detalj.dataset.detalj ?? '');
+        if (r && !r.classList.contains('ob-rad--raderad')) tillDjup(r);
+        return;
+      }
+      if (pil) {
+        if (pil.disabled || !rad) return;
+        if (vantar && vantar.r !== rad) sparaVantande();
+        flyttaEtt(rad, pil.dataset.obPil === 'upp' ? -1 : 1);
+        ritaOm();
+        if (vantar) clearTimeout(vantar.timer);
+        vantar = { r: rad, timer: window.setTimeout(sparaVantande, 1200) };
+        (pil.disabled ? rad.querySelector<HTMLButtonElement>('[data-ob-pil]:not(:disabled)') : pil)?.focus();
+        rad.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
+      // Ett tryck på raden (inte på en länk eller knapp) fäller ut den.
+      if (rad && (mal.closest('.ob-visa') || !mal.closest('a, button'))) fallUt(rad);
+    });
+
+    const sorterare = grupper().map((tb) =>
+      Sortable.create(tb, {
+        group: tb.dataset.obPrio === '0' ? { name: 'listan', put: false } : 'listan',
+        handle: '.ob-dra',
+        draggable: 'tr.ob-rad[data-id]',
+        animation: 150,
+        forceFallback: true,
+        fallbackTolerance: 3,
+        emptyInsertThreshold: 20,
+        ghostClass: 'ob-skugga',
+        chosenClass: 'ob-vald',
+        onStart: (e: { item: HTMLElement }) => {
+          sparaVantande();
+          // Den utfällda raden stängs medan raden dras och läggs tillbaka under den efteråt.
+          fallUt(e.item, false);
+        },
+        onEnd: (e: { item: HTMLElement }) => {
+          ritaOm();
+          sparaNu(e.item);
+        },
+      }),
+    );
+
+    // Bara den som får skriva i dagboken flyttar och raderar (sajten kan läsas av fler i Access-policyn).
+    addEventListener('lista-bara-las', () => {
+      for (const s of sorterare) s.option('disabled', true);
+    });
+  }
+
+  // ---------- Djupanalys: byt plats ----------
+  // Korten byter plats med pilarna (← före, → efter; under varandra i smal vy pekar de upp och ner) eller dras i
+  // handtaget. Flytten sparas direkt via /api/dagbok som ett pipeline-inlägg med steg: djup, flytt: true och fore –
+  // kortet det lades ovanför (inget fore = sist). Sajten räknar fram samma ordning vid nästa bygge
+  // (src/lib/analyslista.ts); tills dess gäller de sparade flyttarna i den här webbläsaren (noterat-djupflytt).
+  const djupRam = document.querySelector<HTMLElement>('[data-djup]');
+  if (djupRam) {
+    type DjupFlytt = { id: string; fore: string | null; tid: string };
+    const DJUP_LAGRING = 'noterat-djupflytt';
+    const status = document.querySelector<HTMLElement>('.djup-status');
+    const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+    const kortet = () => [...djupRam.querySelectorAll<HTMLElement>('.djupkort')].filter((k) => !k.hidden);
+    const kortFor = (id: string) => [...djupRam.querySelectorAll<HTMLElement>('.djupkort')].find((k) => k.dataset.id === id) ?? null;
+    const foreAv = (k: HTMLElement): string | null => {
+      const alla = kortet();
+      return alla[alla.indexOf(k) + 1]?.dataset.id ?? null;
+    };
+    const laggPa = (k: HTMLElement, fore: string | null) => {
+      const f = fore ? kortFor(fore) : null;
+      if (f && f !== k) djupRam.insertBefore(k, f);
+      else djupRam.append(k);
+    };
+    function visa(text: string, fel = false) {
+      if (!status) return;
+      status.hidden = false;
+      status.textContent = text;
+      status.classList.toggle('fel', fel);
+    }
+    function ritaOm() {
+      const alla = kortet();
+      alla.forEach((k, i) => {
+        const fore = k.querySelector<HTMLButtonElement>('[data-djuppil="fore"]');
+        const efter = k.querySelector<HTMLButtonElement>('[data-djuppil="efter"]');
+        if (fore) fore.disabled = i === 0;
+        if (efter) efter.disabled = i === alla.length - 1;
+      });
+    }
+    const lasLokalt = (): DjupFlytt[] => {
+      try {
+        const l = JSON.parse(localStorage.getItem(DJUP_LAGRING) ?? '[]');
+        return Array.isArray(l) ? l : [];
+      } catch {
+        return [];
+      }
+    };
+    function minns(f: DjupFlytt) {
+      try {
+        const l = lasLokalt().filter((x) => (Date.parse(x.tid) || 0) > byggd);
+        l.push(f);
+        localStorage.setItem(DJUP_LAGRING, JSON.stringify(l.slice(-50)));
+      } catch {
+        /* privat läge: ordningen syns när sajten byggts om */
+      }
+    }
+    // Flyttar som sparats efter bygget gäller redan här, i samma ordning som de sparades.
+    for (const f of lasLokalt()) {
+      if ((Date.parse(f.tid) || 0) <= byggd) continue;
+      const k = kortFor(f.id);
+      if (k) laggPa(k, f.fore);
+    }
+    ritaOm();
+
+    const sparad = new Map<string, string | null>();
+    for (const k of kortet()) sparad.set(k.dataset.id!, foreAv(k));
+    let ko: Promise<void> = Promise.resolve();
+    let stoppad = false;
+
+    /** Sparar kortets nya plats – och, när två kort bytt plats, det som hamnade sist (det har inget fore att flyttas
+     *  ovanför, så dess plats följer redan av det första). En flytt per kort vars plats ändrats. */
+    function spara(k: HTMLElement) {
+      const id = k.dataset.id!;
+      const fore = foreAv(k);
+      if (sparad.has(id) && sparad.get(id) === fore) return;
+      for (const x of kortet()) sparad.set(x.dataset.id!, foreAv(x));
+      const namn = k.dataset.namn ?? id;
+      const foreNamn = fore ? (kortFor(fore)?.dataset.namn ?? fore) : null;
+      const inlagg = {
+        typ: 'pipeline',
+        datum: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
+        bolag: [k.dataset.bolag ?? id],
+        steg: 'djup',
+        flytt: true,
+        ...(fore ? { fore } : {}),
+        text: `Ny plats i Djupanalys: ${foreNamn ? `före ${foreNamn}` : 'sist'}.`,
+      };
+      k.classList.add('sparar');
+      visa(`Sparar ${namn} …`);
+      ko = ko.then(async () => {
+        if (stoppad) return;
+        try {
+          const svar = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true, body: JSON.stringify(inlagg) });
+          const j = await svar.json().catch(() => ({}));
+          if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+          minns({ id, fore, tid: new Date().toISOString() });
+          visa(`Sparat kl. ${j.klockslag ?? ''}: ${namn} ${foreNamn ? `före ${foreNamn}` : 'sist'} i Djupanalys.`);
+        } catch (err) {
+          stoppad = true;
+          visa(`Flytten av ${namn} gick inte att spara: ${(err as Error).message} Ladda om sidan – då står korten som de är sparade.`, true);
+        } finally {
+          k.classList.remove('sparar');
+        }
+      });
+    }
+
+    djupRam.addEventListener('click', (e) => {
+      const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-djuppil]') : null;
+      if (!knapp || knapp.disabled) return;
+      const k = knapp.closest<HTMLElement>('.djupkort')!;
+      const alla = kortet();
+      const i = alla.indexOf(k);
+      if (knapp.dataset.djuppil === 'fore' && i > 0) djupRam.insertBefore(k, alla[i - 1]);
+      else if (knapp.dataset.djuppil === 'efter' && i < alla.length - 1) alla[i + 1].after(k);
+      ritaOm();
+      spara(k);
+      (knapp.disabled ? k.querySelector<HTMLButtonElement>('[data-djuppil]:not(:disabled)') : knapp)?.focus();
+    });
+
+    const djupSorterare = Sortable.create(djupRam, {
+      handle: '.dra',
+      draggable: '.djupkort',
+      animation: 150,
+      forceFallback: true,
+      fallbackTolerance: 3,
+      ghostClass: 'lkort--skugga',
+      chosenClass: 'lkort--vald',
+      dragClass: 'lkort--drar',
+      onEnd: (e: { item: HTMLElement }) => {
+        ritaOm();
+        spara(e.item);
+      },
+    });
+    addEventListener('lista-bara-las', () => djupSorterare.option('disabled', true));
+  }
+
+  // ---------- Raderade: tillbaka ----------
+  // En flytt utan fore lägger kortet sist i gruppen det stod i när det raderades (utan prioritet: Sen). Kortet syns
+  // när sajten byggts om; till dess döljer kvittensen raden här.
+  for (const knapp of document.querySelectorAll<HTMLButtonElement>('[data-tillbaka]')) {
+    knapp.addEventListener('click', async () => {
+      const rad = knapp.closest<HTMLElement>('li')!;
+      const id = rad.dataset.id!;
+      const namn = rad.dataset.namn ?? id;
+      const prio = [1, 2, 3].includes(Number(rad.dataset.prio)) ? Number(rad.dataset.prio) : 3;
+      const status = rad.querySelector<HTMLElement>('.raderad-status');
+      knapp.disabled = true;
+      if (status) {
+        status.classList.remove('fel');
+        status.textContent = 'Sparar …';
+      }
+      try {
+        const j = await posta({
+          typ: 'pipeline',
+          datum: idag(),
+          bolag: [rad.dataset.bolag ?? id],
+          steg: 'lista',
+          prioritet: prio,
+          flytt: true,
+          text: `Tillbaka på analyslistan (raderingen ångrad): prioritet ${prio} – ${NAMN[prio]}, sist.`,
+        });
+        kvittera(`pipeline:${id}`, true, j.skriven);
+        knapp.hidden = true;
+        if (status) status.textContent = `Tillbaka kl. ${j.klockslag ?? ''} – ${namn} står sist i ${NAMN[prio]} när sajten byggts om, om någon minut.`;
+      } catch (err) {
+        knapp.disabled = false;
+        if (status) {
+          status.classList.add('fel');
+          status.textContent = `Gick inte att spara: ${(err as Error).message}`;
+        }
+      }
+    });
+  }
+
+  // Bara den som får skriva i dagboken flyttar, raderar och lägger tillbaka (sajten kan läsas av fler i Access-policyn).
+  if (document.querySelector('[data-overblick], [data-tillbaka], [data-djup], [data-modell]')) {
+    fetch(VEM, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && j.kanSkriva === false) {
+          document.body.classList.add('lista-bara-las');
+          dispatchEvent(new Event('lista-bara-las'));
+        }
+      })
+      .catch(() => {});
+  }
+</script>
+
+<script>
+  // Excelmodellen (DCF-mallen med Bloomberg-data): frivillig uppladdning till ett bolag i Djupanalys – på kortet, eller på
+  // raden när bolaget just tagits dit med ett klick. Filen går till Workern (POST /api/modell), som sparar den i grenen
+  // filer och en post i dcf/modeller/; djupdykningen läser modellen när den finns (prompter/djupdykning.md). Tills sajten
+  // byggts om minns den här webbläsaren uppladdningen (noterat-modell), så att kortet visar den direkt.
+  type Minne = Record<string, { tid: string; klockslag: string; filnamn: string }>;
+  const LAGRING = 'noterat-modell';
+  const VECKA = 7 * 24 * 3600 * 1000;
+  const minne = (): Minne => {
+    try {
+      return JSON.parse(localStorage.getItem(LAGRING) || '{}') as Minne;
+    } catch {
+      return {};
+    }
+  };
+  const minns = (m: Minne) => {
+    try {
+      localStorage.setItem(LAGRING, JSON.stringify(m));
+    } catch {
+      // Utan lagring visas uppladdningen på kortet först när sajten byggts om.
+    }
+  };
+  const valjare = document.createElement('input');
+  valjare.type = 'file';
+  valjare.accept = '.xlsm,.xlsx,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  valjare.hidden = true;
+  document.body.append(valjare);
+  let aktuell: HTMLButtonElement | null = null;
+  const base64 = (fil: File) =>
+    new Promise<string>((ok, fel) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const s = String(r.result);
+        ok(s.slice(s.indexOf(',') + 1));
+      };
+      r.onerror = () => fel(r.error ?? new Error('Filen gick inte att läsa.'));
+      r.readAsDataURL(fil);
+    });
+  /** Platsen för läget intill knappen – skapas första gången. */
+  const lage = (k: HTMLElement) => {
+    let s = k.parentElement?.querySelector<HTMLElement>('.modell-status') ?? null;
+    if (!s) {
+      s = document.createElement('span');
+      s.className = 'modell-status';
+      s.setAttribute('role', 'status');
+      s.setAttribute('aria-live', 'polite');
+      k.after(s);
+    }
+    return s;
+  };
+  const visa = (k: HTMLElement, text: string, fel = false) => {
+    const s = lage(k);
+    s.textContent = text;
+    s.classList.toggle('fel', fel);
+  };
+  document.addEventListener('click', (e) => {
+    const k = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-modellknapp]') : null;
+    if (!k || k.disabled) return;
+    aktuell = k;
+    valjare.value = '';
+    valjare.click();
+  });
+  valjare.addEventListener('change', async () => {
+    const k = aktuell;
+    const fil = valjare.files?.[0];
+    if (!k || !fil) return;
+    if (!/\.(xlsm|xlsx)$/i.test(fil.name)) return visa(k, 'Modellen ska vara en Excelfil (.xlsm eller .xlsx).', true);
+    if (fil.size > 20 * 1024 * 1024) return visa(k, 'Filen är för stor – högst 20 MB.', true);
+    const agare = k.closest<HTMLElement>('[data-id]');
+    const id = agare?.dataset.id ?? '';
+    const namn = agare?.dataset.namn ?? id;
+    if (!id) return visa(k, 'Bolaget saknas – ladda om sidan och försök igen.', true);
+    k.disabled = true;
+    visa(k, `Laddar upp ${fil.name} …`);
+    try {
+      const q = new URLSearchParams({ bolag: id, namn, fil: fil.name });
+      const r = await fetch(`/api/modell?${q}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await base64(fil), credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+      const m = minne();
+      m[id] = { tid: j.uppladdad ?? new Date().toISOString(), klockslag: j.klockslag ?? '', filnamn: fil.name };
+      minns(m);
+      // På kortet byts raden om modellen; på raden i tabellen står kvittensen intill knappen.
+      const kl = j.klockslag ? ` kl. ${j.klockslag}` : '';
+      const radtext = k.closest('.modellrad')?.querySelector<HTMLElement>('[data-modelltext]');
+      if (radtext) radtext.textContent = `Excelmodell uppladdad${kl} · ${fil.name}.`;
+      visa(k, j.varning || (radtext ? 'Sparad – djupdykningen läser modellen.' : `Uppladdad${kl}: ${fil.name}. Djupdykningen läser modellen.`));
+      k.textContent = 'Ladda upp en ny';
+    } catch (fel) {
+      visa(k, `Gick inte att ladda upp: ${fel instanceof Error ? fel.message : String(fel)}`, true);
+    } finally {
+      k.disabled = false;
+    }
+  });
+  // Uppladdningar som sajten inte hunnit byggas om med visas på kortet; de som bygget hunnit ifatt, eller som är äldre
+  // än en vecka, glöms.
+  const m = minne();
+  let andrat = false;
+  for (const [id, x] of Object.entries(m)) {
+    const tid = Date.parse(x.tid);
+    const rad = document.querySelector<HTMLElement>(`[data-modell="${CSS.escape(id)}"]`);
+    const byggd = rad?.dataset.uppladdad ? Date.parse(rad.dataset.uppladdad) : NaN;
+    if (!Number.isFinite(tid) || Date.now() - tid > VECKA || (Number.isFinite(byggd) && byggd >= tid)) {
+      delete m[id];
+      andrat = true;
+      continue;
+    }
+    const text = rad?.querySelector<HTMLElement>('[data-modelltext]');
+    const knapp = rad?.querySelector<HTMLButtonElement>('[data-modellknapp]');
+    if (text) text.textContent = `Excelmodell uppladdad${x.klockslag ? ` kl. ${x.klockslag}` : ''} · ${x.filnamn}. Syns här på riktigt när sajten byggts om.`;
+    if (knapp) knapp.textContent = 'Ladda upp en ny';
+  }
+  if (andrat) minns(m);
+</script>
+
+<script>
+</script>
+
+<style>
+  /* Excelmodellen: uppladdningen på Djupanalys-kortet och på raden som just tagits till Djupanalys. Raden med knappen
+     skapas av skriptet och saknar sidans stilattribut – därav :global. */
+  :global(.modellknapp) {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--gron);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  :global(.modellknapp:hover) {
+    color: var(--brun);
+  }
+  :global(.modellknapp:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  :global(.modell-status) {
+    margin-left: 0.4em;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+  }
+  :global(.modell-status.fel) {
+    color: var(--red);
+  }
+  .modellrad {
+    margin: 0.4rem 0 0;
+  }
+  .ny {
+    font-size: 0.9rem;
+    padding: 5px 16px;
+  }
+  .kort-rad {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 16px;
+  }
+  .djupkort {
+    border: 1px solid var(--line-strong);
+    border-top: 3px solid var(--massing);
+    border-radius: 4px;
+    padding: 14px 16px 12px;
+    background: var(--paper);
+  }
+  /* Min analys: stegen fram till köpet – utkast, min version, granskad, godkänd, köp. */
+  .analys-steg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: 0.76rem;
+    color: var(--massing-text);
+  }
+  .analys-steg li::after {
+    content: '›';
+    margin-left: 6px;
+    color: var(--line-strong);
+  }
+  .analys-steg li:last-child::after {
+    content: none;
+  }
+  .analys-steg li.klar {
+    color: var(--gron);
+    font-weight: 700;
+  }
+  .analys-steg li.klar::before {
+    content: '✓ ';
+  }
+  .djupkort h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  /* Djupanalys-kortets topp: handtaget, namnet och pilarna. I smal vy, när korten står under varandra, pekar
+     pilarna upp och ner. */
+  .djup-topp {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 8px;
+  }
+  .djup-topp .dra {
+    margin-left: -10px;
+  }
+  .kort-rad[data-djup] {
+    container-type: inline-size;
+  }
+  @container (max-width: 41rem) {
+    .djup-pilar button {
+      rotate: 90deg;
+    }
+  }
+  .djupkort h3 .meta {
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+  .djupkort dl {
+    margin: 0;
+  }
+  .djupkort dt {
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin-top: 8px;
+  }
+  .djupkort dd {
+    margin: 2px 0 0;
+    font-size: 0.98rem;
+  }
+  .senast {
+    margin: 10px 0 0;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .knappar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 12px 0 0;
+  }
+  td.knappar {
+    white-space: nowrap;
+    display: table-cell;
+  }
+  td.knappar .radknapp,
+  td.knappar .liten {
+    margin-right: 6px;
+  }
+  .radknapp--ljus {
+    background: var(--massing);
+  }
+  .radknapp--grå {
+    background: transparent;
+    color: var(--ink-2);
+    border: 1px solid var(--line-strong);
+  }
+  .radknapp--grå:hover {
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .liten {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+  }
+  .avfardade td {
+    font-size: 0.9rem;
+    vertical-align: middle;
+  }
+  .avfardade .studier {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin-top: 2px;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+
+  .hjalp {
+    margin: 0 0 10px;
+    color: var(--ink-2);
+  }
+  .flytt-status {
+    font-size: 0.85rem;
+    margin: 0 0 10px;
+    color: var(--green);
+  }
+  .flytt-status.fel {
+    color: var(--red);
+  }
+  .dra {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: grab;
+    touch-action: none;
+  }
+  .dra svg {
+    fill: currentColor;
+  }
+  .dra:hover,
+  .dra:focus-visible {
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .pilar {
+    flex: none;
+    display: flex;
+    gap: 6px;
+  }
+  .pilar button {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    font: 600 1rem/1 var(--sans);
+    cursor: pointer;
+  }
+  .pilar button:hover:not(:disabled) {
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .pilar button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  /* Ett kort med en bild: ett tryck på kortet – utom på länkarna och knapparna – visar bilden stor. Har bolaget en
+     förstudie öppnar trycket den i stället (data-lank); tumnageln visar fortfarande bilden. */
+  /* Förstudien i den utfällda raden: en tydlig ruta med slutsatsen, skälet och länken till hela förstudien. */
+  .fs-ruta {
+    display: block;
+    margin: 10px 0 0;
+    padding: 8px 10px 9px;
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--gron);
+    border-radius: 4px;
+    background: var(--ground);
+    color: var(--ink);
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+  .fs-ruta--bevaka {
+    border-left-color: var(--amber-fill);
+  }
+  .fs-ruta--avfarda {
+    border-left-color: var(--grey);
+  }
+  .fs-ruta:hover,
+  .fs-ruta:focus-visible {
+    border-color: var(--gron);
+  }
+  .fs-ruta-topp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .fs-ruta .tagg {
+    font-size: 0.72rem;
+    padding: 0 6px;
+  }
+  .fs-ruta-text {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-2);
+  }
+  .fs-ruta-las {
+    display: block;
+    margin-top: 6px;
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .fs-ruta:hover .fs-ruta-las {
+    text-decoration: underline;
+  }
+  /* Förstudien på kortet: slutsatsen och skälet, en länk till förstudien (src/pages/forstudie/). */
+  /* Mer än tre veckor i Djupanalys utan dom (src/lib/analysdatabank.ts, DJUP_DAGAR) – avgör. */
+  .djup-lange {
+    color: var(--rod, #b4462b);
+    font-weight: 600;
+  }
+  .lkort-natt {
+    margin: 8px 0 0 40px;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+  .djupkort .lkort-natt {
+    margin-left: 0;
+  }
+  .natt-lank {
+    color: var(--ink-2);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .natt-lank:hover .natt-text,
+  .natt-lank:focus-visible .natt-text {
+    text-decoration: underline;
+  }
+  .natt-etikett {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .lkort-natt .tagg {
+    font-size: 0.72rem;
+    padding: 0 6px;
+  }
+  /* radera och Ångra, tillbaka: små knappar som ser ut som länken ändra – en sällsynt åtgärd, inget beslut om bolaget.
+     Raden med Ångra skapas av skriptet och saknar sidans stilattribut – därav :global under listan. */
+  .overblick :global(.lankknapp),
+  .raderade :global(.lankknapp) {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--gron);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .banor :global(.lankknapp:hover),
+  .raderade :global(.lankknapp:hover) {
+    color: var(--brun);
+  }
+  .banor :global(.lankknapp:disabled),
+  .raderade :global(.lankknapp:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* Raderade: en rad per bolag, med tillbaka. */
+  .raderade {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .raderade li {
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+  .raderade .meta {
+    font-size: 0.82rem;
+  }
+  .raderade .lankknapp {
+    margin-left: 4px;
+  }
+  .raderad-status {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--green);
+  }
+  .raderad-status:empty {
+    display: none;
+  }
+  .raderad-status.fel {
+    color: var(--red);
+  }
+  .lkort--skugga {
+    opacity: 0.35;
+    border-style: dashed;
+  }
+  .lkort--vald {
+    background: var(--ground);
+  }
+  .lkort--drar {
+    box-shadow: 0 10px 28px rgba(35, 38, 32, 0.2);
+  }
+  :global(body.lista-bara-las) .skrivbar {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    /* Avfärdade: varje bolag som ett block med etiketter i stället för en bred tabell. */
+    .avfardade thead {
+      display: none;
+    }
+    .avfardade,
+    .avfardade tbody,
+    .avfardade tr,
+    .avfardade td {
+      display: block;
+      width: 100%;
+    }
+    .avfardade tr {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 0 10px;
+    }
+    .avfardade td {
+      border: 0;
+      padding: 2px 0;
+      max-width: none;
+    }
+    .avfardade td[data-etikett]::before {
+      content: attr(data-etikett);
+      display: block;
+      margin-top: 6px;
+      font-family: var(--sans);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .avfardade td.bolag {
+      white-space: normal;
+      font-size: 1rem;
+    }
+  }
+  .bolag {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .varfor {
+    max-width: 30rem;
+    color: var(--ink-2);
+  }
+  .vaknar {
+    max-width: 18rem;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .sedan {
+    white-space: nowrap;
+    color: var(--ink-3);
+  }
+  .prio {
+    display: inline-block;
+    min-width: 1.7rem;
+    text-align: center;
+    font-family: var(--sans);
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 6px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink-3);
+  }
+  .prio--1 {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .prio--2 {
+    border-color: var(--massing);
+    color: var(--massing-text);
+  }
+  .prio--3,
+  .prio--0 {
+    border-color: var(--line-strong);
+    color: var(--ink-3);
+  }
+  .signaler .sig {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+  .signaler .viktig {
+    color: var(--red);
+  }
+
+  /* Listan: en tät tabell, en rad per bolag – grupperna Djupanalys, 1 Nu, 2 Snart, 3 Sen och Avfärdade. Varför kortas
+     med … på raden (hela texten när man pekar, och i den utfällda raden). Nyckeltalen till höger, i tabellsiffror. */
+  .ob-ram {
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+  }
+  .overblick {
+    width: 100%;
+    min-width: 1020px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+  .overblick .k-dra {
+    width: 22px;
+  }
+  .overblick .k-bolag {
+    width: 17%;
+  }
+  .overblick .k-tal {
+    width: 62px;
+  }
+  .overblick .k-bv {
+    width: 96px;
+  }
+  .overblick .k-rapport {
+    width: 62px;
+  }
+  .overblick .k-fs {
+    width: 88px;
+  }
+  .overblick .k-pil {
+    width: 74px;
+  }
+  .overblick thead th {
+    text-align: left;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 0 6px 4px;
+    white-space: nowrap;
+  }
+  .overblick th.tal,
+  .overblick td.tal {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .overblick td {
+    padding: 3px 6px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .overblick td.ob-bakat {
+    color: var(--grey);
+    font-style: italic;
+  }
+  .plottar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.4rem 1.6rem;
+  }
+  @media (max-width: 760px) {
+    .plottar {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .overblick td.pos {
+    color: var(--green);
+  }
+  .overblick td.neg {
+    color: var(--red);
+  }
+  .overblick .ob-rubrik th {
+    text-align: left;
+    padding: 12px 6px 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .overblick .ob-rubrik .prio {
+    font-size: 0.7rem;
+    min-width: 1.5rem;
+    padding: 0 5px;
+    margin-right: 4px;
+    letter-spacing: 0;
+  }
+  .ob-antal {
+    font-weight: 400;
+    color: var(--ink-3);
+    margin-left: 4px;
+  }
+  .overblick .ob-rad {
+    cursor: pointer;
+  }
+  .overblick .ob-rad:hover td,
+  .overblick .ob-rad--oppen td {
+    background: rgba(35, 38, 32, 0.04);
+  }
+  .overblick .ob-rad--oppen td {
+    border-bottom-color: transparent;
+  }
+  .ob-bolag {
+    font-weight: 600;
+  }
+  .ob-bolag a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ob-bolag a:hover {
+    text-decoration: underline;
+  }
+  .ob-visa {
+    border: 0;
+    background: none;
+    padding: 0 3px 0 0;
+    font-size: 0.7rem;
+    color: var(--ink-3);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .ob-visa[aria-expanded='true'] {
+    transform: rotate(90deg);
+  }
+  .ob-innehav {
+    margin-left: 4px;
+    font-size: 0.55rem;
+    vertical-align: middle;
+    color: var(--gron);
+  }
+  .ob-varfor {
+    color: var(--ink-2);
+  }
+  .ob-rapport {
+    color: var(--ink-2);
+  }
+  .ob-fs .tagg {
+    font-size: 0.68rem;
+  }
+  .ob-rad--avfardad td {
+    color: var(--ink-3);
+  }
+  .ob-rad--avfardad .ob-bolag a {
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+  .ob-dra {
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    cursor: grab;
+    color: var(--ink-3);
+    font-size: 0.8rem;
+    letter-spacing: -2px;
+    line-height: 1;
+    touch-action: none;
+  }
+  .ob-dra:hover {
+    color: var(--gron);
+  }
+  .overblick td.ob-pil-cell {
+    padding: 2px 0 2px 4px;
+    overflow: visible;
+  }
+  .ob-pilar {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .ob-pilar button {
+    border: 1px solid var(--line);
+    background: none;
+    border-radius: 3px;
+    padding: 0 5px;
+    line-height: 1.3;
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .ob-pilar button:hover:not(:disabled) {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .ob-pilar .ob-radera {
+    margin-left: 3px;
+    color: var(--ink-3);
+  }
+  .ob-pilar .ob-radera:hover:not(:disabled) {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .ob-pilar button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .ob-tom td {
+    font-style: italic;
+    padding: 6px;
+  }
+  .overblick .ob-rad.sparar td {
+    opacity: 0.55;
+  }
+  .overblick .ob-skugga td {
+    background: rgba(176, 141, 87, 0.15);
+  }
+  .overblick .ob-vald td {
+    background: var(--paper);
+  }
+  /* En raderad rad: namnet står kvar, skälet byts mot raden med Ångra, siffrorna och knapparna döljs. */
+  .ob-raderad-text:empty {
+    display: none;
+  }
+  .ob-rad--raderad .ob-varfor-text {
+    display: none;
+  }
+  .ob-rad--raderad td {
+    background: transparent;
+    border-bottom-style: dashed;
+  }
+  .ob-rad--raderad td:not(.ob-bolag):not(.ob-varfor):not(.ob-dra-cell) {
+    color: transparent;
+  }
+  .ob-rad--raderad td:not(.ob-bolag):not(.ob-varfor):not(.ob-dra-cell) > * {
+    visibility: hidden;
+  }
+  /* Texten med Ångra (och uppladdningen av Excelmodellen) får bryta rad och breda ut sig över de dolda cellerna till
+     höger – annars kortas den med … och knapparna hamnar utanför cellen. I mobilen håller den sig inom spalten. */
+  .ob-rad--raderad td.ob-varfor {
+    overflow: visible;
+    white-space: normal;
+  }
+  .ob-rad--raderad .ob-raderad-text {
+    display: block;
+    position: relative;
+    width: max-content;
+    max-width: max(100%, min(52rem, calc(100vw - 30rem)));
+    color: var(--ink-2);
+  }
+  .ob-rad--raderad .ob-bolag a {
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  /* Den utfällda raden: allt korten visade – skälet med bilden, förstudien eller djupdykningen, utvecklingen, sedan när
+     och knapparna. */
+  .overblick .ob-detalj td {
+    white-space: normal;
+    overflow: visible;
+    padding: 2px 6px 12px;
+    background: rgba(35, 38, 32, 0.04);
+  }
+  .ob-detalj-ram {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    gap: 6px 24px;
+  }
+  .ob-detalj-text {
+    max-width: 46rem;
+  }
+  .ob-skal {
+    margin: 4px 0 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+  .ob-dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 10px;
+    margin: 4px 0 0;
+    font-size: 0.84rem;
+  }
+  .ob-dl dt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding-top: 2px;
+  }
+  .ob-dl dd {
+    margin: 0;
+  }
+  .ob-detalj-sida p {
+    margin: 4px 0 0;
+  }
+  .ob-utv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .ob-utv b {
+    font-weight: 600;
+  }
+  .ob-utv .pos {
+    color: var(--green);
+  }
+  .ob-utv .neg {
+    color: var(--red);
+  }
+  .ob-detalj-sida .knappar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .ob-detalj .fs-ruta {
+    max-width: 46rem;
+  }
+  .prio--djup {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--benvit);
+  }
+  .prio--avf {
+    border-style: dashed;
+    color: var(--ink-3);
+  }
+  .holt-etikett {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .overblick tr.ob-rad:target td {
+    background: rgba(176, 141, 87, 0.18);
+  }
+  @media (max-width: 640px) {
+    /* I mobilen rullar tabellen i sidled, med handtaget och bolaget kvar till vänster. */
+    .overblick {
+      min-width: 1020px;
+    }
+    .overblick .k-bolag {
+      width: 130px;
+    }
+    .overblick .k-varfor {
+      width: 180px;
+    }
+    .overblick td.ob-dra-cell,
+    .overblick td.ob-bolag {
+      position: sticky;
+      z-index: 1;
+      background: var(--paper);
+    }
+    .overblick td.ob-dra-cell {
+      left: 0;
+    }
+    .overblick td.ob-bolag {
+      left: 22px;
+    }
+    .ob-detalj-ram {
+      grid-template-columns: 1fr;
+    }
+    .overblick .ob-detalj td > .ob-detalj-ram {
+      position: sticky;
+      left: 0;
+      max-width: calc(100vw - 2 * var(--gutter) - 28px);
+    }
+  }
+</style>

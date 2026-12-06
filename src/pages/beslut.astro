@@ -1,0 +1,710 @@
+---
+// Beslutsloggen: alla affärer, nyast först, med motivering och facit. Överst läget i en rad (besluten, träffsäkerheten
+// som på Skicklighet, facit och köerna). På bred skärm står filtret i en skena till höger som följer med när man rullar
+// (global.css, .spalter-sida--marginal); på mobilen ovanför listan.
+import { render, getEntry } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Md from '../components/Md.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import TextBilder from '../components/TextBilder.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import LageRad, { type Ruta } from '../components/LageRad.astro';
+import { anteckningarForeBeslut } from '../lib/anteckningskopplingar';
+import { skicklighet, statistik, utfall, HORISONTER } from '../lib/skicklighet';
+import { data, bolagen, url, kortAr, kort, plusManader, dagStart, idag, iso, relativ, saknarMotivering, dagbokMotivering, kortStockholm, affarerUtanMotivering, affarerAttKomplettera, rentText, BEDOMNING, analyserForBeslut, portfoljNamn } from '../lib/data';
+
+const d = await data();
+const nu = idag();
+const noteringar = await getEntry('beslutsnoteringar', 'noteringar');
+const not = noteringar ? await render(noteringar) : null;
+const harBolag = new Set((await bolagen()).keys());
+// Det jag skrev före beslutet: anteckningarna om bolaget som jag började skriva det sista halvåret före (sedan
+// 17 november 2026, src/lib/anteckningskopplingar.ts) – med om de ändrats efteråt.
+const foreBeslut = new Map(await Promise.all(d.beslut.map(async (b) => [b.id, await anteckningarForeBeslut(b.data.bolag_id, b.data.datum)] as const)));
+// Jämförelseindex per portfölj, t.ex. " (PA: OMXSPI)".
+const index = d.portfoljer.filter((p) => p.data.index).map((p) => `${p.data.namn}: ${p.data.index}`);
+const indexText = index.length ? ` (${index.join(', ')})` : '';
+// Antal beslut per portfölj (PA = mina egna investeringar, PA-Mini = mitt andra privata konto, Globalfond = fonden).
+const perPortfolj = d.portfoljer
+  .map((p) => ({ namn: p.data.namn, antal: d.beslut.filter((b) => b.data.portfolj === p.id).length }))
+  .filter((p) => p.antal > 0);
+
+const H = [
+  { k: '1m', namn: '1 mån', man: 1 },
+  { k: '3m', namn: '3 mån', man: 3 },
+  { k: '12m', namn: '12 mån', man: 12 },
+] as const;
+const forfallna = d.beslut.flatMap((b) => H.filter((h) => !b.data.facit?.[h.k]?.text && plusManader(dagStart(b.data.datum), h.man) <= nu)).length;
+const ifyllda = d.beslut.flatMap((b) => H.filter((h) => b.data.facit?.[h.k]?.text)).length;
+const kop = d.beslut.filter((b) => b.data.typ === 'kop').length;
+// Mina uppföljningar av stora utfall (efter 3, 6 och 12 månader), per beslut – de pekar på beslutets första affär.
+const HORISONT_NAMN: Record<string, string> = { '3m': '3 mån', '6m': '6 mån', '12m': '12 mån' };
+const egnaUppf = new Map<string, typeof d.dagbok>();
+for (const p of d.dagbok)
+  if (p.data.typ === 'uppfoljning' && p.data.avser_beslut) egnaUppf.set(p.data.avser_beslut, [...(egnaUppf.get(p.data.avser_beslut) ?? []), p]);
+const uppfText = (p: (typeof d.dagbok)[number]) => {
+  const t = rentText(p.rendered?.html ?? p.body ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > 240 ? t.slice(0, 230).replace(/\s+\S*$/, '') + ' …' : t;
+};
+const egenDatapunkt = d.beslut.filter((b) => !b.data.datapunkt.startsWith('Tolkning') && !b.data.datapunkt.startsWith('Som ')).length;
+
+// Facit i procentenheter mot index, t.ex. "+1,2 pe" eller "−3,4 pe". Ett köp har gått rätt när aktien slagit
+// index, en försäljning när aktien gått sämre än index. null när talet saknas eller inte går att läsa.
+const relativ_pe = (s?: string) => {
+  const n = s ? Number.parseFloat(s.replace(/[−–]/g, '-').replace(/\s/g, '').replace(',', '.')) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
+};
+const ratt = (typ: string, s?: string) => {
+  const n = relativ_pe(s);
+  if (n === null || n === 0) return null;
+  return typ === 'kop' ? n > 0 : n < 0;
+};
+// Motiveringar som skrivits i dagboken men ännu inte förts in i loggen (det gör veckokörningen).
+const iDagboken = new Map(await Promise.all(d.beslut.map(async (b) => [b.id, await dagbokMotivering(b.id, b.data.dagbok)] as const)));
+const utanMotivering = d.beslut.filter((b) => saknarMotivering(b.data.motivering) && !iDagboken.get(b.id) && !b.data.ingen_motivering).length;
+// Äldre affärer där ingen motivering begärs (PA-Mini före augusti 2026) – räknas för sig.
+const ingenBegard = d.beslut.filter((b) => b.data.ingen_motivering).length;
+// Uppladdade transaktioner som inte står i loggen än och inte fått sin motivering i dagboken.
+const uppladdadeUtan = (await affarerUtanMotivering()).filter((a) => a.kalla === 'transaktion');
+// Besluten där någon uppgift saknas – kön "Komplettera besluten".
+const attKomplettera = await affarerAttKomplettera();
+// Analyserna som motiveringen eller en komplettering hänvisar till (bifogade på skrivsidan).
+const analyser = new Map(await Promise.all(d.beslut.map(async (b) => [b.id, await analyserForBeslut(b)] as const)));
+const portfoljerILoggen = await Promise.all([...new Set(d.beslut.map((b) => b.data.portfolj))].map(async (id) => ({ id, namn: await portfoljNamn(id) })));
+const ar = [...new Set(d.beslut.map((b) => String(b.data.datum.getUTCFullYear())))].sort().reverse();
+// Facit i raden: ifyllda horisonter med talet mot index (✓ rätt, ✗ fel – färgen är facit, inte köp eller sälj), och
+// förfallna som väntar.
+// Läget i en rad. Träffsäkerheten räknas som på sidan Skicklighet (samma affärer, utfallet mot index så att plus är rätt)
+// vid den fasta horisont som har flest beslut.
+const sk = await skicklighet();
+const perHorisont = HORISONTER.filter((h) => h.k !== 'nu').map((h) => ({ h, st: statistik(sk.affarer.map((a) => utfall(a, h.k))) }));
+const traff = [...perHorisont].sort((a, b) => b.st.n - a.st.n)[0];
+const allaUtanMotivering = await affarerUtanMotivering();
+const rutor: Ruta[] = [
+  {
+    namn: 'Beslut',
+    tal: d.beslut.length,
+    not: `${kop} köp · ${d.beslut.length - kop} sälj`,
+    title: perPortfolj.map((p) => `${p.namn} ${p.antal}`).join(', '),
+  },
+  ...(traff && traff.st.n > 0 && traff.st.hitRate !== null
+    ? [
+        {
+          namn: `Träffsäkerhet ${traff.h.kort}`,
+          tal: `${Math.round(traff.st.hitRate * 100)} %`,
+          not: `${traff.st.traffar} av ${traff.st.n} rätt mot index`,
+          href: '/skicklighet/',
+          title: 'Andelen affärer som gått rätt mot index: köp som slagit index, försäljningar där aktien gått sämre – räknat som på sidan Skicklighet.',
+        },
+      ]
+    : []),
+  { namn: 'Facit', tal: ifyllda, not: forfallna > 0 ? `${forfallna} förfallna väntar` : 'inget förfallet väntar', href: '/facit/' },
+  {
+    namn: 'Motivera',
+    tal: allaUtanMotivering.length,
+    not: 'affärer utan motivering',
+    href: allaUtanMotivering.length ? url.skriv({ beslut: allaUtanMotivering[0].id, ko: '1' }) : '/transaktioner/',
+    klarIds: allaUtanMotivering.map((x) => `motivering:${x.id}`),
+  },
+  {
+    namn: 'Komplettera',
+    tal: attKomplettera.length,
+    not: 'beslut som saknar uppgifter',
+    href: attKomplettera.length ? url.skriv({ komplettera: attKomplettera[0].id, ko: '1' }) : undefined,
+    klarIds: attKomplettera.map((x) => `komplettera:${x.id}`),
+  },
+];
+const facitRad = (b: (typeof d.beslut)[number]) =>
+  H.flatMap((h) => {
+    const f = b.data.facit?.[h.k];
+    const forfaller = plusManader(dagStart(b.data.datum), h.man);
+    if (f?.mot_index) {
+      const r = ratt(b.data.typ, f.mot_index);
+      return [{ text: `${h.namn} ${r === null ? '' : r ? '✓ ' : '✗ '}${f.mot_index.replace(/\s*pe$/, '')}`, klass: r === null ? '' : r ? 'ratt' : 'fel', titel: `Facit ${h.namn}: ${f.mot_index} mot index` }];
+    }
+    if (!f?.text && forfaller <= nu) return [{ text: `${h.namn} väntar`, klass: 'vantar', titel: `Facit ${h.namn} förföll ${kort(forfaller)}` }];
+    return [];
+  });
+---
+<Base titel="Beslutslogg" aktiv="beslut" innehall={false} bred>
+  <h1>Beslutslogg</h1>
+  <LageRad rutor={rutor} etikett="Läget i Beslutsloggen" />
+  <p class="sans meta">
+    {perPortfolj.length > 0 && `${perPortfolj.map((p) => `${p.namn} ${p.antal}`).join(', ')} beslut. `}
+    {egenDatapunkt} av {d.beslut.length} har en bekräftande datapunkt som inte är tolkning.
+    {utanMotivering > 0 && ` ${utanMotivering} saknar motivering i dagboken.`}
+    {ingenBegard > 0 && ` ${ingenBegard} äldre affärer har ingen motivering, och ingen begärs (PA-Mini före augusti 2026).`}
+    {uppladdadeUtan.length > 0 && ` ${uppladdadeUtan.length} uppladdade affärer väntar på motivering.`}{' '}
+    <a href="/transaktioner/">Ladda upp transaktioner</a>.
+  </p>
+  <SaRaknas>
+    <p>
+      Motiveringen står ordagrant som i dagboken och ändras aldrig. Varje beslut är märkt med portföljen affären gjordes i – PA (mina egna investeringar), PA-Mini (mitt andra privata konto) eller Globalfond (fonden). En affär i PA-Mini som gjordes samma vecka, i samma bolag och riktning som en affär i PA har PA-affärens motivering och räknas en gång i Skicklighet. Facit mäts mot portföljens jämförelseindex{indexText} vid 1, 3 och 12 månader, i procentenheter: grönt med ✓ när beslutet gått rätt hittills (ett köp som slagit index, en försäljning av en aktie som gått sämre än index), rött med ✗ när det gått fel. Köp är ▲ och sälj ▼, utan färg – färgen är facit. Lärdom först vid 3 månader och bara om den är konkret. Ett tryck på en rad visar motiveringen och resten.
+    </p>
+  </SaRaknas>
+
+  <div class="spalter">
+  <aside class="spalter-sida spalter-sida--marginal" aria-label="Filter">
+  <p class="spalt-etikett ej-utskrift">Visa</p>
+  <div class="b-filter sans ej-utskrift" role="group" aria-label="Filtrera besluten">
+    <label class="dold" for="b-sok">Sök bolag</label>
+    <input id="b-sok" type="search" placeholder="Bolag …" autocomplete="off" data-f="bolag" />
+    <select aria-label="Portfölj" data-f="portfolj">
+      <option value="">Alla portföljer</option>
+      {portfoljerILoggen.map((p) => <option value={p.id}>{p.namn}</option>)}
+    </select>
+    <span class="b-segment" role="group" aria-label="Köp eller sälj">
+      <button type="button" data-typ="" aria-pressed="true">Alla</button>
+      <button type="button" data-typ="kop" aria-pressed="false">▲ Köp</button>
+      <button type="button" data-typ="salj" aria-pressed="false">▼ Sälj</button>
+    </span>
+    {ar.length > 1 && (
+      <select aria-label="År" data-f="ar">
+        <option value="">Alla år</option>
+        {ar.map((x) => <option value={x}>{x}</option>)}
+      </select>
+    )}
+    <span class="b-hoger">
+      <span class="b-antal meta" aria-live="polite" data-b-antal>{d.beslut.length} beslut</span>
+      <button type="button" class="b-alla" data-oppna-alla>Fäll ut alla</button>
+    </span>
+  </div>
+  <p class="b-genvagar sans ej-utskrift"><a href="/facit/">Facit och process</a> · <a href="/skicklighet/">Skicklighet</a> · <a href="/transaktioner/">Transaktioner</a></p>
+  </aside>
+
+  <div class="spalter-huvud">
+
+  <ol class="beslut">
+    {
+      d.beslut.map((b) => (
+        <li id={b.id} data-portfolj={b.data.portfolj} data-typ={b.data.typ} data-bolag={b.data.bolag.toLowerCase()} data-ar={String(b.data.datum.getUTCFullYear())}>
+          <details>
+          <summary class="b-rad">
+            <span class="b-datum tal">{kortAr(b.data.datum)}</span>
+            <span class="b-namn">
+              <span class="b-bolag">{b.data.bolag}</span>
+              <span class="tagg b-atgard" title={b.data.typ === 'kop' ? 'Köp' : 'Sälj'}>
+                <span aria-hidden="true">{b.data.typ === 'kop' ? '▲' : '▼'}</span> {b.data.atgard}
+              </span>
+              <PortfoljMarke portfolj={b.data.portfolj} />
+              {saknarMotivering(b.data.motivering) && !iDagboken.get(b.id) && <span class="tagg tagg--bevaka">Motivering saknas</span>}
+            </span>
+            <span class="b-facit">
+              {facitRad(b).map((f) => (
+                <span class:list={['fchip', f.klass]} title={f.titel}>
+                  {f.text}
+                </span>
+              ))}
+            </span>
+          </summary>
+          <div class="b-kropp">
+          <p class="b-meta meta">
+            Övertygelse {b.data.overtygelse ?? 'ej angiven'}
+            {harBolag.has(b.data.bolag_id) && (
+              <>
+                {' · '}
+                <a href={url.bolag(b.data.bolag_id)}>Bolagssidan</a>
+              </>
+            )}
+          </p>
+          <p class="motivering">
+            {saknarMotivering(b.data.motivering) ? (
+              iDagboken.get(b.id) ? (
+                <>
+                  <span class="dagbok-mot" set:html={iDagboken.get(b.id)!.rendered?.html ?? ''} />
+                  <span class="meta">
+                    Ur <a href={url.dagbok(iDagboken.get(b.id)!.id)}>dagboken {kortStockholm(iDagboken.get(b.id)!.data.skriven)}</a> – förs in i loggen vid veckokörningen.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span class="saknas">Motivering saknas</span>{' '}
+                  <a class="skriv-mot" href={url.skriv({ beslut: b.id })}>
+                    Skriv motivering
+                  </a>
+                </>
+              )
+            ) : (
+              <span class="citat"><TextBilder text={b.data.motivering} /></span>
+            )}
+            {b.data.dagbok && (
+              <>
+                {' '}
+                <a class="meta" href={url.dagbok(b.data.dagbok)}>
+                  I dagboken
+                </a>
+              </>
+            )}
+            {b.data.motivering_not && !(saknarMotivering(b.data.motivering) && iDagboken.get(b.id)) && (
+              <>
+                {' '}
+                <span class="meta">({b.data.motivering_not})</span>
+              </>
+            )}
+          </p>
+          <dl class="falt">
+            <dt>Storlek</dt>
+            <dd>{b.data.storlek}</dd>
+            <dt>Kurs</dt>
+            <dd>{b.data.kurs}</dd>
+            {(analyser.get(b.id)?.length ?? 0) > 0 && (
+              <>
+                <dt>Analys</dt>
+                <dd>
+                  {analyser.get(b.id)!.map((a, i) => (
+                    <>
+                      {i > 0 && ' · '}
+                      <a href={url.analys(a.id)}>{a.data.titel}</a>
+                      {a.data.status === 'uppladdad' && <span class="meta"> (inte inläst än)</span>}
+                    </>
+                  ))}
+                </dd>
+              </>
+            )}
+            {(foreBeslut.get(b.id)?.length ?? 0) > 0 && (
+              <>
+                <dt>Anteckningar före</dt>
+                <dd>
+                  {foreBeslut.get(b.id)!.map((x, i) => (
+                    <>
+                      {i > 0 && ' · '}
+                      <a href={x.anteckning.href}>{x.anteckning.titel}</a>
+                      <span class="meta">
+                        {' '}
+                        ({kortAr(x.skriven)}
+                        {x.andradEfter && ', ändrad efter beslutet'})
+                      </span>
+                    </>
+                  ))}
+                </dd>
+              </>
+            )}
+            <dt>Flagga då</dt>
+            <dd>{b.data.flagga}</dd>
+            {b.data.datapunkt && !/^(Tolkning|Som )/.test(b.data.datapunkt) && (
+              <>
+                <dt>Datapunkt</dt>
+                <dd>
+                  <Md text={b.data.datapunkt} />
+                </dd>
+              </>
+            )}
+            {H.map((h) => {
+              const f = b.data.facit?.[h.k];
+              const forfaller = plusManader(dagStart(b.data.datum), h.man);
+              // Bara ifyllt facit och förfallet som väntar – kommande förfallodagar är brus.
+              if (!f?.text && forfaller > nu) return null;
+              return (
+                <>
+                  <dt>Facit {h.namn}</dt>
+                  <dd data-datum={f?.text ? undefined : iso(forfaller)}>
+                    {f?.text ? (
+                      <>
+                        {(f.mot_index || f.kurs || f.datapunkt) && (
+                          <span class="facit-tal">
+                            {f.mot_index && (
+                              <strong class={ratt(b.data.typ, f.mot_index) === null ? undefined : ratt(b.data.typ, f.mot_index) ? 'ratt' : 'fel'}>
+                                {f.mot_index} mot index
+                              </strong>
+                            )}
+                            {f.kurs && <span>{f.kurs}</span>}
+                            {f.datapunkt && <span>datapunkten {f.datapunkt}</span>}
+                          </span>
+                        )}
+                        <Md text={f.text} />
+                      </>
+                    ) : (
+                      <span class={forfaller <= nu ? 'forfallen' : 'meta'}>
+                        {forfaller <= nu ? 'Förfallen' : 'Förfaller'} {kort(forfaller)} (<span class="relativ">{relativ(forfaller, nu)}</span>)
+                      </span>
+                    )}
+                  </dd>
+                </>
+              );
+            })}
+            {b.data.lardom && (
+              <>
+                <dt>Lärdom</dt>
+                <dd>{b.data.lardom}</dd>
+              </>
+            )}
+            {[...(egnaUppf.get(b.id) ?? [])]
+              .sort((x, y) => x.data.datum.getTime() - y.data.datum.getTime())
+              .map((u) => (
+                <>
+                  <dt>Min uppföljning {u.data.horisont ? HORISONT_NAMN[u.data.horisont] : ''}</dt>
+                  <dd>
+                    <strong>{BEDOMNING[u.data.bedomning ?? ''] ?? ''}</strong> – <a href={url.dagbok(u.id)}>{uppfText(u)}</a>
+                  </dd>
+                </>
+              ))}
+          </dl>
+          </div>
+          </details>
+        </li>
+      ))
+    }
+  </ol>
+  <p class="b-tom meta" hidden data-b-tom>Inga beslut med det filtret.</p>
+
+  {
+    not && (
+      <section class="sektion prosa">
+        <h2>Noteringar per vecka</h2>
+        <not.Content />
+      </section>
+    )
+  }
+  </div>
+  </div>
+</Base>
+
+<script>
+  // Filtret: bolag, portfölj, köp eller sälj och år – utan att ladda om sidan. "Fäll ut alla" visar alla motiveringar.
+  // En länk till ett beslut (/beslut/#<id>) fäller ut det och visar det, också när filtret dolt det.
+  const rader = [...document.querySelectorAll<HTMLLIElement>('ol.beslut > li')];
+  const sok = document.querySelector<HTMLInputElement>('[data-f="bolag"]');
+  const valjare = [...document.querySelectorAll<HTMLSelectElement>('select[data-f]')];
+  const typKnappar = [...document.querySelectorAll<HTMLButtonElement>('.b-segment button')];
+  const antal = document.querySelector<HTMLElement>('[data-b-antal]');
+  const tom = document.querySelector<HTMLElement>('[data-b-tom]');
+  let typ = '';
+  const filtrera = () => {
+    const q = (sok?.value ?? '').trim().toLowerCase();
+    const v = Object.fromEntries(valjare.map((x) => [x.dataset.f!, x.value]));
+    let n = 0;
+    for (const r of rader) {
+      const syns =
+        (!q || (r.dataset.bolag ?? '').includes(q)) &&
+        (!v.portfolj || r.dataset.portfolj === v.portfolj) &&
+        (!v.ar || r.dataset.ar === v.ar) &&
+        (!typ || r.dataset.typ === typ);
+      r.hidden = !syns;
+      if (syns) n++;
+    }
+    if (antal) antal.textContent = n === rader.length ? `${n} beslut` : `${n} av ${rader.length} beslut`;
+    if (tom) tom.hidden = n > 0;
+  };
+  sok?.addEventListener('input', filtrera);
+  for (const x of valjare) x.addEventListener('change', filtrera);
+  for (const k of typKnappar)
+    k.addEventListener('click', () => {
+      typ = k.dataset.typ ?? '';
+      for (const x of typKnappar) x.setAttribute('aria-pressed', String(x === k));
+      filtrera();
+    });
+  const allaKnapp = document.querySelector<HTMLButtonElement>('[data-oppna-alla]');
+  allaKnapp?.addEventListener('click', () => {
+    const oppna = allaKnapp.dataset.oppna !== '1';
+    for (const r of rader) r.querySelector('details')!.open = oppna;
+    allaKnapp.dataset.oppna = oppna ? '1' : '0';
+    allaKnapp.textContent = oppna ? 'Fäll ihop alla' : 'Fäll ut alla';
+  });
+  const visaMal = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const r = id ? rader.find((x) => x.id === id) : null;
+    if (!r) return;
+    r.hidden = false;
+    r.querySelector('details')!.open = true;
+    r.scrollIntoView({ block: 'start' });
+  };
+  addEventListener('hashchange', visaMal);
+  // Webbläsaren kan fylla i filtren igen när man går tillbaka till sidan – räkna om listan efter dem.
+  filtrera();
+  addEventListener('pageshow', filtrera);
+  visaMal();
+  // En utskrift tar med motiveringarna: alla rader fälls ut medan sidan skrivs ut, och tillbaka efteråt.
+  let stangda: HTMLDetailsElement[] = [];
+  addEventListener('beforeprint', () => {
+    stangda = rader.map((r) => r.querySelector('details')!).filter((x) => !x.open);
+    for (const x of stangda) x.open = true;
+  });
+  addEventListener('afterprint', () => {
+    for (const x of stangda) x.open = false;
+    stangda = [];
+  });
+</script>
+
+<style>
+  .b-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 0.4rem;
+    font-size: 0.86rem;
+  }
+  .b-filter input,
+  .b-filter select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+  .b-filter input {
+    width: 9.5rem;
+  }
+  .b-segment {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .b-segment button {
+    font: inherit;
+    color: var(--ink-2);
+    background: transparent;
+    border: 0;
+    padding: 4px 11px;
+    cursor: pointer;
+  }
+  .b-segment button + button {
+    border-left: 1px solid var(--line-strong);
+  }
+  .b-segment button[aria-pressed='true'] {
+    background: var(--gron);
+    color: var(--benvit);
+  }
+  .b-hoger {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .b-genvagar {
+    display: none;
+  }
+  /* I skenan på bred skärm: filtret uppifrån och ned, och genvägarna till Facit, Skicklighet och Transaktioner under. */
+  @media screen and (min-width: 1000px) {
+    .b-filter {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .b-filter input,
+    .b-filter select {
+      width: 100%;
+    }
+    .b-segment {
+      align-self: flex-start;
+    }
+    .b-hoger {
+      margin: 2px 0 0;
+      justify-content: space-between;
+    }
+    .b-genvagar {
+      display: block;
+      margin: 1.2rem 0 0;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.84rem;
+      line-height: 1.6;
+    }
+  }
+  .b-alla {
+    font: inherit;
+    color: var(--gron);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .b-rad {
+    display: grid;
+    grid-template-columns: 6.6rem minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    align-items: baseline;
+    padding: 6px 0 6px 18px;
+    line-height: 1.4;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--sans);
+    position: relative;
+  }
+  .b-rad::-webkit-details-marker {
+    display: none;
+  }
+  .b-rad::before {
+    content: '▸';
+    position: absolute;
+    left: 2px;
+    top: 6px;
+    color: var(--grey);
+    font-size: 0.8rem;
+  }
+  details[open] > .b-rad::before {
+    content: '▾';
+  }
+  .b-rad:hover .b-bolag {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .b-datum {
+    font-size: 0.86rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .b-namn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+  .b-bolag {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .b-atgard {
+    color: var(--ink-2);
+  }
+  .b-facit {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .fchip {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    padding: 0 7px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    color: var(--ink-3);
+  }
+  .fchip.ratt {
+    color: var(--green);
+    border-color: var(--green);
+  }
+  .fchip.fel {
+    color: var(--red);
+    border-color: var(--red);
+  }
+  .fchip.vantar {
+    color: var(--amber);
+    border-color: var(--amber-fill);
+  }
+  .b-kropp {
+    padding: 0 0 12px 18px;
+  }
+  .b-meta {
+    margin: 0 0 4px;
+  }
+  .b-tom {
+    margin-top: 1rem;
+  }
+  @media (max-width: 640px) {
+    .b-rad {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .b-datum {
+      grid-column: 1 / -1;
+      font-size: 0.8rem;
+    }
+    .b-hoger {
+      margin-left: 0;
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+  .beslut {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+  .beslut > li {
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  .beslut > li:target {
+    background: linear-gradient(90deg, var(--mark) 0 4px, transparent 4px);
+  }
+  .motivering {
+    margin: 8px 0;
+  }
+  .dagbok-mot {
+    display: block;
+    font-style: italic;
+  }
+  .dagbok-mot :global(p) {
+    margin: 0 0 0.4em;
+  }
+  /* En bild i motiveringen (inklistrad i dagboken): liten här – ett klick förstorar. */
+  .dagbok-mot :global(img) {
+    display: block;
+    max-height: 180px;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin: 6px 0;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: #ffffff;
+    cursor: zoom-in;
+  }
+  .skriv-mot {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    text-decoration: none;
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.35);
+    border-radius: 999px;
+    padding: 1px 10px;
+  }
+  .skriv-mot:hover {
+    border-color: var(--gron);
+  }
+  .saknas {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .falt {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 4px 12px;
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .falt dt {
+    color: var(--ink-3);
+  }
+  .falt dd {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .forfallen {
+    color: var(--red);
+  }
+  .facit-tal {
+    display: block;
+    color: var(--ink-3);
+  }
+  .facit-tal > * + *::before {
+    content: ' · ';
+  }
+  .facit-tal strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .facit-tal .ratt {
+    color: var(--green);
+  }
+  .facit-tal .fel {
+    color: var(--red);
+  }
+  @media (max-width: 420px) {
+    .falt {
+      grid-template-columns: 1fr;
+    }
+    .falt dd {
+      margin-bottom: 4px;
+    }
+  }
+</style>

@@ -1,0 +1,236 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { data, url, kortAr, kortStockholm, analysLankar, hanvisningarTill, DAGBOK_TYP } from '../../lib/data';
+import { analysversioner, senasteVersion, arSkrivbar, versionNar } from '../../lib/analysversioner';
+import { egenSida } from '../../lib/egenanalys';
+import { ANALYSER } from '../../lib/flikar';
+import DelaKnapp from '../../components/DelaKnapp.astro';
+import DelatAv from '../../components/DelatAv.astro';
+
+export async function getStaticPaths() {
+  const { analyser } = await data();
+  return analyser.map((a) => ({ params: { id: a.id }, props: { a } }));
+}
+const { a } = Astro.props;
+const d = await data();
+const ad = a.data as typeof a.data & { pdf?: string; konverterad?: string; uppladdad?: string | Date; storlek?: number; format?: string };
+const html = ad.format === 'html';
+const { Content } = await render(a);
+const harBolag = d.innehav.some((i) => i.data.bolag_id === a.data.bolag_id) || d.beslut.some((b) => b.data.bolag_id === a.data.bolag_id);
+// Originalet: i Drive, eller på sajten när analysen bifogats på skrivsidan (public/analyser/uppladdade/).
+const original = a.data.original;
+const paSajten = Boolean(original?.url?.startsWith('/'));
+const storlek = (n?: number) =>
+  !n ? '' : n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} kB` : `${(n / 1048576).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
+// Uppladdad men inte inläst än: texten saknas – veckokörningen läser in den och för in analysen i Tes-banken.
+const vantar = a.data.status === 'uppladdad';
+// Där analysen hänvisas till: dagbokens inlägg och Beslutsloggens motiveringar.
+const iDagboken = await hanvisningarTill(a.id);
+const iLoggen = d.beslut.filter((b) => analysLankar(b.data.motivering).includes(a.id) && !iDagboken.some((p) => p.id === b.data.dagbok));
+const bolagNamn = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? id;
+// Omskriven i anteckningsboken (sedan 18 november 2026, src/lib/egenanalys.ts): sidan visar den senaste versionen – att
+// läsa, markera och ladda ner som PDF – och originalet under den. Word- och Google Docs-analyserna går att skriva om.
+const skrivbar = arSkrivbar(a);
+const versioner = (await analysversioner()).get(a.id) ?? [];
+const version = await senasteVersion(a.id);
+const skrivOm = `/anteckningar/?bolag=${ANALYSER}&sida=${egenSida(a.id)}`;
+---
+<Base titel={a.data.titel} aktiv="analyser">
+  <p class="sans tillbaka"><a href="/analyser/">Analyser</a></p>
+  <h1>{a.data.titel}</h1>
+  <DelatAv fran={(a.data as any).fran} delat={(a.data as any).delat} text={(a.data as any).delat_text} />
+  <DelaKnapp typ="analys" id={a.id} titel={a.data.titel} fran={(a.data as any).fran} />
+  <p class="meta">
+    {harBolag ? <a href={url.bolag(a.data.bolag_id)}>{a.data.bolag}</a> : a.data.bolag}
+    {a.data.datum ? `, ${kortAr(a.data.datum)}` : a.data.datum_text ? `, ${a.data.datum_text}` : ''}.
+    {a.data.status && !vantar && ` ${a.data.status[0].toUpperCase()}${a.data.status.slice(1)}.`}
+    {a.data.tes && <> Tes: <a href={url.tes(a.data.tes)}>Tes-banken</a>.</>}
+    {version && <> Omskriven i anteckningsboken {versionNar(version)}{versioner.length > 1 ? ` (${versioner.length} versioner)` : ''}.</>}
+    {!version && versioner.length > 0 && <> Inläst ur Drive igen efter mina versioner i anteckningsboken – originalet gäller; versionerna står i <a href={url.dagbok(versioner.at(-1)!.inlagg)}>dagboken</a>.</>}
+    {skrivbar && !vantar && <> <a class="radknapp" href={skrivOm} title="Skriv om analysen i anteckningsboken – en ny version visas här när sajten byggts om; originalet står kvar">Skriv om i anteckningsboken</a></>}
+    {ad.pdf && <> <a class="radknapp" href={ad.pdf} title={version ? 'Originalet (Word-filen) som PDF – PDF-knappen nedan ger den omskrivna analysen' : undefined}>{version ? 'Originalet som PDF' : 'Öppna som PDF'}</a></>}
+    {original && !vantar && (paSajten ? <> Originalet: <a href={original.url}>{original.namn}</a>.</> : <> Original i Drive: <a href={original.url}>{original.namn}</a>.</>)}
+    {ad.konverterad && <span class="meta"> Konverterad {ad.konverterad} med bilderna som filer.</span>}
+  </p>
+  {
+    vantar ? (
+      <div class="vantar sans">
+        <p>
+          <strong>Uppladdad{ad.uppladdad ? ` ${kortStockholm(ad.uppladdad)}` : ''}</strong> – texten är inte inläst än. Veckokörningen på söndag läser in den och för in analysen i
+          Tes-banken (tesen, bevakningspunkterna och kursnivåerna); vill du ha den direkt, skriv ”läs in analysen {a.id}” i chatten.
+        </p>
+        {original && (
+          <p>
+            <a class="radknapp" href={original.url}>
+              Öppna originalet
+            </a>{' '}
+            <span class="meta">
+              {original.namn}
+              {a.data.typ ? ` · ${a.data.typ}` : ''}
+              {ad.storlek ? ` · ${storlek(ad.storlek)}` : ''}
+            </span>
+          </p>
+        )}
+      </div>
+    ) : (
+      a.data.not && <p class="liten notis">{a.data.not}</p>
+    )
+  }
+  {
+    (iDagboken.length > 0 || iLoggen.length > 0) && (
+      <section class="hanvisad sans">
+        <h2>Hänvisad i</h2>
+        <ul>
+          {iDagboken.map((p) => (
+            <li>
+              <a href={url.dagbok(p.id)}>
+                {DAGBOK_TYP[p.data.typ]} {kortAr(p.data.datum)}
+              </a>
+              {p.data.bolag.length > 0 && <span class="meta"> · {p.data.bolag.map(bolagNamn).join(', ')}</span>}
+              {p.data.atgard && <span class="meta"> · {p.data.atgard}</span>}
+            </li>
+          ))}
+          {iLoggen.map((b) => (
+            <li>
+              <a href={url.beslut(b.id)}>Beslutsloggen {kortAr(b.data.datum)}</a>
+              <span class="meta">
+                {' '}
+                · {b.data.bolag} · {b.data.atgard}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+  <p class="sans liten notis-ny ej-utskrift" data-egen-sparad hidden></p>
+  {!vantar && <Markeringar sida={url.analys(a.id)} titel={`Analys: ${a.data.titel}`} bolag={a.data.bolag_id ? [a.data.bolag_id] : []} />}
+  {
+    version ? (
+      <div class="prosa" data-markera set:html={version.html} />
+    ) : (
+      <div class={html ? 'papper' : 'prosa'} data-markera>
+        <Content />
+      </div>
+    )
+  }
+  {
+    version && (
+      <details class="original ej-utskrift">
+        <summary class="sans">Originalet – texten före omskrivningen{ad.konverterad ? `, konverterad ${ad.konverterad}` : ''}</summary>
+        <p class="sans liten meta">
+          Versionerna i dagboken, senaste först:{' '}
+          {[...versioner].reverse().map((v, i) => (
+            <>
+              {i > 0 && ' · '}
+              <a href={url.dagbok(v.inlagg)}>{versionNar(v)}</a>
+            </>
+          ))}
+          . Originalet ändras aldrig – det står i repot och i Drive.
+        </p>
+        <div class="prosa">
+          <Content />
+        </div>
+      </details>
+    )
+  }
+</Base>
+
+<script>
+  // En version sparad i anteckningsboken efter bygget (src/lib/analysruta.ts): sidan visar den när sajten byggts om.
+  const ruta = document.querySelector<HTMLElement>('[data-egen-sparad]');
+  const id = location.pathname.split('/').filter(Boolean).pop() ?? '';
+  try {
+    const s = JSON.parse(localStorage.getItem(`noterat-egenanalys-sparad-${id}`) ?? 'null') as { klockslag?: string; tid?: string } | null;
+    const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+    if (ruta && s?.tid && Date.parse(s.tid) > byggd) {
+      ruta.textContent = `En ny version sparades ${s.klockslag ?? ''} i anteckningsboken – sidan visar den när sajten byggts om, om någon minut.`;
+      ruta.hidden = false;
+    }
+  } catch {
+    /* privat läge */
+  }
+</script>
+
+<style>
+  /* Grön och röd text i en analys (analyser/_om-analyser.md): hela meningar i briefernas riktningsfärger, utan fetstil. */
+  .prosa :global(.pos) {
+    color: var(--green);
+    font-weight: inherit;
+  }
+  .prosa :global(.neg) {
+    color: var(--red);
+    font-weight: inherit;
+  }
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .prosa :global(img) {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    margin: 0.4rem 0 0.8rem;
+  }
+  .prosa :global(table) {
+    display: block;
+    overflow-x: auto;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .notis {
+    border-left: 3px solid var(--massing);
+    padding-left: 10px;
+    color: var(--ink-2);
+  }
+  .notis-ny {
+    border-left: 3px solid var(--green);
+    padding-left: 10px;
+    margin: 0.6rem 0;
+  }
+  .original {
+    margin: 2.4rem 0 1rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.8rem;
+  }
+  .original summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .original > .prosa {
+    opacity: 0.92;
+  }
+  .vantar {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 14px;
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.92rem;
+  }
+  .vantar p {
+    margin: 0.3rem 0;
+  }
+  .hanvisad {
+    margin: 0.6rem 0 1.4rem;
+    font-size: 0.9rem;
+  }
+  .hanvisad h2 {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0 0 0.3rem;
+  }
+  .hanvisad ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .hanvisad li {
+    margin: 2px 0;
+  }
+</style>

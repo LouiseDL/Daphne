@@ -1,0 +1,555 @@
+---
+// En AI-analys (ai-analyser/_om-ai-analyser.md): en analys som Claude gjort när jag bett om det i chatten – slutsatsen,
+// frågan och talen överst, originalen att ladda ner och sedan hela analysen. Claudes analys, inte mina ord; den går att
+// markera och kommentera som förstudierna (Markeringar), och innehållsförteckningen står i marginalen (Base.astro).
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { url, kortAr } from '../../lib/data';
+import { aiAnalyser, avText, filslag, interaktivFil, interaktivaDelar } from '../../lib/aianalyser';
+import { bolagsidor } from '../../lib/bolagsbild';
+
+export async function getStaticPaths() {
+  return (await aiAnalyser()).map((a) => ({ params: { id: a.id }, props: { a } }));
+}
+const { a } = Astro.props;
+const { Content } = await render(a);
+const harSida = (await bolagsidor()).includes(a.data.bolag);
+const andra = (await aiAnalyser()).filter((x) => x.data.bolag === a.data.bolag && x.id !== a.id);
+const rader: [string, string | undefined][] = [
+  ['Frågan', a.data.fraga],
+  ['Kurs', a.data.kurs],
+  ['Motiverat värde', a.data.varde],
+  ['Scenarier', a.data.scenarier],
+  ['Underlaget gäller', a.data.per],
+  ['Underlag', a.data.underlag],
+];
+const interaktiv = interaktivFil(a.id);
+const delar = interaktivaDelar(a.id);
+const kursText = delar ? delar.kurs.toLocaleString('sv-SE', { maximumFractionDigits: 2 }) : '';
+const ord = (a.body ?? '').split(/\s+/).filter(Boolean).length;
+const minuter = Math.max(1, Math.round(ord / 220));
+---
+<Base titel={`AI-analys: ${a.data.namn}`} aktiv="aianalyser">
+  <p class="sans tillbaka"><a href="/ai-analyser/">AI-analyser</a>{harSida && <> · <a href={url.bolag(a.data.bolag)}>{a.data.namn}</a></>}</p>
+  <h1>{a.data.titel}</h1>
+  <p class="meta">
+    AI-analys {kortAr(a.data.datum)} · {avText(a)} · {ord.toLocaleString('sv-SE')} ord, cirka {minuter} minuters läsning · Claudes analys, inte mina ord.
+    {harSida && <> <a href={`${url.bolag(a.data.bolag)}#fragor`}>Bolagssidan med mina frågor och teser</a>.</>}
+  </p>
+
+  <section class="ai-huvud">
+    <p class="ai-slutsats">
+      <span class="tagg">AI-analys</span>
+      <span>{a.data.sammanfattning}</span>
+    </p>
+    <dl class="ai-falt">
+      {rader
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </>
+        ))}
+    </dl>
+    {(a.data.original.length > 0 || interaktiv || delar) && (
+      <p class="ai-original sans">
+        {interaktiv && (
+          delar ? (
+            <a class="radknapp radknapp--kontur" href={url.aiAnalysInteraktiv(a.id)} title="Claudes interaktiva sida som den levererades i chatten, i en egen ram">
+              Artefakten
+            </a>
+          ) : (
+            <a class="radknapp ai-interaktiv" href={url.aiAnalysInteraktiv(a.id)} title="Claudes interaktiva sida – ändra kursen och antagandena">
+              Interaktiv version
+            </a>
+          )
+        )}
+        {a.data.original.length > 0 && <span class="meta">Originalen:</span>}
+        {a.data.original.map((o) => (
+          <a class="radknapp" href={o.url} download>
+            {o.namn}
+            {filslag(o.url) && !o.namn.includes(filslag(o.url)) && ` (${filslag(o.url)})`}
+          </a>
+        ))}
+        {delar && (
+          <button
+            type="button"
+            class="radknapp radknapp--kontur ai-vy"
+            data-ai-vy
+            aria-pressed="false"
+            hidden
+            title="Visa analysen som den skrevs – bilderna och tabellerna som de publicerades, utan de interaktiva delarna"
+          >
+            Som skrivet
+          </button>
+        )}
+      </p>
+    )}
+  </section>
+
+  <Markeringar sida={url.aiAnalys(a.id)} titel={`AI-analys: ${a.data.namn}`} bolag={[a.data.bolag]} />
+
+  {
+    delar && (
+      <div class="ai-styr sans ej-utskrift" id="interaktiv" data-ai-delar={JSON.stringify(delar)} data-pagefind-ignore hidden>
+        <label class="ai-styr-falt">
+          Kurs
+          <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value={kursText} data-styr="kurs" aria-label="Kurs i kronor" />
+          kr
+        </label>
+        <span class="ai-styr-varde" data-styr="varde" />
+        {delar.scenarier.length > 0 && (
+          <select data-styr="scenario" aria-label="Scenario" title="Scenariot – antagandena går att ändra under Scenarier i avsnitt 2">
+            {delar.scenarier.map((s) => (
+              <option value={s.id}>{s.namn}</option>
+            ))}
+            <option value="eget" disabled>
+              Eget scenario
+            </option>
+          </select>
+        )}
+        <button
+          type="button"
+          class="radknapp radknapp--kontur ai-styr-knapp"
+          data-styr="aterstall"
+          hidden
+          title={`Tillbaka till kursen ${kursText} kr och ${delar.scenarier[0]?.namn === 'Bas' ? 'basfallet' : (delar.scenarier[0]?.namn ?? 'analysens fall')} – det texten räknar med`}
+        >
+          Återställ
+        </button>
+      </div>
+    )
+  }
+
+  <div class="prosa ai-text" data-markera>
+    <Content />
+  </div>
+
+  {
+    andra.length > 0 && (
+      <p class="sans meta andra">
+        Andra AI-analyser av {a.data.namn}:{' '}
+        {andra.map((m, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.aiAnalys(m.id)}>{kortAr(m.data.datum)}</a> ({m.data.titel})
+          </>
+        ))}
+        .
+      </p>
+    )
+  }
+  <p class="sans liten upp"><a href="#">Till början</a></p>
+</Base>
+
+<script>
+  // De interaktiva delarna i texten (ai-analyser/_om-ai-analyser.md): varje del i delar.json sätts in vid sin rubrik som
+  // en spärrad iframe – sandbox utan allow-same-origin, så att skriptet får en egen, tom origin och aldrig når
+  // inloggningen, dagboken eller /api/. Delen säger sin höjd, så att sidan rullar som en sida och delen aldrig för sig
+  // själv, och först när den laddat döljs bilden eller tabellen den visar i stället för. Texten står kvar under: PDF:en,
+  // Som skrivet, sökningen och markeringarna läser den, och laddar en del inte står texten kvar som den var. Kursen och
+  // scenariot i raden överst skickas till alla delar; drar man i ett antagande i en del skickas det vidare till de andra.
+  type Del = { id: string; rubrik: string; ersatter: string[]; titel: string };
+  type Delar = { url: string; kurs: number; scenarier: { id: string; namn: string }[]; delar: Del[] };
+  type Ram = { del: Del; ram: HTMLIFrameElement; fig: HTMLElement; ersatta: HTMLElement[]; redo: boolean };
+
+  const styr = document.querySelector<HTMLElement>('.ai-styr[data-ai-delar]');
+  const text = document.querySelector<HTMLElement>('.ai-text');
+  if (styr && text) starta(styr, text);
+
+  function starta(styr: HTMLElement, text: HTMLElement) {
+    let data: Delar;
+    try {
+      data = JSON.parse(styr.dataset.aiDelar ?? '');
+    } catch {
+      return;
+    }
+    const KURS0 = data.kurs;
+    const PRESET0 = data.scenarier[0]?.id ?? '';
+    const lage: { kurs: number; preset: string; p: Record<string, number> | null } = { kurs: KURS0, preset: PRESET0, p: null };
+    const ramar = new Map<MessageEventSource, Ram>();
+    const falt = <T extends HTMLElement>(namn: string) => styr.querySelector<T>(`[data-styr="${namn}"]`);
+    const kursInp = falt<HTMLInputElement>('kurs');
+    const vardeEl = falt<HTMLElement>('varde');
+    const scenSel = falt<HTMLSelectElement>('scenario');
+    const aterstall = falt<HTMLButtonElement>('aterstall');
+    const vy = document.querySelector<HTMLButtonElement>('[data-ai-vy]');
+    let skrivet = false;
+    const tal = (v: number, d = 0) => v.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    // Blocken under rubriken som delen visar i stället för: bilden (ett stycke med en bild), tabellen och etiketten (ett
+    // stycke med bara fetstil, som "EV/EBITA" över en tabell).
+    const passar = (e: Element, slag: string) =>
+      slag === 'bild'
+        ? e.tagName === 'P' && !!e.querySelector(':scope > img')
+        : slag === 'tabell'
+          ? e.tagName === 'TABLE' || (e.classList.contains('tabell-ram') && !!e.querySelector('table'))
+          : slag === 'etikett'
+            ? e.tagName === 'P' && e.children.length === 1 && e.firstElementChild?.tagName === 'STRONG' && e.textContent?.trim() === e.firstElementChild.textContent?.trim()
+            : false;
+
+    for (const del of data.delar) {
+      const h = document.getElementById(del.rubrik);
+      if (!h || !text.contains(h)) continue;
+      const block: HTMLElement[] = [];
+      for (let e = h.nextElementSibling; e && !/^H[1-4]$/.test(e.tagName); e = e.nextElementSibling) block.push(e as HTMLElement);
+      const ersatta = block.filter((e) => del.ersatter.some((s) => passar(e, s)));
+      const fig = document.createElement('figure');
+      fig.className = 'ai-del ej-utskrift';
+      fig.setAttribute('data-ej-markera', '');
+      fig.setAttribute('data-pagefind-ignore', '');
+      const ram = document.createElement('iframe');
+      ram.className = 'ai-del-ram';
+      ram.title = del.titel;
+      ram.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+      ram.setAttribute('referrerpolicy', 'no-referrer');
+      ram.setAttribute('scrolling', 'no');
+      ram.setAttribute('loading', 'eager');
+      ram.src = `${data.url}#${encodeURIComponent(del.id)}`;
+      fig.append(ram);
+      if (ersatta[0]) ersatta[0].before(fig);
+      else h.after(fig);
+      if (ram.contentWindow) ramar.set(ram.contentWindow, { del, ram, fig, ersatta, redo: false });
+    }
+    if (ramar.size === 0) return;
+    text.classList.add('ai-delar-pa');
+
+    const skicka = (r: Ram) => r.ram.contentWindow?.postMessage({ noterat: 1, typ: 'lage', kurs: lage.kurs, preset: lage.preset, p: lage.p }, '*');
+    const sprid = () => {
+      for (const r of ramar.values()) if (r.redo) skicka(r);
+    };
+    // Antagandena från en del: bara namn och tal – delarna själva håller dem inom reglagens gränser.
+    const rensaP = (x: unknown): Record<string, number> | null => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+      const poster = Object.entries(x as Record<string, unknown>);
+      if (poster.length > 32) return null;
+      const ut: Record<string, number> = {};
+      for (const [k, v] of poster) {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k) || typeof v !== 'number' || !Number.isFinite(v)) return null;
+        ut[k] = v;
+      }
+      return ut;
+    };
+    const visaLage = () => {
+      if (scenSel) scenSel.value = lage.preset;
+      const andrat = lage.kurs !== KURS0 || lage.preset !== PRESET0;
+      if (aterstall) aterstall.hidden = !andrat;
+    };
+    const visaVarde = (v: number) => {
+      if (!vardeEl || !Number.isFinite(v)) return;
+      const up = v / lage.kurs - 1;
+      const b = document.createElement('b');
+      b.textContent = `${tal(v)} kr`;
+      const u = document.createElement('span');
+      u.className = up >= 0.005 ? 'upp' : up <= -0.005 ? 'ned' : '';
+      u.textContent = Math.abs(up) < 0.005 ? '±0 %' : `${up > 0 ? '+' : '−'}${tal(Math.abs(up * 100))} %`;
+      vardeEl.replaceChildren('DCF-värde ', b, ' ', u);
+    };
+
+    addEventListener('message', (e) => {
+      const r = e.source ? ramar.get(e.source) : undefined;
+      const d = e.data;
+      if (!r || !d || typeof d !== 'object' || d.noterat !== 1) return;
+      if (d.typ === 'redo' || d.typ === 'hojd') {
+        const h = Number(d.hojd);
+        if (Number.isFinite(h) && h > 0 && h < 8000) r.ram.style.height = `${Math.ceil(h)}px`;
+        if (d.typ === 'redo' && !r.redo) {
+          r.redo = true;
+          r.fig.classList.add('ai-del--klar');
+          for (const el of r.ersatta) el.classList.add('ai-ersatt');
+          styr.hidden = skrivet;
+          if (vy) vy.hidden = false;
+          skicka(r);
+        }
+      } else if (d.typ === 'andra') {
+        if (typeof d.preset === 'string' && data.scenarier.some((s) => s.id === d.preset)) {
+          lage.preset = d.preset;
+          lage.p = null;
+        } else if (d.preset === 'eget') {
+          const p = rensaP(d.p);
+          if (!p) return;
+          lage.preset = 'eget';
+          lage.p = p;
+        } else return;
+        visaLage();
+        sprid();
+      } else if (d.typ === 'resultat') {
+        if (Number(d.kurs) === lage.kurs && d.preset === lage.preset) visaVarde(Number(d.varde));
+      }
+    });
+
+    kursInp?.addEventListener('input', () => {
+      const v = parseFloat(kursInp.value.replace(/\s/g, '').replace(',', '.'));
+      const ok = Number.isFinite(v) && v >= 1 && v <= 100000;
+      kursInp.setAttribute('aria-invalid', String(!ok));
+      if (!ok) return;
+      lage.kurs = v;
+      visaLage();
+      sprid();
+    });
+    scenSel?.addEventListener('change', () => {
+      lage.preset = scenSel.value;
+      lage.p = null;
+      visaLage();
+      sprid();
+    });
+    aterstall?.addEventListener('click', () => {
+      lage.kurs = KURS0;
+      lage.preset = PRESET0;
+      lage.p = null;
+      if (kursInp) {
+        kursInp.value = tal(KURS0, Number.isInteger(KURS0) ? 0 : 2);
+        kursInp.removeAttribute('aria-invalid');
+      }
+      visaLage();
+      sprid();
+    });
+    // Som skrivet: bilderna och tabellerna som analysen publicerades, utan delarna – för att markera i en tabell eller
+    // läsa den som den skrevs.
+    vy?.addEventListener('click', () => {
+      skrivet = !skrivet;
+      vy.setAttribute('aria-pressed', String(skrivet));
+      text.classList.toggle('ai-delar-pa', !skrivet);
+      styr.hidden = skrivet;
+    });
+    // PDF:en (src/lib/pdf.ts) görs av texten: delarna tas bort ur kopian (ej-utskrift) och blocken de ersatt visas.
+    let tillbaka = false;
+    document.addEventListener('pdf:fore', () => {
+      tillbaka = text.classList.contains('ai-delar-pa');
+      text.classList.remove('ai-delar-pa');
+    });
+    document.addEventListener('pdf:efter', () => {
+      if (tillbaka) text.classList.add('ai-delar-pa');
+    });
+  }
+</script>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ai-huvud {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 14px 16px 12px;
+    margin: 14px 0 20px;
+  }
+  .ai-slutsats {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .ai-slutsats .tagg {
+    flex: none;
+  }
+  .ai-falt {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 4px 12px;
+    margin: 12px 0 0;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .ai-falt dt {
+    color: var(--ink-3);
+  }
+  .ai-falt dd {
+    margin: 0;
+  }
+  .ai-original {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0 0;
+    font-size: 0.88rem;
+  }
+  .ai-interaktiv {
+    font-weight: 600;
+    margin-right: 6px;
+  }
+  /* Raden med kursen och scenariot för de interaktiva delarna: följer med när man läser på bred skärm, så att kursen går
+     att ändra var man än är i texten. Syns först när en del laddat. */
+  .ai-styr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin: 0 0 1.25rem;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 0.86rem;
+    color: var(--ink);
+  }
+  @media screen and (min-width: 640px) {
+    .ai-styr {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+    }
+  }
+  .ai-styr-falt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ai-styr input,
+  .ai-styr select {
+    font: inherit;
+    color: var(--ink);
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .ai-styr input {
+    width: 4.2em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-styr input[aria-invalid='true'] {
+    border-color: var(--red);
+  }
+  .ai-styr-varde {
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-styr-varde:empty {
+    display: none;
+  }
+  .ai-styr-varde :global(b) {
+    font-size: 0.98rem;
+  }
+  .ai-styr-varde :global(.upp) {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .ai-styr-varde :global(.ned) {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .ai-styr-knapp {
+    border: 0;
+    line-height: inherit;
+    cursor: pointer;
+  }
+  /* Som skrivet: en växel bland knapparna överst – tryckt visar sidan analysen som den publicerades. */
+  .ai-vy {
+    margin-left: auto;
+    border: 0;
+    line-height: inherit;
+    cursor: pointer;
+  }
+  .ai-vy[aria-pressed='true'] {
+    background: var(--gron);
+    color: var(--paper);
+  }
+  /* Delarna i texten: utan ram och utan egen rullning – höjden kommer från delen. Tills delen laddat tar den ingen plats
+     och blocket den ska visa i stället för står kvar; i Som skrivet, utskriften och PDF:en är det texten som gäller. */
+  :global(.ai-text .ai-del) {
+    margin: 1.25rem 0;
+  }
+  :global(.ai-text .ai-del:not(.ai-del--klar)) {
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  :global(.ai-text .ai-del-ram) {
+    display: block;
+    /* 1px och min-width: så att Safari på iPhone inte gör ramen bredare än spalten. */
+    width: 1px;
+    min-width: 100%;
+    height: 0;
+    border: 0;
+    background: transparent;
+  }
+  :global(.ai-text:not(.ai-delar-pa) .ai-del) {
+    display: none;
+  }
+  @media screen {
+    :global(.ai-text.ai-delar-pa .ai-ersatt) {
+      display: none;
+    }
+  }
+  @media screen and (min-width: 640px) {
+    :global(main .ai-text.ai-delar-pa h2),
+    :global(main .ai-text.ai-delar-pa h3) {
+      scroll-margin-top: 64px;
+    }
+  }
+  @media print {
+    :global(.ai-text .ai-del) {
+      display: none !important;
+    }
+  }
+  .liten {
+    font-size: 0.82rem;
+  }
+  /* Grön och röd text (ai-analyser/_om-ai-analyser.md): det som talar för respektive emot caset. Klasserna är briefernas
+     riktningsfärger (global.css), men här står hela meningar i färg och då utan fetstil. */
+  .ai-text :global(.pos) {
+    color: var(--green);
+    font-weight: inherit;
+  }
+  .ai-text :global(.neg) {
+    color: var(--red);
+    font-weight: inherit;
+  }
+  .ai-text :global(h2),
+  .ai-text :global(h3) {
+    scroll-margin-top: 16px;
+  }
+  /* Graferna: hela bredden på vit botten, källan under i mindre stil; ett tryck förstorar en graf (Base.astro). */
+  .ai-text :global(p:has(> img)) {
+    margin: 1.5rem 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .ai-text :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 0.5rem;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+  /* Tabellerna: rullas i sidled på en smal skärm, i sajtens sans-serif, och orden bryts bara mellan orden (som i
+     brieferna) – ett bolagsnamn delas inte mitt i. */
+  .ai-text :global(table) {
+    display: block;
+    overflow-x: auto;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .ai-text :global(th),
+  .ai-text :global(td) {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .andra {
+    margin-top: 24px;
+  }
+  .upp {
+    margin-top: 28px;
+  }
+  @media (max-width: 640px) {
+    .ai-falt {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .ai-falt dd {
+      margin-bottom: 6px;
+    }
+  }
+</style>

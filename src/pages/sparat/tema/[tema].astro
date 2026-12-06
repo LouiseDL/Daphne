@@ -1,0 +1,163 @@
+---
+// Ett tema: tråden – det jag sparat och tankarna i dagboken på temat, i den ordning de kom (äldst först) – och texterna
+// (mail, blogginlägg) som skrivits på temat. En plats att resonera i och underlaget när jag ber Claude skriva om temat
+// (prompter/text.md läser samma tråd ur dist/sparat.json). Räknas i src/lib/sparat.ts (temaLista, temaTrad): samma
+// tema skrivet på olika sätt blir ett.
+import Base from '../../../layouts/Base.astro';
+import SparadKort from '../../../components/SparadKort.astro';
+import { temaLista, temaTrad, type Tema } from '../../../lib/sparat';
+import { STATUS_NAMN, SLAG_NAMN as TEXT_SLAG } from '../../../lib/texter';
+import { bolagskandidater } from '../../../lib/markeringar';
+import { bolagsidor } from '../../../lib/bolagsbild';
+import { kortAr, kortArStockholm } from '../../../lib/data';
+
+export async function getStaticPaths() {
+  return (await temaLista()).map((tema) => ({ params: { tema: tema.slug }, props: { tema } }));
+}
+const { tema } = Astro.props as { tema: Tema };
+const { poster, texter } = await temaTrad(tema.slug);
+const kandidater = await bolagskandidater();
+const namnFor = new Map(kandidater.map((k) => [k.id, k.namn]));
+const bolagNamn = (id: string) => namnFor.get(id) ?? id;
+const sidor = new Set(await bolagsidor());
+const sparat = poster.filter((p) => p.slag !== 'tanke').length;
+const tankar = poster.length - sparat;
+const vantar = poster.filter((p) => p.skriva && !p.anvant.length).length;
+const forst = poster[0]?.sparad;
+const sist = poster.at(-1)?.sparad;
+const antal = (n: number, en: string, flera: string) => `${n} ${n === 1 ? en : flera}`;
+const delar = [sparat && antal(sparat, 'sparad post', 'sparade poster'), tankar && antal(tankar, 'tanke', 'tankar'), texter.length && antal(texter.length, 'text', 'texter')].filter(Boolean);
+const be = [`skriv ett mail till kollegorna om ${tema.namn}`, `skriv ett blogginlägg om ${tema.namn}`];
+---
+<Base titel={`${tema.namn} – tema`} aktiv="sparat">
+  <p class="meta tm-tillbaka"><a href="/sparat/">← Sparat</a> · tema</p>
+  <h1>{tema.namn}</h1>
+  <p class="meta tm-ingress">
+    Tråden på temat: det jag sparat och mina tankar i den ordning de kom, äldst först – {delar.join(', ')}{forst && sist && (kortArStockholm(forst) === kortArStockholm(sist) ? `, ${kortArStockholm(forst)}` : `, ${kortArStockholm(forst)} – ${kortArStockholm(sist)}`)}.
+    {vantar > 0 && <> {antal(vantar, 'post är märkt', 'poster är märkta')} <strong>Att skriva om</strong> och inte använd än.</>}
+  </p>
+
+  <section class="tm-skriv ej-utskrift" aria-label="Skriv om temat">
+    <p class="tm-skriv-text">
+      <strong>Skriv om temat.</strong> Be Claude i chatten – texten bygger på tråden nedan, besluten och briefen, och sparas under <a href="/texter/">Logg → Texter</a>:
+    </p>
+    <ul class="tm-be sans">
+      {be.map((t) => (
+        <li>
+          <code>{t}</code>
+          <button type="button" class="tm-kopiera" data-kopiera={t}>Kopiera</button>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {
+    texter.length > 0 && (
+      <section class="tm-texter">
+        <h2>Texterna på temat</h2>
+        <ul class="tm-textlista">
+          {texter.map((t) => (
+            <li>
+              <a class="tm-texttitel" href={t.href}>{t.titel}</a>
+              <span class="meta sans">
+                {' '}
+                · {TEXT_SLAG[t.slag]}
+                {t.till && ` till ${t.till}`} · {kortAr(t.datum)}
+              </span>{' '}
+              <span class:list={['tagg', t.status === 'utkast' ? 'tagg--massing' : t.status === 'struken' ? '' : 'tagg--ljus']}>{STATUS_NAMN[t.status]}</span>
+              {t.ingress && <p class="tm-textingress">{t.ingress}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="tm-trad">
+    <h2>Tråden</h2>
+    {poster.length === 0 ? <p class="meta">Inget sparat på temat än – bara texter.</p> : poster.map((s) => <SparadKort s={s} bolagNamn={bolagNamn} sidor={sidor} visaTema={false} />)}
+  </section>
+</Base>
+
+<script>
+  // Kopiera frågan till chatten.
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-kopiera]')) {
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.kopiera ?? '');
+        b.textContent = 'Kopierat';
+      } catch {
+        b.textContent = 'Markera och kopiera';
+      }
+      window.setTimeout(() => (b.textContent = 'Kopiera'), 2500);
+    });
+  }
+</script>
+
+<style>
+  .tm-tillbaka {
+    margin: 0 0 0.2rem;
+    font-size: 0.85rem;
+  }
+  .tm-ingress {
+    max-width: 46rem;
+  }
+  .tm-skriv {
+    margin: 0.8rem 0 1.6rem;
+    padding: 10px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--paper);
+    max-width: 46rem;
+  }
+  .tm-skriv-text {
+    margin: 0 0 6px;
+    font-size: 0.92rem;
+  }
+  .tm-be {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.86rem;
+  }
+  .tm-be li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+  }
+  .tm-be code {
+    overflow-wrap: anywhere;
+  }
+  .tm-kopiera {
+    font: inherit;
+    font-size: 0.78rem;
+    padding: 1px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .tm-kopiera:hover {
+    background: var(--line);
+  }
+  .tm-textlista {
+    list-style: none;
+    margin: 0 0 1.6rem;
+    padding: 0;
+  }
+  .tm-textlista li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tm-texttitel {
+    font-weight: 600;
+  }
+  .tm-textingress {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+    font-size: 0.92rem;
+  }
+</style>

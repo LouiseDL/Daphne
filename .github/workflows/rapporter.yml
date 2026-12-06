@@ -1,0 +1,121 @@
+# Rapporter: bolagens egna kvartalsrapporter och presentationer för innehaven och bevakningslistan, som text att läsa och markera på sajten
+# (scripts/rapporter_hamta.py, sidan /rapportlasning/<id>/). Körs vardagar när rapporterna brukar komma – nordiska
+# och europeiska på morgonen, amerikanska före öppning och efter stängning – och på lördagar med 30 dagar bakåt.
+# Texten committas till main (rapportdokument/), presentationernas sidor som bilder till grenen filer, som Workern
+# serverar på /filer/… – så att repot inte växer av bilderna. Startas också för hand under Actions → Rapporter → Run
+# workflow (eller "kör rapporthämtningen" i chatten) – och av Rapportvakten i Workern (worker/index.js, rapportvakt), som
+# startar körningen för de bolag vars rapport eller presentation borde ha kommit men saknas, minuterna efter klockslaget
+# i rapportkalendern (repository_dispatch med typen rapporter; bolag, fran och dagar i client_payload).
+name: Rapporter
+run-name: "Rapporter${{ github.event_name == 'repository_dispatch' && format(' – rapportvakten: {0}', github.event.client_payload.bolag) || '' }}${{ inputs.bolag != '' && format(' – {0}', inputs.bolag) || '' }}${{ inputs.sond != '' && ' – sond' || '' }}${{ inputs.provkorning && ' (provkörning)' || '' }}"
+
+on:
+  schedule:
+    - cron: '40 6 * * 1-5'
+    - cron: '40 8 * * 1-5'
+    - cron: '40 12 * * 1-5'
+    - cron: '40 22 * * 1-5'
+    - cron: '20 7 * * 6'
+  repository_dispatch:
+    types: [rapporter]
+  workflow_dispatch:
+    inputs:
+      bolag:
+        description: 'Bara de här bolagen (id, kommaseparerade). Tomt = alla innehav och bevakningslistan.'
+        required: false
+        default: ''
+      fran:
+        description: 'Rapporter i kalendern från och med ÅÅÅÅ-MM-DD (tomt = de senaste dagarna).'
+        required: false
+        default: ''
+      dagar:
+        description: 'Så många dagar bakåt när fran är tomt.'
+        required: false
+        default: '10'
+      max:
+        description: 'Högst så många dokument i körningen (innehaven först).'
+        required: false
+        default: '60'
+      bevakning:
+        description: 'Också bevakningslistans bolag (ja/nej).'
+        required: false
+        default: 'ja'
+      sond:
+        description: 'Visa bara vad de här adresserna innehåller (kommaseparerade; adress|filter visar bara länkarna som matchar) – för att hitta IR-sidor.'
+        required: false
+        default: ''
+      provkorning:
+        description: 'Provkörning: hämta och konvertera men spara inget.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rapporter
+  cancel-in-progress: false
+
+jobs:
+  hamta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Hämta repot och grenen filer
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          if git clone --quiet --depth 1 --branch filer "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" filer 2>/dev/null; then
+            echo "Grenen filer finns."
+          else
+            mkdir filer && cd filer && git init --quiet && git checkout --quiet --orphan filer
+            git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            printf '# Grenen filer\n\nBilder som är för många eller för stora för main – presentationernas sidor (rapportdokument/<id>-presentation/). Workern serverar dem på /filer/… (worker/index.js). Skrivs av arbetsflödet Rapporter; ändras inte för hand.\n' > README.md
+          fi
+
+      - name: PyMuPDF, pymupdf4llm, markdownify och PyYAML
+        run: python3 -m pip install --quiet --break-system-packages pymupdf pymupdf4llm markdownify pyyaml pypdf
+
+      - name: Hämta rapporterna och presentationerna
+        id: hamta
+        working-directory: repo
+        env:
+          EDGAR_KONTAKT: ${{ vars.EDGAR_KONTAKT }}
+          BOLAG: ${{ inputs.bolag || github.event.client_payload.bolag }}
+          FRAN: ${{ inputs.fran || github.event.client_payload.fran }}
+          DAGAR: ${{ github.event.schedule == '20 7 * * 6' && '30' || inputs.dagar || github.event.client_payload.dagar || '10' }}
+          MAX: ${{ inputs.max || github.event.client_payload.max || '60' }}
+          BEVAKNING: ${{ inputs.bevakning || github.event.client_payload.bevakning || 'ja' }}
+          SOND: ${{ inputs.sond }}
+          PROVKORNING: ${{ inputs.provkorning }}
+          FILER: ${{ github.workspace }}/filer
+        run: python3 scripts/rapporter_hamta.py
+
+      - name: Kontrollen
+        if: inputs.sond == '' && !inputs.provkorning
+        working-directory: repo
+        run: python3 scripts/kontroll.py
+
+      - name: Spara bilderna i grenen filer
+        if: inputs.sond == '' && !inputs.provkorning
+        working-directory: filer
+        run: |
+          git config user.name "Rapporthämtningen"
+          git config user.email "noreply@github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Inga nya bilder."; exit 0; fi
+          git commit --quiet -m "Rapporter $(TZ=Europe/Stockholm date +%F): bilder"
+          git push --quiet origin HEAD:filer
+
+      - name: Spara texten i main
+        if: inputs.sond == '' && !inputs.provkorning
+        working-directory: repo
+        run: |
+          git config user.name "Rapporthämtningen"
+          git config user.email "noreply@github.com"
+          git add rapportdokument
+          if git diff --cached --quiet; then echo "Inget nytt."; exit 0; fi
+          git commit --quiet -m "Rapporter $(TZ=Europe/Stockholm date +%F): ${{ steps.hamta.outputs.antal }} dokument"
+          for i in 1 2 3; do git pull --quiet --rebase origin main && git push --quiet origin HEAD:main && exit 0; sleep 5; done
+          exit 1

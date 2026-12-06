@@ -1,0 +1,11 @@
+---
+// Rapportkalendern som ett veckorutnät – en vecka per rad, måndag till fredag i kolumner (som dagsbrieferna), bara
+// veckor med rapporter – med klockslag när bolaget angett ett. På mobilen dag för dag. Varje rapport kan läggas i Google
+// Kalender med ett klick (Googles mallänk – inget lösenord, ingen koppling), och de bockade kan laddas ned som en
+// .ics-fil för Google Kalender, Apple Kalender eller Outlook. Datumen kommer ur bevakning/rapporter.yaml.
+// Kapitalmarknadsdagarna (också investerar- och analytikerdagar, src/lib/kalenderrad.ts) står med, märkta CMD.
+// De indextunga bolagen på bevakningslistan (rollen index, src/lib/bevakningsrapporter.ts) står med sedan 17 november
+// 2026, märkta indextung, med dagen ur Börsdatas rapportkalender (bevakning/data/bevakningsrapporter.yaml) och utan klockslag.
+import RapportKalenderVy from '../components/vy/RapportKalenderVy.astro';
+---
+<RapportKalenderVy />

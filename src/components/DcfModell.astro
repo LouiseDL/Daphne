@@ -1,0 +1,2295 @@
+---
+// DCF-modellen på en sida, som Excel-modellen: drivarna år 1–10 i en tabell (en tom ruta är som året före; ankaråren
+// 1, 2, 5 och 10 som standard med åren emellan som en rak linje, eller alla år), kapitalkostnaden (med ett WACC-mål som
+// räknar avkastningskravet baklänges), bryggan från företagsvärdet till aktievärdet och utgångsläget som hopfällda kort,
+// och flikarna Pris mot värde, Värdet i delar, Grafer, Räkenskaper och Historik. På bred skärm står resultatet fast i en
+// högerspalt – värdet, delarna, de största drivarna och kontrollerna – så att en ändring syns direkt; på smal skärm
+// står en rad med värdet kvar överst. Sparas från en ruta (dialog). Räknat i webbläsaren med samma motor som bygget (src/lib/dcf.ts, sidans skript i
+// src/lib/dcfvy.ts, graferna i src/lib/dcfgraf.ts). Sparas som ett inlägg i dagboken (typ dcf) via /api/dagbok; det
+// senaste per bolag är bolagets DCF, och värdet kan sparas som målkurs.
+import { ANKAR, EGNA_AR } from '../lib/dcf';
+import { BRYGGA, GRUPPER, HARLEDDA, HIST_AR, RADER, type SidData } from '../lib/dcfvy';
+interface Props {
+  sid: SidData;
+}
+const { sid } = Astro.props;
+const json = JSON.stringify(sid).replace(/</g, '\\u003c');
+const ar0 = sid.bas?.ar ?? sid.forslagAr;
+const R = sid.regler;
+const pe = (x: number) => x.toLocaleString('sv-SE', { maximumFractionDigits: 2 });
+const arLista = Array.from({ length: EGNA_AR }, (_, i) => i + 1);
+const histLista = Array.from({ length: HIST_AR }, (_, k) => k);
+const kolumner = 1 + HIST_AR + EGNA_AR + 2;
+const enhetText = (e: string) => (e === '%' ? 'procent' : e);
+/** Tabellens rader per grupp: de härledda först eller sist, drivarna emellan – och en härledd rad med `efter` direkt under
+ *  sin drivare (den andra marginalen under marginalraden). */
+type Rad = { typ: 'drivare'; info: (typeof RADER)[number] } | { typ: 'harledd'; h: (typeof HARLEDDA)[number] };
+const raderI = (g: string): Rad[] => [
+  ...HARLEDDA.filter((x) => x.grupp === g && x.forst && !x.efter).map((h) => ({ typ: 'harledd' as const, h })),
+  ...RADER.filter((x) => x.grupp === g).flatMap((info) => [
+    { typ: 'drivare' as const, info },
+    ...HARLEDDA.filter((x) => x.efter === info.d).map((h) => ({ typ: 'harledd' as const, h })),
+  ]),
+  ...HARLEDDA.filter((x) => x.grupp === g && !x.forst && !x.efter).map((h) => ({ typ: 'harledd' as const, h })),
+];
+const harBorsdata = Boolean(sid.bas);
+---
+<div class="dcf" id="dcf">
+  <div class="dcf-lage sans" id="dcf-lage" aria-live="polite"></div>
+  {sid.varning && <p class="dcf-varning sans">{sid.varning}</p>}
+
+  {/* Raden som står kvar på smal skärm – på bred skärm står resultatet i högerspalten i stället. */}
+  <div class="resultat-rad sans" id="dcf-resultat" aria-live="polite"></div>
+
+  <div class="dcf-kropp">
+  <div class="dcf-vanster">
+  <form class="dcf-form sans" id="dcf-form" autocomplete="off" novalidate>
+    <section class="ant-del" aria-labelledby="ant-rubrik">
+      <h2 id="ant-rubrik">
+        Antagandena<button
+          type="button"
+          class="info-knapp"
+          aria-expanded="false"
+          aria-controls="dcf-om-guide"
+          aria-label="Så sätter du antagandena – redovisningen, leasingen och förvärven">i</button
+        >
+      </h2>
+      <div class="info-text guide" id="dcf-om-guide">
+        <p>
+          <strong>Håll ihop kassaflödet och nettoskulden:</strong> det som dras från företagsvärdet ska inte dras i kassaflödet, och tvärtom. Börsdatas nettoskuld innehåller leasingskulderna – med IFRS och med US GAAP.
+        </p>
+        <dl>
+          <dt>IFRS (Norden, Europa)</dt>
+          <dd>
+            EBITDA är före alla hyror (IFRS 16), så nya leasingavtal ska med – ungefär amorteringen av leasingskulderna i kassaflödesanalysen – i capex eller på raden Nya leasingavtal, inte båda. Förslaget har
+            dem i capex (minst avskrivningarna, där nyttjanderätterna ingår); står de för sig är capex den egna, aktiverad utveckling inräknad.
+          </dd>
+          <dt>US GAAP</dt>
+          <dd>
+            Hyran för operationell leasing ligger redan i EBITDA: lämna Nya leasingavtal tom och dra bort leasingskulderna (operating lease liabilities, kort- och långfristiga) ur nettoskulden. Finansiell leasing som
+            IFRS – bolagen anger ofta capex inklusive den. Utveckling kostnadsförs (utom viss mjukvara), så EBITDA är lägre än för ett jämförbart IFRS-bolag.
+          </dd>
+          <dt>J-GAAP</dt>
+          <dd>Till räkenskapsår som börjar 1 april 2027 är hyran en kostnad i EBITDA och leasingskulden finns inte – lämna Nya leasingavtal tom, inget att justera.</dd>
+          <dt>Förvärv</dt>
+          <dd>
+            Capexhistoriken innehåller förvärven: lägg dem på raden Förvärv och låt tillväxten innehålla den förvärvade. Skriv förvärvsavskrivningarna under Utgångsläget; för förvärvsbolag är EBITA rätt marginalrad –
+            måttet bolagen sätter mål för. PPA avdragsgill bara för inkråmsförvärv.
+          </dd>
+          <dt>Aktierelaterade ersättningar</dt>
+          <dd>Ingår i Börsdatas EBIT med båda redovisningarna. Raden bara med en justerad marginal; håll Övriga rörelseposter nära noll – i amerikanska bolag är de ofta ersättningarna som lagts tillbaka.</dd>
+          <dt>Kontrollen</dt>
+          <dd>Capex och nya leasingavtal ska i längden täcka avskrivningarna utan PPA – mer när bolaget växer – och ROIC i terminalen räknas på samma kapital, nyttjanderätterna inräknade.</dd>
+        </dl>
+      </div>
+      {
+        !sid.ny && sid.granskningInfo && (
+          <>
+            <div class="claude-rad" id="dcf-claude">
+              <button type="button" class="litenknapp claude-start" data-gor="claude-granska">
+                Granska med Claude
+              </button>
+              <span class="claude-chips" id="dcf-claude-chips" />
+              <span class="claude-status" id="dcf-claude-status" aria-live="polite" />
+            </div>
+            <div class="claude-rutor" id="dcf-claude-rutor" />
+          </>
+        )
+      }
+      <div class="ar-rad">
+        <div class="ar-val" role="group" aria-label="Vilka år som visas i tabellen">
+          <button type="button" class="valknapp" data-ar-lage="ankar" aria-pressed="true">Ankarår <span class="enhet">{ANKAR.join(' · ')}</span></button>
+          <button type="button" class="valknapp" data-ar-lage="alla" aria-pressed="false">Alla år <span class="enhet">1–{EGNA_AR}</span></button>
+        </div>
+        <span class="hint ar-not" id="dcf-ar-not"></span>
+      </div>
+      <p class="hint">
+        I procent. En tom ruta är som året före – år 1 som utfallet – och det gråa talet är det ärvda. År 11–15 följer år 10; tillväxten glider mot g och förvärven mot noll. Historiken till höger är de senaste åtta åren. Enter och pilarna
+        flyttar mellan raderna; en rad inklistrad ur Excel fyller åren åt höger (och visar alla år).
+      </p>
+      <div class="ant-ram">
+        <table class="ant" data-lage="ankar">
+          <thead>
+            <tr>
+              <th scope="col" class="ant-namn">Drivare</th>
+              {
+                histLista.map((k) => (
+                  <th scope="col" class:list={['ant-h', { 'sista-h': k === HIST_AR - 1 }]} data-har={k}>
+                    {ar0 - (HIST_AR - 1) + k}
+                    <span>utfall</span>
+                  </th>
+                ))
+              }
+              {
+                arLista.map((t) => (
+                  <th scope="col" class="ant-p" data-ar={t} data-ankar={ANKAR.includes(t) ? '' : undefined}>
+                    {ar0 + t}
+                    <span>år {t}</span>
+                  </th>
+                ))
+              }
+              <th scope="col" class="ant-efter" data-efter-ar>
+                {`${ar0 + EGNA_AR + 1}–${String(ar0 + 15).slice(2)}`}
+                <span>år 11–15</span>
+              </th>
+              <th scope="col" class="ant-sum">
+                Historik
+                <span>median · spann</span>
+              </th>
+            </tr>
+          </thead>
+          {
+            GRUPPER.map((g) => (
+              <tbody class="grp" data-grupp={g.id} data-oppen={String(g.oppen)}>
+                <tr class="grp-rubrik">
+                  <th scope="rowgroup" colspan={kolumner}>
+                    <span class="grp-inre">
+                      {g.oppen ? (
+                        <span class="grp-namn">{g.namn}</span>
+                      ) : (
+                        <button type="button" class="grp-knapp" data-grupp-knapp={g.id} aria-expanded="false">
+                          {g.namn}
+                        </button>
+                      )}
+                      {g.not && <span class="grp-not">{g.not}</span>}
+                      <span class="grp-andrad" data-grupp-andrad={g.id} />
+                      {g.id === 'drift' && (
+                        <span class="grp-val">
+                          <span class="grp-val-rubrik" id="dcf-drivare-rubrik">Marginalraden</span>
+                          <span class="grp-radio" role="radiogroup" aria-labelledby="dcf-drivare-rubrik">
+                            <label>
+                              <input type="radio" name="drivare" value="ebit" /> EBIT
+                            </label>
+                            <label>
+                              <input type="radio" name="drivare" value="ebita" /> EBITA
+                            </label>
+                          </span>
+                          <label class="grp-kryss" data-visa-ppa hidden>
+                            <input type="checkbox" name="ppa_avdrag" /> PPA avdragsgill
+                          </label>
+                        </span>
+                      )}
+                    </span>
+                  </th>
+                </tr>
+                {raderI(g.id).map((rad) =>
+                  rad.typ === 'harledd' ? (
+                    <tr class="harledd" data-harledd={rad.h.id}>
+                      <th scope="row" class="ant-namn">
+                        <span class="namn">{rad.h.namn}</span>{' '}
+                        <span class="enhet" data-enhet={rad.h.id}>
+                          {rad.h.enhet}
+                        </span>
+                        {rad.h.hjalp && (
+                          <button type="button" class="info-knapp" aria-expanded="false" aria-controls={`dcf-om-${rad.h.id}`} aria-label={`Om ${rad.h.namn.toLowerCase()}`}>
+                            i
+                          </button>
+                        )}
+                        {rad.h.hjalp && (
+                          <span class="info-text" id={`dcf-om-${rad.h.id}`}>
+                            {rad.h.hjalp}
+                          </span>
+                        )}
+                      </th>
+                      {histLista.map((k) => (
+                        <td class:list={['ant-h', { 'sista-h': k === HIST_AR - 1 }]} data-h={k} />
+                      ))}
+                      {arLista.map((t) => (
+                        <td class="ant-p harledd-v" data-t={t} data-ankar={ANKAR.includes(t) ? '' : undefined} />
+                      ))}
+                      <td class="ant-efter" data-efter />
+                      <td class="ant-sum" data-sum />
+                    </tr>
+                  ) : (
+                    <tr data-d={rad.info.d}>
+                      <th scope="row" class="ant-namn">
+                        <span class="namn">{rad.info.namn}</span> <span class="enhet">{rad.info.enhet}</span>
+                        {rad.info.hjalp && (
+                          <button type="button" class="info-knapp" aria-expanded="false" aria-controls={`dcf-om-${rad.info.d}`} aria-label={`Om ${rad.info.namn.toLowerCase()}`}>
+                            i
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          class="rad-tom"
+                          data-gor="tom-rad"
+                          data-d={rad.info.d}
+                          title="Töm år 2–10 – raden följer år 1 igen"
+                          aria-label={`Töm år 2–10 för ${rad.info.namn.toLowerCase()}`}
+                          hidden
+                        >
+                          ↺
+                        </button>
+                        {rad.info.hjalp && (
+                          <span class="info-text" id={`dcf-om-${rad.info.d}`}>
+                            {rad.info.hjalp}
+                          </span>
+                        )}
+                      </th>
+                      {histLista.map((k) => (
+                        <td class:list={['ant-h', { 'sista-h': k === HIST_AR - 1 }]} data-h={k} />
+                      ))}
+                      {arLista.map((t) => (
+                        <td class="ant-p" data-t={t} data-ankar={ANKAR.includes(t) ? '' : undefined}>
+                          <input name={`${rad.info.d}-${t}`} inputmode="decimal" aria-label={`${rad.info.namn} år ${t}, ${enhetText(rad.info.enhet)}`} />
+                        </td>
+                      ))}
+                      <td class="ant-efter" data-efter />
+                      <td class="ant-sum" data-sum />
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            ))
+          }
+        </table>
+      </div>
+    </section>
+
+    <details class="grupp kort" id="dcf-kapital" open={sid.ny}>
+      <summary><span class="kort-rubrik">Kapitalkostnad och terminalvärde</span> <span class="kort-rad" id="dcf-kapital-rad"></span></summary>
+      <div class="skalar-falt">
+        <div class="falt-rad">
+          <label for="f-krav">Avkastningskrav, eget kapital</label>
+          <input id="f-krav" name="avkastningskrav" inputmode="decimal" />
+          <span class="hist" data-info="wacc"></span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-wacc">WACC-mål <span class="enhet">frivilligt</span></label>
+          <input id="f-wacc" name="wacc_mal" inputmode="decimal" placeholder="t.ex. 8" />
+          <span class="hist">ifyllt räknas avkastningskravet på eget kapital baklänges så att WACC blir målet – med dagens skuldandel; skriver du kravet själv töms målet</span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-ranta">Låneränta före skatt</label>
+          <input id="f-ranta" name="laneranta" inputmode="decimal" />
+        </div>
+        <div class="falt-rad">
+          <label for="f-g">Evig tillväxt g</label>
+          <input id="f-g" name="g" inputmode="decimal" />
+        </div>
+        <div class="metod-ruta">
+          <div class="metod" role="radiogroup" aria-label="Terminalvärdet">
+            <label><input type="radio" name="terminal" value="1" /> FCFF år 15 växer med g</label>
+            <label><input type="radio" name="terminal" value="2" /> NOPAT × (1 − g/ROIC)</label>
+          </div>
+          <div class="falt-rad" data-visa-metod="2">
+            <label for="f-roic">ROIC i terminalen</label>
+            <input id="f-roic" name="terminal_roic" inputmode="decimal" />
+            <span class="hist" data-info="roic"></span>
+          </div>
+          <label class="kryss"><input type="checkbox" name="mitt_ar" /> Kassaflödena mitt i året</label>
+        </div>
+      </div>
+    </details>
+
+    <details class="grupp kort" id="dcf-bryggkort">
+      <summary><span class="kort-rubrik">Från företagsvärde till aktievärde</span> <span class="kort-rad" id="dcf-brygga-rad"></span></summary>
+      <p class="hint">
+        Värdet räknas per nettoskuldens balansdag: ligger den efter helåret räknas bara resten av år 1, och alla kassaflöden diskonteras från den dagen. Posterna under nettoskulden har Börsdata inte – tomt är
+        noll.
+      </p>
+      <div class="skalar-falt">
+        <div class="falt-rad falt-rad--dag">
+          <label for="f-dag">Värderingsdag</label>
+          <input id="f-dag" name="b_dag" type="date" />
+          <span class="hist" data-info="dag"></span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-nd"
+            >Nettoskuld<button type="button" class="info-knapp" aria-expanded="false" aria-controls="dcf-om-nd" aria-label="Om nettoskulden och leasingskulderna">i</button></label
+          >
+          <input id="f-nd" name="b_nettoskuld" inputmode="decimal" />
+          <span class="info-text" id="dcf-om-nd">
+            Börsdatas nettoskuld innehåller leasingskulderna, med IFRS och med US GAAP. IFRS: låt dem stå – nya leasingavtal ska då med, i capex eller på raden Nya leasingavtal. US GAAP: dra bort leasingskulderna för operationell
+            leasing (operating lease liabilities) – hyran ligger redan i EBITDA och i kassaflödet, så annars räknas den två gånger. Pensioner och annat utanför nettoskulden skrivs nedanför.
+          </span>
+          <span class="hist" data-info="senaste-nd"></span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-aktier">Antal aktier <span class="enhet">miljoner</span></label>
+          <input id="f-aktier" name="b_aktier" inputmode="decimal" />
+          <span class="hist" data-info="senaste-aktier"></span>
+        </div>
+        {
+          BRYGGA.map((x) => (
+            <div class="falt-rad">
+              <label for={`f-${x.k}`}>{x.namn}</label>
+              <input id={`f-${x.k}`} name={`b_${x.k}`} inputmode="decimal" />
+              <span class="hist">{x.hint}</span>
+              {x.k === 'intressebolag' && <span class="hist" data-info="fin" />}
+            </div>
+          ))
+        }
+      </div>
+      {
+        harBorsdata && (
+          <p class="knappar">
+            <button type="button" class="litenknapp" data-gor="senaste" hidden>
+              Per senaste rapporten
+            </button>
+            <button type="button" class="litenknapp" data-gor="helar" hidden>
+              Per helåret – som Excel-modellen
+            </button>
+          </p>
+        )
+      }
+    </details>
+
+    <details class="grupp kort utgang" id="dcf-utgang" open={sid.ny}>
+      <summary><span class="kort-rubrik">Utgångsläget</span> <span class="kort-rad" id="dcf-utgang-rubrik"></span></summary>
+      <div class="utgang-falt">
+        {
+          sid.ny && (
+            <div class="ny-falt">
+              <div class="falt-rad">
+                <label for="f-namn">Bolag</label>
+                <input id="f-namn" name="b_namn" class="bred-falt" placeholder="t.ex. Karnov Group" />
+              </div>
+              <div class="falt-rad">
+                <label for="f-ticker">Ticker</label>
+                <input id="f-ticker" name="b_ticker" placeholder="t.ex. KAR.ST" />
+                <span class="hist">som på Yahoo Finance – då hämtar kursjobbet Börsdatas årsrapporter</span>
+              </div>
+              <div class="falt-rad">
+                <label for="f-rv">Rapportvaluta</label>
+                <input id="f-rv" name="b_rapportvaluta" placeholder="SEK" maxlength="3" />
+              </div>
+              <div class="falt-rad">
+                <label for="f-kv">Kursvaluta</label>
+                <input id="f-kv" name="b_kursvaluta" placeholder="SEK" maxlength="3" />
+              </div>
+              <div class="falt-rad" data-visa-fx hidden>
+                <label for="f-fx">Kursvaluta per rapportvaluta</label>
+                <input id="f-fx" name="b_fx" inputmode="decimal" />
+              </div>
+            </div>
+          )
+        }
+        <div class="falt-rad">
+          <label for="f-ar">Senaste helåret</label>
+          <input id="f-ar" name="b_ar" inputmode="numeric" />
+        </div>
+        <div class="falt-rad">
+          <label for="f-oms">Omsättning <span class="enhet" data-valuta="rv">miljoner</span></label>
+          <input id="f-oms" name="b_omsattning" inputmode="decimal" />
+        </div>
+        <div class="falt-rad">
+          <label for="f-b-nwc">Rörelsekapital vid årets slut</label>
+          <input id="f-b-nwc" name="b_rorelsekapital" inputmode="decimal" />
+          <span class="hist">omsättningstillgångar − kassa − kortfristiga skulder</span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-ic">Investerat kapital</label>
+          <input id="f-ic" name="b_investerat" inputmode="decimal" />
+          <span class="hist">anläggningstillgångar + rörelsekapital – för ROIC</span>
+        </div>
+        <div class="falt-rad falt-rad--ppa">
+          <span class="ppa-rubrik" id="f-ppa-rubrik">Förvärvsavskrivningar (PPA) <span class="enhet" data-valuta="rv">miljoner</span></span>
+          <div class="ppa-ar" role="group" aria-labelledby="f-ppa-rubrik">
+            {
+              [2, 1, 0].map((k) => (
+                <label class="ppa-falt">
+                  <span data-ppa-ar={k}>{ar0 - k}</span>
+                  <input
+                    id={k === 0 ? 'f-ppa0' : `f-ppah-${k}`}
+                    name={k === 0 ? 'b_ppa0' : `b_ppah-${k}`}
+                    inputmode="decimal"
+                    aria-label={`Förvärvsavskrivningar ${ar0 - k}, miljoner`}
+                  />
+                </label>
+              ))
+            }
+          </div>
+          <span class="hist" data-info="ppa0"></span>
+        </div>
+        <div class="falt-rad">
+          <label for="f-kurs">Kurs <span class="enhet" data-valuta="kv"></span></label>
+          <input id="f-kurs" name="b_kurs" inputmode="decimal" />
+          <span class="hist" data-info="kurs"></span>
+        </div>
+      </div>
+      {
+        harBorsdata && (
+          <p class="knappar">
+            <button type="button" class="litenknapp" data-gor="borsdata">
+              Återställ till Börsdata
+            </button>
+          </p>
+        )
+      }
+    </details>
+  </form>
+
+  <div class="flikar sans" role="tablist" aria-label="DCF:n">
+    <button type="button" role="tab" id="dcf-flik-pris" data-flik="pris" aria-controls="dcf-panel-pris" aria-selected="true">Pris mot värde</button>
+    <button type="button" role="tab" id="dcf-flik-delar" data-flik="delar" aria-controls="dcf-panel-delar" aria-selected="false" tabindex="-1">Värdet i delar</button>
+    <button type="button" role="tab" id="dcf-flik-grafer" data-flik="grafer" aria-controls="dcf-panel-grafer" aria-selected="false" tabindex="-1">Grafer</button>
+    <button type="button" role="tab" id="dcf-flik-rakenskaper" data-flik="rakenskaper" aria-controls="dcf-panel-rakenskaper" aria-selected="false" tabindex="-1">Räkenskaper</button>
+    <button type="button" role="tab" id="dcf-flik-historik" data-flik="historik" aria-controls="dcf-panel-historik" aria-selected="false" tabindex="-1">Historik</button>
+  </div>
+
+  <div class="panel" id="dcf-panel-pris" role="tabpanel" aria-labelledby="dcf-flik-pris">
+    <section class="del">
+      <h2>Vad prisar marknaden in</h2>
+      <div id="dcf-omvand" data-mal></div>
+    </section>
+    <section class="del">
+      <h2>Känslighet</h2>
+      <div id="dcf-kanslighet" data-mal></div>
+    </section>
+    <section class="del">
+      <h2>Vad driver värdet</h2>
+      <div id="dcf-tornado" data-mal></div>
+    </section>
+  </div>
+
+  <div class="panel" id="dcf-panel-delar" role="tabpanel" aria-labelledby="dcf-flik-delar" hidden>
+    <section class="del">
+      <h2>Värdet i delar</h2>
+      <div id="dcf-brygga" data-mal></div>
+    </section>
+    <details class="del del-detalj">
+      <summary><h2>Diskonteringen år för år</h2></summary>
+      <div id="dcf-diskontering" data-mal></div>
+    </details>
+  </div>
+
+  <div class="panel" id="dcf-panel-grafer" role="tabpanel" aria-labelledby="dcf-flik-grafer" hidden>
+    <p class="meta graf-inledning">Utfallet ur Börsdata och prognosen ur antagandena – grått är utfall, det skuggade bandet prognosen. Peka på en graf (eller markera den och använd pilarna) för talen år för år; tabellen under varje graf har alla tal.</p>
+    <div class="grafer" id="dcf-grafer" data-mal></div>
+    <section class="del">
+      <h2>Multiplar vid dagens kurs</h2>
+      <div id="dcf-multiplar" data-mal></div>
+      <div class="grafer multipelgrafer" id="dcf-multipelgrafer" data-kol="1" data-mal></div>
+    </section>
+  </div>
+
+  <div class="panel" id="dcf-panel-rakenskaper" role="tabpanel" aria-labelledby="dcf-flik-rakenskaper" hidden>
+    <p class="rak-val sans">
+      <label class="kryss"><input type="checkbox" id="dcf-alla-ar" /> Alla år – åtta års utfall och prognosen till år 15, som i Excel-modellen</label>
+    </p>
+    <section class="del">
+      <h2>Resultaträkning</h2>
+      <div id="dcf-resultatrakning" data-mal></div>
+    </section>
+    <section class="del">
+      <h2>Balansräkning</h2>
+      <div id="dcf-balansrakning" data-mal></div>
+    </section>
+    <section class="del">
+      <h2>Kassaflöde</h2>
+      <div id="dcf-kassaflode" data-mal></div>
+    </section>
+  </div>
+
+  <div class="panel" id="dcf-panel-historik" role="tabpanel" aria-labelledby="dcf-flik-historik" hidden>
+    <section class="del" id="dcf-sparade-sek">
+      <h2>Sparade DCF:er</h2>
+      <div id="dcf-sparade"></div>
+    </section>
+    <details class="del del-detalj om sans">
+      <summary><h2>Så räknas DCF:n</h2></summary>
+    <ul>
+      <li>
+        Samma räkning som Excel-modellen (DCF-värdering och Motor), med samma drivare år för år: tillväxt, EBITDA- och EBIT-marginal, capex, rörelsekapital, skatt, övriga rörelseposter, aktierelaterade
+        ersättningar och nya leasingavtal ger kassaflödet; bruttomarginalen, räntan på nettoskulden, utdelningen och skulderna ger bara räkenskaperna. En tom ruta är som året före (som =J16 i Excel), år 1 som utfallet
+        senaste helåret, och år 11–15 följer år 10 medan tillväxten glider rakt mot g (och förvärven mot noll). Utöver Excel-modellen: förvärv, förvärvsavskrivningar (PPA), EBITA som drivare, nya leasingavtal som capex, värderingsdagen
+        och posterna mellan företagsvärdet och aktievärdet – med dem tomma är räkningen Excel-modellens.
+      </li>
+      <li>
+        <strong>FCFF = NOPAT + avskrivningar + övriga rörelseposter − ökningen av rörelsekapitalet − capex − nya leasingavtal − förvärv − aktierelaterade ersättningar</strong>, NOPAT = EBIT − skatten på
+        rörelsen.
+        Avskrivningarna är EBITDA minus EBIT. Rörelsekapitalet år 0 är det rapporterade, så förändringen år 1 räknas mot det.
+      </li>
+      <li>
+        <strong>EBIT eller EBITA:</strong> marginalraden är EBIT-marginalen, eller EBITA-marginalen – då är EBIT = EBITA − förvärvsavskrivningarna. Förvärvsavskrivningarna ingår i avskrivningarna men står för
+        sig: de minskar de immateriella tillgångarna, där förvärven läggs till. Skatten på rörelsen räknas på EBITA – i ett aktieförvärv är förvärvsavskrivningarna inte avdragsgilla, och den uppskjutna skatten som
+        löses upp gör bara att den redovisade skattesatsen ser normal ut – och på EBIT med krysset PPA avdragsgill, för inkråmsförvärv. Kassaflödet år 1–15 bygger på EBITDA; ROIC, återinvesteringen och
+        terminalvärdet med metod 2 räknas på NOPAT före förvärvsavskrivningarna, med goodwill i det investerade kapitalet.
+      </li>
+      <li>
+        <strong>Räkenskaperna</strong> som raderna 39–131 i Excel: finansnettot är −nettoskulden året före × räntan; de materiella anläggningstillgångarna ökar med capex och nya leasingavtal och minskar
+        med de vanliga avskrivningarna, de andra anläggningstillgångarna står still; omsättningstillgångarna är rörelsekapitalet plus kassan plus de kortfristiga skulderna; de långfristiga skulderna är en andel av förra
+        årets tillgångar, och förändringen är ny upplåning. FCFE = FCFF + ny upplåning + finansnettot efter skatt; efter utdelningen går kassaöverskottet till kassan och nettoskulden.
+        Eget kapital är restposten, med en kontrollrad via resultatet. Räkenskaperna börjar vid helåret, också när värderingsdagen är senare.
+      </li>
+      <li>
+        <strong>Leasing:</strong> med IFRS 16 är EBITDA före hyrorna och nettoskulden med leasingskulderna, så nya leasingavtal räknas som capex – annars betalas lokalerna aldrig efter dagens avtal. Med US
+        GAAP ligger hyran för operationell leasing i EBITDA; då dras leasingskulderna bort ur nettoskulden. I Excel-modellen dras leasingen från FCFF och läggs tillbaka i FCFE; här är raden sedan 1
+        november 2026 nya leasingavtal, räknade som capex också i FCFE, anläggningstillgångarna och terminalvärdet.
+      </li>
+      <li>
+        <strong>WACC</strong> = E/V × avkastningskravet + D/V × låneräntan × (1 − skatten år 1), där D/V är nettoskulden mot börsvärdet plus nettoskulden (noll vid nettokassa) – samma alla år.
+      </li>
+      <li>
+        <strong>Terminalvärdet</strong> efter år 15: metod 2 – standard – räknar NOPAT före förvärvsavskrivningarna × (1 − g/ROIC), minus aktierelaterade ersättningar: återinvesteringen – capex, nya
+        leasingavtal och förvärv – följer av tillväxten och avkastningen på kapitalet. ROIC i terminalen föreslås som medianen de senaste fem åren. Metod 1 låter FCFF år 15 växa med g, som om år 15 vore ett jämviktsår.
+      </li>
+      <li>
+        <strong>Värderingsdagen</strong> är nettoskuldens balansdag. Ligger den efter helåret – nettoskulden ur en senare kvartalsrapport – räknas bara resten av år 1, och alla kassaflöden diskonteras från den
+        dagen: med kassaflödena mitt i året år 1 halva resten av året, år t t − 0,5 år minus tiden från helåret, terminalvärdet 14,5 år minus den. Med helårets nettoskuld och dag gäller värdet vid ingången av år
+        1, som i Excel-modellen.
+      </li>
+      <li>
+        <strong>Värdet per aktie</strong> = (EV − nettoskulden − minoriteter + intressebolag och finansiella tillgångar − preferensaktier − pensioner utanför nettoskulden ± övrigt) / antalet aktier, i
+        rapportvalutan och omräknat till kursens valuta med dagens valutakurs. Börsdata har inga av posterna efter nettoskulden – de skrivs in för hand.
+      </li>
+      <li>
+        <strong>Omvänd DCF:</strong> en drivare i taget – de andra som i modellen – tills värdet är lika med börsvärdet: ett tillväxtskift på alla år, ett marginalskift på alla år, WACC (och avkastningskravet på
+        eget kapital – den implicita avkastningen vid dagens kurs) och g.
+      </li>
+      <li>
+        <strong>Tornadon:</strong> tillväxt och marginal ±{pe(R.chocker.tillvaxt)} och ±{pe(R.chocker.marginal)} pe alla år, capex ±{pe(R.chocker.capex)}, rörelsekapital ±{pe(R.chocker.rorelsekapital)}, skatt
+        ±{pe(R.chocker.skatt)}, WACC ±{pe(R.chocker.wacc)} och g ±{pe(R.chocker.g)} pe. Standardvärdena och chockerna står i <code>dcf/regler.yaml</code>.
+      </li>
+      <li>
+        Förslaget ur historiken är medianen de senaste fem åren (rörelsekapitalet: snittet av de tre senaste) inom rimliga gränser, skrivet som år 1 – en utgångspunkt, inte en prognos. Investeringskassaflödet
+        utöver en och en halv gånger avskrivningarna blir förvärv, halverade år 4 som tillväxten. Inga sannolikheter, inga estimat.
+      </li>
+      <li>
+        Utfallsåren ur Börsdata: FCFF = kassaflödet från rörelsen + investeringarna (som Excel-modellens kolumn I). Räntan ingår redan i kassaflödet från rörelsen, så FCFE är FCFF plus finansieringen utan
+        utdelningen – som i Excel-modellen sedan den rättades 31 oktober 2026 (version 2); den första versionen lade till finansnettot efter skatt en gång till. Värdet påverkades aldrig – det bygger på FCFF.
+      </li>
+    </ul>
+    </details>
+  </div>
+  </div>
+
+  <aside class="dcf-hoger sans" id="dcf-hoger" aria-label="Resultatet">
+    <div class="hoger-huvud" id="dcf-hoger-huvud" aria-live="polite"></div>
+    <div class="hoger-knappar">
+      <button type="button" class="radknapp" data-gor="spara-oppna">Spara DCF:n</button>
+    </div>
+    <div class="hoger-del" id="dcf-hoger-delar"></div>
+    <div class="hoger-del" id="dcf-hoger-tornado"></div>
+    <div class="hoger-del" id="dcf-kontroll"></div>
+    <details class="hoger-del hoger-alla">
+      <summary>Alla kontroller</summary>
+      <div id="dcf-rimlighet"></div>
+    </details>
+  </aside>
+  </div>
+
+  <dialog class="spara-dialog sans" id="spara" aria-labelledby="spara-rubrik">
+    <div class="spara-huvud">
+      <h2 id="spara-rubrik">Spara DCF:n</h2>
+      <button type="button" class="litenknapp" data-gor="spara-stang">Stäng</button>
+    </div>
+    <p class="hint">Varje sparad DCF blir ett inlägg i dagboken; den senaste är bolagets. Antagandena, utgångsläget och värdet sparas som de står.</p>
+    <form class="spara-form sans" id="dcf-spara" autocomplete="off">
+      <label class="kommentar">
+        Kommentar <span class="enhet">frivillig – dina ord, sparas som de står</span>
+        <textarea name="text" rows="3" maxlength="4000"></textarea>
+      </label>
+      <div class="malkurs-rad">
+        <label class="kryss"><input type="checkbox" name="som_malkurs" /> Spara värdet som målkurs</label>
+        <label class="malkurs-falt">
+          <span class="dold">Målkurs</span>
+          <input name="malkurs" inputmode="decimal" disabled />
+          <span class="enhet" data-valuta="kv"></span>
+        </label>
+      </div>
+      <p class="hint" id="dcf-malkurs-nu"></p>
+      <p class="knappar">
+        <button type="submit" class="radknapp spara-knapp">Spara DCF:n</button>
+        <span class="spara-status" id="dcf-spara-status" aria-live="polite"></span>
+      </p>
+    </form>
+  </dialog>
+  <script type="application/json" id="dcf-data" set:html={json} />
+</div>
+
+<script>
+  import { starta } from '../lib/dcfvy';
+  import { kopplaInfo } from '../lib/infoknappar';
+  starta();
+  kopplaInfo(document.getElementById('dcf') ?? document);
+</script>
+
+<style>
+  .dcf {
+    /* Två färger ur valideringen mot benvitt (samma som Möjlighetstavlan): teal för prognosåren, mässing för terminalvärdet. */
+    --prognos: #008571;
+    --terminal: #b5732a;
+  }
+  .dcf-lage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    font-size: 0.88rem;
+    margin: 0.2rem 0 0.8rem;
+  }
+  .dcf-lage :global(.lage-tagg) {
+    font-weight: 600;
+  }
+  .dcf-lage :global(.lage-not) {
+    color: var(--ink-2);
+  }
+  .dcf-varning {
+    font-size: 0.86rem;
+    max-width: var(--read);
+    border-left: 3px solid var(--amber-fill);
+    padding: 2px 0 2px 12px;
+    color: var(--ink-2);
+  }
+  .dcf-form {
+    font-size: 0.88rem;
+  }
+  .ant-del h2,
+  .del h2 {
+    font-size: 1.15rem;
+    margin: 0 0 0.4rem;
+  }
+  .ant-del {
+    margin-top: 1rem;
+  }
+  .grupp {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 0.8rem 0 0;
+    padding: 0.6rem 0 0.8rem;
+  }
+  .grupp legend {
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    padding: 0;
+  }
+  /* De hopfällda korten (kapitalkostnaden, bryggan, utgångsläget): rubriken och det viktigaste på en rad. */
+  .kort summary {
+    cursor: pointer;
+    padding: 0.2rem 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .kort summary::marker,
+  .kort summary::-webkit-details-marker {
+    color: var(--ink-3);
+  }
+  .kort-rubrik {
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    margin-right: 6px;
+  }
+  .kort-rad {
+    color: var(--ink-3);
+    font-size: 0.82rem;
+  }
+  .kort[open] .kort-rad {
+    color: var(--ink-2);
+  }
+  .enhet {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ink-3);
+    font-size: 0.76rem;
+  }
+  input {
+    font: inherit;
+    font-size: 0.92rem;
+    padding: 5px 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  input:focus-visible {
+    outline: 2px solid var(--gron);
+    outline-offset: 1px;
+  }
+  input[aria-invalid='true'] {
+    border-color: var(--red);
+    background: #fdf1ee;
+  }
+  input:disabled {
+    background: var(--ground);
+    color: var(--ink-3);
+  }
+  .hint {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+    margin: 0.2rem 0 0;
+    line-height: 1.45;
+    max-width: var(--read);
+  }
+  .hist {
+    color: var(--ink-3);
+    font-size: 0.76rem;
+    margin: 0.2rem 0 0;
+    line-height: 1.35;
+  }
+
+  /* ---------- Antagandetabellen: drivarna år 1–10, utfallet till vänster och historiken till höger. */
+  .ant-ram {
+    overflow-x: auto;
+    margin-top: 0.5rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ant {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ant th,
+  .ant td {
+    padding: 2px 3px;
+    white-space: nowrap;
+  }
+  .ant thead th {
+    font-weight: 600;
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    text-align: right;
+    vertical-align: bottom;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ant thead th span {
+    display: block;
+    font-weight: 400;
+    color: var(--ink-3);
+    font-size: 0.68rem;
+  }
+  .ant .ant-namn {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--paper);
+    text-align: left;
+    white-space: normal;
+    min-width: 11.5rem;
+    max-width: 13.5rem;
+    padding-right: 8px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .ant thead .ant-namn {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .ant-namn .enhet {
+    font-size: 0.72rem;
+  }
+  .ant .ant-h {
+    color: var(--ink-3);
+    text-align: right;
+    min-width: 2.6rem;
+  }
+  .ant :global(.uppskattad) {
+    color: var(--grey);
+    font-style: italic;
+  }
+  .ant .sista-h {
+    padding-right: 8px;
+    border-right: 1px solid var(--line);
+  }
+  .ant .ant-p {
+    text-align: right;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .ant-p input {
+    width: 3.3rem;
+    padding: 3px 4px;
+    font-size: 0.84rem;
+  }
+  /* Ett ärvt värde (tom ruta) syns grått och utan ram; ett ifyllt som ett fält. */
+  .ant-p input:placeholder-shown:not(:focus) {
+    background: transparent;
+    border-color: transparent;
+    border-bottom-color: var(--line);
+    border-radius: 0;
+  }
+  .ant-p input::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  .ant .harledd-v {
+    color: var(--ink-3);
+    padding-right: 8px;
+  }
+  .ant tr.harledd .namn {
+    color: var(--ink-2);
+    font-style: italic;
+  }
+  .ant .ant-efter {
+    color: var(--ink-3);
+    text-align: right;
+    border-left: 1px solid var(--line);
+    padding-left: 6px;
+    min-width: 3.2rem;
+  }
+  .ant .ant-sum {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--paper);
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    text-align: left;
+    padding-left: 10px;
+    line-height: 1.2;
+    box-shadow: -8px 0 8px -8px rgba(35, 38, 32, 0.18);
+  }
+  /* Med alla år visade: lite smalare rutor, så att fler år ryms innan tabellen rullas. */
+  .ant[data-lage='alla'] .ant-p input {
+    width: 3rem;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .ant-sum :global(.spann) {
+    display: block;
+    font-size: 0.68rem;
+  }
+  .ant thead .ant-sum {
+    text-align: left;
+  }
+  .ant-sum :global(.med) {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .ant-sum :global(.flagga) {
+    margin-left: 6px;
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .grp-rubrik th {
+    padding: 12px 0 3px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+  }
+  .grp:first-of-type .grp-rubrik th {
+    padding-top: 6px;
+  }
+  /* Rubriken står kvar till vänster när tabellen rullas i sidled. */
+  .grp-inre {
+    position: sticky;
+    left: 0;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+  }
+  .grp-namn,
+  .grp-knapp {
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .grp-knapp {
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .grp-knapp::before {
+    content: '▸';
+    display: inline-block;
+    margin-right: 6px;
+    transition: transform 0.15s;
+  }
+  .grp-knapp[aria-expanded='true']::before {
+    transform: rotate(90deg);
+  }
+  .grp-knapp:hover {
+    color: var(--gron);
+  }
+  .grp-not {
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .grp-andrad {
+    font-size: 0.72rem;
+    color: var(--amber);
+  }
+  .grp[data-oppen='false'] tr:not(.grp-rubrik) {
+    display: none;
+  }
+  /* Valet av marginalrad (EBIT eller EBITA) och avdragsrätten för förvärvsavskrivningarna, i gruppens rubrik. */
+  .grp-val {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin-left: 8px;
+    font-size: 0.76rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .grp-val-rubrik {
+    color: var(--ink-3);
+  }
+  .grp-radio {
+    display: inline-flex;
+    gap: 10px;
+  }
+  .grp-radio label,
+  .grp-kryss {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .grp-kryss[hidden] {
+    display: none;
+  }
+  .grp-val input {
+    margin: 0;
+  }
+  .grp[data-oppen='true'] .grp-andrad {
+    display: none;
+  }
+  .rad-tom {
+    border: none;
+    background: none;
+    color: var(--ink-3);
+    cursor: pointer;
+    font-size: 0.86rem;
+    padding: 0 2px;
+    margin-left: 2px;
+  }
+  .rad-tom:hover {
+    color: var(--gron);
+  }
+  /* ---------- Claudes granskning (src/lib/dcfclaude.ts): knappen, raden med läget och infoknapparna vid antagandena –
+     grön ✓ rimligt, gul ? överväg, röd ! ändra (form, färg och ord). Knapparna och rutorna skrivs av skriptet. */
+  .claude-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0.1rem 0 0.35rem;
+    font-size: 0.8rem;
+  }
+  .claude-start {
+    font-weight: 600;
+  }
+  .claude-status {
+    color: var(--ink-2);
+    line-height: 1.45;
+    flex: 1 1 18rem;
+  }
+  .claude-status :global(.claude-hint) {
+    color: var(--ink-3);
+  }
+  .claude-status :global(.claude-fel) {
+    color: var(--red);
+  }
+  .claude-status :global(.claude-inaktuell) {
+    color: var(--amber);
+  }
+  .claude-status :global(.claude-arbetar)::before {
+    content: '';
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--gron);
+    vertical-align: 0.02rem;
+    animation: claude-puls 1.2s ease-in-out infinite;
+  }
+  @keyframes claude-puls {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .claude-status :global(.claude-arbetar)::before {
+      animation: none;
+    }
+  }
+  .claude-chips:empty {
+    display: none;
+  }
+  .claude-chips :global(.claude-chip) {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 10px;
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .dcf :global(.claude-info) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0 0 0 4px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: #fff;
+    font: 700 0.7rem/1 var(--sans);
+    cursor: pointer;
+    vertical-align: 0.05rem;
+  }
+  .dcf :global(.claude-info--rimligt) {
+    background: var(--green);
+  }
+  .dcf :global(.claude-info--overvag) {
+    background: var(--amber-fill);
+  }
+  .dcf :global(.claude-info--andra) {
+    background: var(--red);
+  }
+  .dcf :global(.claude-info--helhet) {
+    background: var(--gron);
+    font: italic 700 0.72rem/1 var(--serif);
+  }
+  .dcf :global(.claude-info:hover),
+  .dcf :global(.claude-info[aria-expanded='true']) {
+    box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink-2);
+  }
+  .dcf :global(.claude-info:focus-visible) {
+    outline: 2px solid var(--gron);
+    outline-offset: 2px;
+  }
+  .dcf :global(.claude-metod) {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  /* Rutorna: under raden i tabellen (en egen rad som håller sig till vänster när tabellen rullas), under fältet, eller under
+     knappen. Dolda tills knappen tryckts (.visas). */
+  .dcf :global(.claude-tr) {
+    display: none;
+  }
+  .dcf :global(.claude-tr.visas) {
+    display: table-row;
+  }
+  .dcf :global(.grp[data-oppen='false'] .claude-tr) {
+    display: none;
+  }
+  .dcf :global(.claude-tr > td) {
+    padding: 0 0 6px;
+    white-space: normal;
+    text-align: left;
+  }
+  .dcf :global(.claude-ruta) {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    max-width: min(46rem, calc(100vw - 2 * var(--gutter) - 8px));
+    margin: 2px 0 4px;
+    padding: 6px 10px;
+    border-left: 3px solid var(--green);
+    background: rgba(31, 61, 49, 0.05);
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.5;
+    white-space: normal;
+    text-align: left;
+  }
+  .dcf :global(.claude-ruta--overvag) {
+    border-left-color: var(--amber-fill);
+  }
+  .dcf :global(.claude-ruta--andra) {
+    border-left-color: var(--red);
+  }
+  .dcf :global(.claude-ruta--helhet) {
+    border-left-color: var(--gron);
+  }
+  .claude-rutor :global(.claude-ruta),
+  .dcf :global(.claude-ruta--falt) {
+    display: none;
+    position: static;
+  }
+  .claude-rutor :global(.claude-ruta.visas),
+  .dcf :global(.claude-ruta--falt.visas) {
+    display: block;
+  }
+  .dcf :global(.falt-rad .claude-ruta--falt) {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .dcf :global(.claude-ruta p) {
+    margin: 0 0 0.25rem;
+  }
+  .dcf :global(.claude-ruta ul) {
+    margin: 0.1rem 0 0.35rem 1.1rem;
+    padding: 0;
+  }
+  .dcf :global(.claude-ord--rimligt) {
+    color: var(--green);
+  }
+  .dcf :global(.claude-ord--overvag) {
+    color: var(--amber);
+  }
+  .dcf :global(.claude-ord--andra) {
+    color: var(--red);
+  }
+  .dcf :global(.claude-etikett) {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .dcf :global(.claude-meta),
+  .dcf :global(.claude-kallor) {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+  }
+  .dcf :global(.claude-gor) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 4px;
+  }
+  .dcf :global(.claude-anvant) {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+  }
+
+  .info-knapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0 0 0 4px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-3);
+    font: italic 700 0.68rem/1 var(--serif);
+    vertical-align: 0.1em;
+    cursor: pointer;
+  }
+  .info-knapp:hover,
+  .info-knapp[aria-expanded='true'] {
+    color: var(--gron);
+    border-color: var(--gron);
+  }
+  .info-text {
+    display: none;
+  }
+  /* Guiden vid rubriken Antagandena år för år: så sätter du antagandena med IFRS, US GAAP och J-GAAP. */
+  .ant-del h2 .info-knapp {
+    margin-left: 8px;
+    vertical-align: 0.3em;
+  }
+  .guide.info-text:global(.visas) {
+    max-width: 48rem;
+    margin: 0.2rem 0 0.7rem;
+    padding: 8px 12px;
+  }
+  .guide p {
+    margin: 0 0 0.45rem;
+  }
+  .guide dl {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 5px 14px;
+    margin: 0;
+  }
+  .guide dt {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .guide dd {
+    margin: 0;
+  }
+  @media (max-width: 640px) {
+    .guide dl {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1px;
+    }
+    .guide dd {
+      margin-bottom: 6px;
+    }
+  }
+  /* En infoknapp vid ett fält (nettoskulden): rutan över hela raden. */
+  .falt-rad .info-text {
+    grid-column: 1 / -1;
+  }
+  .info-text:global(.visas) {
+    display: block;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    background: rgba(31, 61, 49, 0.05);
+    border-left: 3px solid var(--gron);
+    padding: 4px 8px;
+    margin: 4px 0 2px;
+    white-space: normal;
+  }
+
+  /* ---------- Avkastningskravet, terminalvärdet och utgångsläget. */
+  .skalar-falt,
+  .utgang-falt {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 2px 28px;
+    margin-top: 0.4rem;
+  }
+  /* Fälten står överst i sin rad – också när en öppnad ruta (Claudes kommentar) gör grannen högre. */
+  .skalar-falt {
+    align-items: start;
+  }
+  .falt-rad {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem;
+    align-items: center;
+    gap: 1px 10px;
+    margin: 0.3rem 0;
+  }
+  .falt-rad .hist {
+    grid-column: 1 / -1;
+    font-size: 0.74rem;
+    margin: 0;
+  }
+  .falt-rad .hist:empty {
+    display: none;
+  }
+  /* Förvärvsavskrivningarna de tre senaste åren under Utgångsläget – för EBITA-historiken. */
+  .falt-rad--ppa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ppa-ar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .ppa-falt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .ppa-falt input {
+    width: 4.6rem;
+  }
+  .falt-rad--dag {
+    grid-template-columns: minmax(0, 1fr) 8.6rem;
+  }
+  .falt-rad--dag input {
+    text-align: left;
+    font-size: 0.86rem;
+    padding-left: 4px;
+    padding-right: 2px;
+  }
+  .brygga-falt .hint {
+    margin-bottom: 0.2rem;
+  }
+  .ny-falt {
+    display: contents;
+  }
+  .ny-falt .falt-rad {
+    grid-template-columns: minmax(0, 1fr) 9rem;
+  }
+  .bred-falt,
+  .ny-falt input {
+    text-align: left;
+  }
+  .metod {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0.3rem 0 0.2rem;
+  }
+  .metod label,
+  .kryss {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .kryss {
+    margin-top: 0.3rem;
+  }
+  .knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    margin: 0.6rem 0 0;
+  }
+  .litenknapp,
+  .dcf :global(.litenknapp) {
+    font: inherit;
+    font-size: 0.78rem;
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--gron);
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  .litenknapp:hover,
+  .dcf :global(.litenknapp:hover) {
+    border-color: var(--gron);
+  }
+
+  /* ---------- Två spalter på bred skärm: antagandena och flikarna till vänster, resultatet fast till höger – orsak och
+     verkan på samma skärm. På smal skärm ligger högerspalten under formuläret och raden med värdet står kvar överst. */
+  .dcf-kropp {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.6rem 2.4rem;
+    align-items: start;
+  }
+  .dcf-vanster {
+    min-width: 0;
+  }
+  .dcf-hoger {
+    min-width: 0;
+    font-size: 0.86rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.6rem;
+  }
+  .hoger-huvud {
+    display: none;
+  }
+  @media (min-width: 1100px) {
+    .dcf-kropp {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+    }
+    .dcf-hoger {
+      position: sticky;
+      top: 12px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      border-top: none;
+      padding: 0.2rem 0 0.6rem 1.6rem;
+      border-left: 1px solid var(--line);
+    }
+    .hoger-huvud {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+    }
+    .hoger-huvud :global(.ruta--stor) {
+      grid-column: 1 / -1;
+    }
+    .hoger-huvud :global(.fel) {
+      grid-column: 1 / -1;
+    }
+    /* Raden som står kvar behövs inte när resultatet står i högerspalten. */
+    .dcf .resultat-rad#dcf-resultat {
+      display: none;
+    }
+    /* Resultatet i spalten: värdet stort, de fyra andra talen mindre, två och två. */
+    .hoger-huvud :global(.ruta:not(.ruta--stor) .tal) {
+      font-size: 1.05rem;
+    }
+    .hoger-huvud :global(.ruta:not(.ruta--stor) .etikett) {
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+    }
+    .hoger-huvud :global(.ruta:not(.ruta--stor) .under) {
+      font-size: 0.7rem;
+    }
+  }
+  .hoger-knappar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin: 0.8rem 0 0.2rem;
+  }
+  .hoger-del {
+    margin-top: 0.8rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .hoger-del:empty {
+    display: none;
+  }
+  .dcf .dcf-hoger :global(.hoger-rubrik) {
+    margin: 0 0 0.3rem;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dcf .dcf-hoger :global(.hoger-rubrik .svag) {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 0.76rem;
+  }
+  .dcf .dcf-hoger :global(.hoger-not) {
+    margin: 0.3rem 0 0;
+    font-size: 0.76rem;
+    color: var(--ink-3);
+    line-height: 1.45;
+  }
+  .dcf .dcf-hoger :global(.brygga) {
+    height: 14px;
+    margin: 0.2rem 0 0.3rem;
+  }
+  .dcf .dcf-hoger :global(.forklaring) {
+    font-size: 0.74rem;
+    gap: 2px 10px;
+    margin-top: 0.2rem;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten) {
+    margin: 0;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten li) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 3px 0;
+    font-size: 0.78rem;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten li:first-child) {
+    border-top: none;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten .namn small) {
+    display: inline;
+    margin-left: 6px;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten .spar) {
+    height: 14px;
+    margin: 2px 0 0;
+  }
+  .dcf .dcf-hoger :global(.tornado--liten .spar .stapel) {
+    top: 3px;
+    height: 8px;
+  }
+  .dcf .dcf-hoger :global(.kontroll-lista) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .dcf .dcf-hoger :global(.kontroll) {
+    display: grid;
+    grid-template-columns: 1.1rem minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 3px 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    border-top: 1px solid var(--line);
+  }
+  .dcf .dcf-hoger :global(.kontroll:first-child) {
+    border-top: none;
+  }
+  .dcf .dcf-hoger :global(.kontroll-tecken) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-top: 0.1rem;
+    border-radius: 50%;
+    color: #fff;
+    font: 700 0.68rem/1 var(--sans);
+  }
+  .dcf .dcf-hoger :global(.kontroll--ok .kontroll-tecken) {
+    background: var(--green);
+  }
+  .dcf .dcf-hoger :global(.kontroll--overvag .kontroll-tecken) {
+    background: var(--amber-fill);
+  }
+  .dcf .dcf-hoger :global(.kontroll--andra .kontroll-tecken) {
+    background: var(--red);
+  }
+  .hoger-alla summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .hoger-alla :global(.flagg-lista) {
+    font-size: 0.78rem;
+    padding-left: 1rem;
+  }
+  .hoger-alla :global(.flagg-lista li) {
+    margin: 0.35rem 0;
+    line-height: 1.45;
+  }
+
+  /* ---------- Vilka år tabellen visar: ankaråren (år 1, 2, 5 och 10) eller alla. */
+  .ar-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin: 0.5rem 0 0;
+  }
+  .ar-val {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px;
+    background: var(--paper);
+  }
+  .valknapp {
+    font: inherit;
+    font-size: 0.78rem;
+    border: none;
+    border-radius: 999px;
+    padding: 3px 11px;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .valknapp .enhet {
+    margin-left: 4px;
+  }
+  .valknapp[aria-pressed='true'] {
+    background: var(--gron);
+    color: #fff;
+  }
+  .valknapp[aria-pressed='true'] .enhet {
+    color: rgba(255, 255, 255, 0.75);
+  }
+  .ar-not {
+    margin: 0;
+  }
+  .ar-not:empty {
+    display: none;
+  }
+  .ant[data-lage='ankar'] .ant-p:not([data-ankar]) {
+    display: none;
+  }
+
+  /* ---------- Diskonteringen och förklaringen bakom en rubrik som fälls ut. */
+  .del-detalj summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .del-detalj summary::-webkit-details-marker {
+    display: none;
+  }
+  .del-detalj summary h2 {
+    display: inline;
+    font-size: 1.15rem;
+  }
+  .del-detalj summary h2::before {
+    content: '▸';
+    display: inline-block;
+    margin-right: 8px;
+    font-size: 0.9rem;
+    color: var(--ink-3);
+    transition: transform 0.15s;
+  }
+  .del-detalj[open] summary h2::before {
+    transform: rotate(90deg);
+  }
+  .del-detalj > :not(summary) {
+    margin-top: 0.6rem;
+  }
+
+  /* ---------- Spara-rutan (dialog), öppnad från högerspalten. */
+  .spara-dialog {
+    width: min(34rem, calc(100vw - 2 * var(--gutter)));
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 1rem 1.2rem 1.2rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 12px 40px rgba(35, 38, 32, 0.18);
+  }
+  .spara-dialog::backdrop {
+    background: rgba(35, 38, 32, 0.35);
+  }
+  .spara-huvud {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .spara-huvud h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .spara-dialog .hint {
+    margin: 0.3rem 0 0.6rem;
+  }
+
+  /* ---------- Resultatraden som står kvar. */
+  .resultat-rad {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 0.5rem 0 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    align-items: flex-end;
+  }
+  .resultat-rad :global(.ruta),
+  .hoger-huvud :global(.ruta) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .resultat-rad :global(.etikett),
+  .hoger-huvud :global(.etikett) {
+    font-size: 0.74rem;
+    color: var(--ink-2);
+  }
+  .resultat-rad :global(.tal),
+  .hoger-huvud :global(.tal) {
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .resultat-rad :global(.ruta--stor .tal),
+  .hoger-huvud :global(.ruta--stor .tal) {
+    font-size: 1.9rem;
+  }
+  .resultat-rad :global(.under),
+  .hoger-huvud :global(.under) {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+  .resultat-rad :global(.fel),
+  .hoger-huvud :global(.fel) {
+    color: var(--red);
+    font-size: 0.9rem;
+  }
+  .resultat-rad :global(.till-spara) {
+    margin-left: auto;
+    align-self: center;
+  }
+
+  /* ---------- Flikarna, under resultatraden när sidan rullas. */
+  .flikar {
+    display: flex;
+    gap: 2px;
+    margin: 1.6rem 0 0;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: var(--rad, 0px);
+    z-index: 3;
+    background: var(--paper);
+  }
+  .flikar [role='tab'] {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 9px 16px 8px;
+    border: none;
+    background: none;
+    color: var(--ink-2);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    cursor: pointer;
+  }
+  .flikar [role='tab']:hover {
+    color: var(--ink);
+  }
+  .flikar [role='tab'][aria-selected='true'] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--gron);
+  }
+  .flikar [role='tab']:focus-visible {
+    outline: 2px solid var(--gron);
+    outline-offset: -2px;
+  }
+  .panel {
+    min-width: 0;
+  }
+  .del {
+    margin-top: 1.6rem;
+  }
+  .panel > .del:first-child,
+  .panel > .rak-val + .del {
+    margin-top: 1rem;
+  }
+  .rak-val {
+    margin: 0.9rem 0 0;
+    font-size: 0.86rem;
+  }
+  .dcf :global(.meta) {
+    font-size: 0.82rem;
+  }
+  .dcf :global(.lasning) {
+    font-size: 0.9rem;
+    max-width: var(--read);
+    margin: 0.5rem 0;
+  }
+  .panel :global(.tabell) {
+    font-size: 0.84rem;
+  }
+  .panel :global(.tabell td.num),
+  .panel :global(.tabell th.num) {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .dcf :global(.pos) {
+    color: var(--green);
+  }
+  .dcf :global(.neg) {
+    color: var(--red);
+  }
+  .dcf :global(.svag) {
+    color: var(--ink-3);
+  }
+  /* Räkenskaperna och diskonteringen: första kolumnen står kvar när tabellen rullas. */
+  .panel :global(.lang-tabell th:first-child),
+  .panel :global(.lang-tabell td:first-child) {
+    position: sticky;
+    left: 0;
+    background: var(--paper);
+    z-index: 1;
+    text-align: left;
+    white-space: nowrap;
+    padding-right: 12px;
+    font-weight: 400;
+  }
+  .panel :global(.rakenskap td),
+  .panel :global(.rakenskap th) {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .panel :global(.lang-tabell .grupp-start) {
+    border-left: 1px solid var(--line);
+  }
+  .panel :global(.lang-tabell .utfall) {
+    color: var(--ink-2);
+    background: rgba(35, 38, 32, 0.025);
+  }
+  .panel :global(.lang-tabell .sista-utfall) {
+    border-right: 1px solid var(--line-strong);
+  }
+  .panel :global(.lang-tabell tr.summa td),
+  .panel :global(.lang-tabell tr.summa th) {
+    font-weight: 600;
+    border-top: 1px solid var(--line);
+  }
+  .panel :global(.lang-tabell tr.stark td),
+  .panel :global(.lang-tabell tr.stark th) {
+    border-top: 1px solid var(--line-strong);
+  }
+  .panel :global(.lang-tabell tr.andel td),
+  .panel :global(.lang-tabell tr.andel th) {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+  }
+  .panel :global(.lang-tabell tr.memo td),
+  .panel :global(.lang-tabell tr.memo th) {
+    color: var(--ink-3);
+    font-style: italic;
+    font-size: 0.78rem;
+  }
+  .panel :global(.lang-tabell tr.avdelare td),
+  .panel :global(.lang-tabell tr.avdelare th) {
+    border-top: 1px solid var(--line-strong);
+    padding-top: 6px;
+  }
+  /* Tornadon */
+  .dcf :global(.tornado),
+  .dcf :global(.forklaring),
+  .dcf :global(.flagg-lista) {
+    font-family: var(--sans);
+  }
+  .dcf :global(.tornado) {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    max-width: 52rem;
+  }
+  .dcf :global(.tornado li) {
+    display: grid;
+    grid-template-columns: minmax(8rem, 13rem) 1fr;
+    gap: 2px 12px;
+    align-items: center;
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.84rem;
+  }
+  .dcf :global(.tornado .namn small) {
+    display: block;
+    color: var(--ink-3);
+    font-size: 0.74rem;
+  }
+  .dcf :global(.spar) {
+    position: relative;
+    height: 22px;
+    /* Plats för talen vid staplarnas ändar. */
+    margin: 0 2.8rem;
+  }
+  .dcf :global(.spar .stapel) {
+    position: absolute;
+    top: 6px;
+    height: 10px;
+    border-radius: 2px;
+  }
+  .dcf :global(.spar .stapel--lag) {
+    background: color-mix(in srgb, var(--prognos) 45%, var(--paper));
+  }
+  .dcf :global(.spar .stapel--hog) {
+    background: var(--prognos);
+  }
+  .dcf :global(.spar .linje) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--ink);
+  }
+  .dcf :global(.spar .linje--kurs) {
+    width: 0;
+    border-left: 2px dashed var(--ink-3);
+    background: none;
+  }
+  .dcf :global(.spar .v) {
+    position: absolute;
+    top: 3px;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .dcf :global(.forklaring) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    margin: 0.4rem 0 0;
+  }
+  .dcf :global(.nyckel) {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .dcf :global(.nyckel--lag) {
+    background: color-mix(in srgb, var(--prognos) 45%, var(--paper));
+  }
+  .dcf :global(.nyckel--hog) {
+    background: var(--prognos);
+  }
+  .dcf :global(.nyckel--bas) {
+    width: 2px;
+    height: 14px;
+    background: var(--ink);
+  }
+  .dcf :global(.nyckel--kurs) {
+    width: 0;
+    height: 14px;
+    border-left: 2px dashed var(--ink-3);
+    border-radius: 0;
+  }
+  .dcf :global(.nyckel--p15) {
+    background: var(--prognos);
+  }
+  .dcf :global(.nyckel--p615) {
+    background: color-mix(in srgb, var(--prognos) 45%, var(--paper));
+  }
+  .dcf :global(.nyckel--tv) {
+    background: var(--terminal);
+  }
+  /* Värdet i delar */
+  .dcf :global(.brygga) {
+    display: flex;
+    height: 22px;
+    border-radius: 3px;
+    overflow: hidden;
+    margin: 0.5rem 0 0.3rem;
+    gap: 2px;
+    background: var(--paper);
+    max-width: 52rem;
+  }
+  .dcf :global(.brygga span) {
+    display: block;
+    height: 100%;
+  }
+  .dcf :global(.brygga .p15) {
+    background: var(--prognos);
+  }
+  .dcf :global(.brygga .p615) {
+    background: color-mix(in srgb, var(--prognos) 45%, var(--paper));
+  }
+  .dcf :global(.brygga .tv) {
+    background: var(--terminal);
+  }
+  .panel :global(.kort-tabell) {
+    max-width: 34rem;
+  }
+  /* Känsligheten */
+  .panel :global(.kansla td.bas) {
+    font-weight: 700;
+    outline: 2px solid var(--gron);
+    outline-offset: -2px;
+  }
+  .panel :global(.kansla th) {
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .dcf :global(.flagg-lista) {
+    margin: 0.4rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.86rem;
+    max-width: var(--read);
+  }
+  .dcf :global(.flagg-lista li) {
+    margin: 0.3rem 0;
+  }
+  .dcf :global(.flagg-lista .varn) {
+    color: var(--amber);
+    font-weight: 600;
+  }
+
+  /* ---------- Graferna (src/lib/dcfgraf.ts): ritade i rutans bredd, en eller två i bredd. */
+  .graf-inledning {
+    max-width: var(--read);
+    margin: 0.9rem 0 0;
+  }
+  .grafer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px 28px;
+    margin-top: 1rem;
+  }
+  .grafer[data-kol='2'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .grafer :global(.graf) {
+    margin: 0;
+    min-width: 0;
+    font-family: var(--sans);
+  }
+  .grafer :global(.graf--bred) {
+    grid-column: 1 / -1;
+  }
+  /* Grupprubrikerna på fliken Grafer: över hela bredden, med en förklarande rad under. */
+  .grafer :global(.graf-grupp) {
+    grid-column: 1 / -1;
+    margin: 0.9rem 0 -0.6rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .grafer :global(.graf-grupp span) {
+    display: block;
+    max-width: var(--read);
+    margin-top: 0.15rem;
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  /* EBIT, marginalen och EV/EBIT under multiplarna: tre grafer under varandra med samma år, en axel var. */
+  .multipelgrafer {
+    max-width: 760px;
+    gap: 22px;
+  }
+  .multipelgrafer :global(.multipel-lasning) {
+    margin: 0;
+  }
+  .grafer :global(figcaption strong) {
+    display: block;
+    font-size: 0.95rem;
+  }
+  .grafer :global(figcaption span) {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+  .grafer :global(.g-forklaring) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    margin: 0.35rem 0 0.1rem;
+  }
+  .grafer :global(.g-nyckel) {
+    display: inline-block;
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .grafer :global(.g-nyckel--linje) {
+    height: 2px;
+    width: 14px;
+    border-radius: 1px;
+  }
+  .grafer :global(.g-yta) {
+    position: relative;
+  }
+  .grafer :global(.g-yta svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--sans);
+  }
+  .grafer :global(.g-yta svg:focus-visible) {
+    outline: 2px solid var(--gron);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .grafer :global(.g-axel) {
+    font-size: 10.5px;
+    fill: #6b6e66;
+    font-variant-numeric: tabular-nums;
+  }
+  .grafer :global(.g-svag) {
+    font-size: 10px;
+    fill: var(--ink-3);
+  }
+  .grafer :global(.g-rut) {
+    stroke: #e0ddd5;
+    stroke-width: 1;
+  }
+  .grafer :global(.g-noll) {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+  .grafer :global(.g-band) {
+    fill: #e9e7e0;
+  }
+  .grafer :global(.g-ref) {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .grafer :global(.g-reftext),
+  .grafer :global(.g-slut) {
+    font-size: 10.5px;
+    fill: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .grafer :global(.g-prick) {
+    stroke: var(--paper);
+    stroke-width: 2;
+  }
+  .grafer :global(.g-kors) {
+    stroke: var(--ink-3);
+    stroke-width: 1;
+    pointer-events: none;
+  }
+  .grafer :global(.g-traff) {
+    fill: transparent;
+  }
+  .grafer :global(.g-traff--vald) {
+    fill: rgba(35, 38, 32, 0.05);
+  }
+  .grafer :global(.g-lank) {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+  .grafer :global(.g-kurs) {
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+  .grafer :global(.g-namn) {
+    font-size: 12px;
+    fill: var(--ink-2);
+  }
+  .grafer :global(.g-namn--summa) {
+    font-weight: 600;
+    fill: var(--ink);
+  }
+  .grafer :global(.g-varde) {
+    font-size: 11.5px;
+    fill: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .grafer :global(.g-varde--inne) {
+    fill: #fff;
+    font-weight: 600;
+  }
+  .grafer :global(.g-tips) {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(35, 38, 32, 0.1);
+    padding: 6px 9px;
+    font-size: 0.78rem;
+    min-width: 8.5rem;
+  }
+  .grafer :global(.g-tipsrubrik) {
+    font-size: 0.72rem;
+    color: var(--ink-3);
+    margin-bottom: 3px;
+  }
+  .grafer :global(.g-tipsrad) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    line-height: 1.5;
+  }
+  .grafer :global(.g-tipsrad strong) {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .grafer :global(.g-tipsrad span:last-child) {
+    color: var(--ink-2);
+  }
+  .grafer :global(.g-tipsnyckel) {
+    display: inline-block;
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    flex: none;
+  }
+  .grafer :global(.g-tipsnyckel--fylld) {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+  }
+  .grafer :global(.g-not) {
+    font-size: 0.76rem;
+    color: var(--ink-3);
+    margin: 0.2rem 0 0;
+  }
+  .grafer :global(.g-tabell) {
+    margin-top: 0.3rem;
+  }
+  .grafer :global(.g-tabell summary) {
+    font-size: 0.76rem;
+    color: var(--gron);
+    cursor: pointer;
+  }
+  .grafer :global(.g-tabell .tabell) {
+    font-size: 0.76rem;
+  }
+
+  /* ---------- Spara, de sparade och förklaringen. */
+  .spara-form {
+    font-size: 0.88rem;
+  }
+  .kommentar {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .kommentar textarea {
+    font: inherit;
+    font-size: 0.92rem;
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: #fff;
+    resize: vertical;
+  }
+  .malkurs-rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-top: 0.6rem;
+  }
+  .malkurs-rad .kryss {
+    margin: 0;
+  }
+  .malkurs-falt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .malkurs-falt input {
+    width: 7rem;
+  }
+  .spara-knapp {
+    font-size: 0.92rem;
+  }
+  .spara-status {
+    font-size: 0.86rem;
+  }
+  .dcf :global(.spara-status--fel) {
+    color: var(--red);
+  }
+  #dcf-sparade :global(td.num),
+  #dcf-sparade :global(th.num) {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  #dcf-sparade :global(.tabell) {
+    font-size: 0.84rem;
+  }
+  .om ul {
+    padding-left: 1.1rem;
+    font-size: 0.86rem;
+    max-width: var(--read);
+  }
+  .om li {
+    margin: 0.4rem 0;
+  }
+  @media (max-width: 640px) {
+    /* En kompakt rad som står kvar: värdet, uppsidan och den implicita avkastningen. */
+    .resultat-rad {
+      flex-wrap: nowrap;
+      gap: 4px 16px;
+      padding: 0.35rem 0 0.4rem;
+    }
+    .resultat-rad :global(.etikett),
+  .hoger-huvud :global(.etikett) {
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .resultat-rad :global(.ruta--stor .tal),
+  .hoger-huvud :global(.ruta--stor .tal) {
+      font-size: 1.3rem;
+    }
+    .resultat-rad :global(.tal),
+  .hoger-huvud :global(.tal) {
+      font-size: 1.05rem;
+    }
+    .resultat-rad :global(.under),
+    .resultat-rad :global(.till-spara),
+    .resultat-rad :global(.ruta--valfri) {
+      display: none;
+    }
+    .dcf :global(.tornado li) {
+      grid-template-columns: 1fr;
+    }
+    .ant .ant-namn {
+      min-width: 8.5rem;
+      max-width: 9.5rem;
+    }
+    /* På telefonen bara senaste utfallsåret – plats för prognosåren. */
+    .ant .ant-h:not(.sista-h) {
+      display: none;
+    }
+    .panel :global(.lang-tabell th:first-child),
+    .panel :global(.lang-tabell td:first-child) {
+      white-space: normal;
+      min-width: 8.5rem;
+      max-width: 10rem;
+    }
+    .ant-namn .enhet {
+      display: block;
+    }
+    .flikar [role='tab'] {
+      padding: 8px 10px 7px;
+      font-size: 0.9rem;
+    }
+  }
+</style>

@@ -1,0 +1,33 @@
+---
+// "Fem saker att veta" ur YAML-huvudet. En pil först i punkten (↑ ↓ →) blir grön, röd eller grå.
+import { inlineMd } from '../lib/md';
+import { punktKarta } from '../lib/punkter';
+interface Props {
+  saker: string[];
+}
+const { saker } = Astro.props;
+const karta = await punktKarta();
+const PIL: Record<string, { klass: string; namn: string }> = {
+  '↑': { klass: 'upp', namn: 'Uppåt' },
+  '↓': { klass: 'ned', namn: 'Nedåt' },
+  '→': { klass: 'sido', namn: 'Oförändrat' },
+};
+const rader = saker.map((s) => {
+  const m = s.match(/^\s*([↑↓→])\s*/);
+  return { pil: m ? PIL[m[1]] : null, tecken: m?.[1], html: inlineMd(m ? s.slice(m[0].length) : s, karta) };
+});
+---
+<ol class="fem">
+  {
+    rader.map((r) => (
+      <li>
+        {r.pil && (
+          <span class={`pil pil--${r.pil.klass}`} title={r.pil.namn}>
+            {r.tecken}
+          </span>
+        )}
+        <span set:html={r.html} />
+      </li>
+    ))
+  }
+</ol>

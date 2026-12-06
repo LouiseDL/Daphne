@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import BriefVy from '../../components/BriefVy.astro';
+import { data, url, briefTitel, manadsnamn } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const { manader } = await data();
+  return manader.map((entry, i) => {
+    const nyare = i > 0 ? manader[i - 1] : null;
+    const aldre = i < manader.length - 1 ? manader[i + 1] : null;
+    return {
+      params: { id: entry.id },
+      props: {
+        entry,
+        foregaende: aldre ? { href: url.manad(aldre.id), namn: manadsnamn(aldre.data.manad ?? aldre.id) } : null,
+        nasta: nyare ? { href: url.manad(nyare.id), namn: manadsnamn(nyare.data.manad ?? nyare.id) } : null,
+      },
+    };
+  });
+}
+const { entry, foregaende, nasta } = Astro.props;
+---
+<Base titel={briefTitel(entry)} aktiv="briefer">
+  <BriefVy entry={entry} foregaende={foregaende} nasta={nasta} />
+</Base>

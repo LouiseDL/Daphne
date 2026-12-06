@@ -1,0 +1,365 @@
+---
+// Ett kort för något sparat (src/lib/sparat.ts) – på sidan Sparat och på temasidorna: slaget, temat (länk till temats
+// sida), bolagen, när det sparades och var det använts (ett månadsbrev, ett mail, ett blogginlägg) eller att det väntar
+// under Att skriva om; titeln med länk till källan, min kommentar (varför) och innehållet ur källan – början av ett
+// sparringsvar med hela svaret bakom Visa hela svaret, den markerade texten med färgen och min kommentar i markeringen,
+// en länks korta mening, början av en sida, en anteckning eller en tanke. Knapparna Ändra och Ta bort sköts av sidan.
+// Stilarna är globala (sv-…): sidan Sparat ritar också kort i webbläsaren (det nyss sparade).
+import { kortAr, kortArStockholm, stockholmIso } from '../lib/data';
+import { SLAG_NAMN, temaUrl, type Sparad } from '../lib/sparat';
+import { FARG_NAMN } from '../lib/markeringar';
+
+interface Props {
+  s: Sparad;
+  /** Bolagens namn, och bolagen som har en egen sida (länkas). */
+  bolagNamn: (id: string) => string;
+  sidor: Set<string>;
+  /** Taggarna filtrerar (sidan Sparat) i stället för att vara etiketter. */
+  filter?: boolean;
+  /** Temat visas (inte på temats egen sida). */
+  visaTema?: boolean;
+  /** Ändra och Ta bort (sidan Sparat); annars en länk till kortet där. */
+  knappar?: boolean;
+}
+const { s, bolagNamn, sidor, filter = false, visaTema = true, knappar = false } = Astro.props;
+const lage = s.anvant.length ? 'anvant' : s.skriva ? 'vantar' : 'nej';
+const doman = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return u;
+  }
+};
+const borjan = (t: string, n = 340) => (t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')} …` : t);
+/** En anteckning utan egen titel har sin första rad som titel – under titeln står då resten. */
+const anteckningText = () => {
+  const [forsta, ...rest] = s.innehall.text.split('\n');
+  const titel = s.titel.replace(/…$/, '');
+  return forsta.trim().startsWith(titel) && forsta.trim().length <= titel.length + 1 ? rest.join('\n').trim() : s.innehall.text;
+};
+/** "Månadsbrev november 2026", "Mail 20 nov 2026: AI-investeringarna" – en användning kort. */
+const anvandNamn = (a: Sparad['anvant'][number]) => (a.slag === 'manadsbrev' ? a.titel : a.titel.replace(/^(Mail|Blogginlägg): /, (m) => `${m.slice(0, -2)} ${kortAr(a.datum)}: `));
+---
+<article
+  class:list={['sv-post', `sv-post--${s.slag}`, s.innehall.farg && `sv-post--${s.innehall.farg}`]}
+  id={s.id}
+  data-slag={s.slag}
+  data-lage={lage}
+  data-tema={s.tema}
+  data-bolag={s.bolag.join(' ') || undefined}
+  data-titel={s.titel}
+>
+  <p class="sv-topp sans">
+    {filter ? (
+      <button type="button" class="tagg sv-tagg" data-valj={`slag:${s.slag}`} title={`Visa bara ${SLAG_NAMN[s.slag].toLowerCase()}`}>
+        {SLAG_NAMN[s.slag]}
+      </button>
+    ) : (
+      <span class="tagg">{SLAG_NAMN[s.slag]}</span>
+    )}
+    {visaTema && s.tema && (
+      <a class="tagg tagg--ljus sv-tematagg" href={temaUrl(s.tema)} title="Temats sida – allt sparat, tankarna och texterna på temat" data-sv-tema>
+        {s.tema}
+      </a>
+    )}
+    {s.bolag.map((b) => (sidor.has(b) ? <a class="sv-bolag" href={`/bolag/${b}/`}>{bolagNamn(b)}</a> : <span class="sv-bolag">{bolagNamn(b)}</span>))}
+    <span class="sv-nar">{s.slag === 'tanke' ? 'Skriven' : 'Sparat'} {kortArStockholm(s.sparad)}{stockholmIso(s.andrad) !== stockholmIso(s.sparad) && `, ändrat ${kortArStockholm(s.andrad)}`}</span>
+    <span class="sv-brev" data-sv-brev>{lage === 'vantar' && <span class="tagg tagg--massing">Att skriva om</span>}</span>
+  </p>
+  <h3 class="sv-titel">
+    <a href={s.href} target={s.extern ? '_blank' : undefined} rel={s.extern ? 'noopener noreferrer' : undefined}>{s.titel}</a>
+    {s.extern && <span class="sv-doman meta"> ↗ {doman(s.href)}</span>}
+  </h3>
+  {s.rubrik && <p class="sv-rubrik meta">{s.rubrik}</p>}
+  {s.kommentar && (
+    <div class="sv-kommentar">
+      <span class="sv-etikett sans">Varför</span>
+      <p data-sv-kommentar>{s.kommentar}</p>
+    </div>
+  )}
+  {s.slag === 'sparring' && s.innehall.html && (
+    <details class="sv-innehall">
+      <summary>
+        <span class="sv-borjan">{borjan(s.innehall.text)}</span>
+        <span class="sv-visa sans">Visa hela svaret</span>
+      </summary>
+      <div class="sv-kropp prosa" set:html={s.innehall.html} />
+    </details>
+  )}
+  {s.slag === 'tanke' && s.innehall.html && <div class="sv-kropp sv-kropp--egen prosa" set:html={s.innehall.html} />}
+  {(s.slag === 'markering' || s.slag === 'lank' || s.slag === 'sida' || (s.slag === 'sparring' && !s.innehall.html)) && s.innehall.text && (
+    <blockquote class:list={['sv-citat', s.innehall.farg && `sv-citat--${s.innehall.farg}`]}>
+      {s.slag === 'sida' ? borjan(s.innehall.text, 600) : `”${s.innehall.text}”`}
+    </blockquote>
+  )}
+  {s.slag === 'anteckning' && anteckningText() && <p class="sv-anteckning">{anteckningText()}</p>}
+  {s.innehall.mkKommentar && (
+    <p class="sv-mk-kommentar sans">
+      <span class="sv-etikett">Min kommentar i markeringen{s.innehall.farg && ` (${FARG_NAMN[s.innehall.farg].toLowerCase()})`}</span> {s.innehall.mkKommentar}
+    </p>
+  )}
+  {s.innehall.saknas && <p class="meta liten">Källan finns inte längre – texten är den som sparades.</p>}
+  {s.anvant.length > 0 && (
+    <p class="sv-anvant sans">
+      <span class="sv-etikett">Använt i</span>{' '}
+      {s.anvant.map((a, i) => (
+        <>
+          {i > 0 && ' · '}
+          <a href={a.href}>{anvandNamn(a)}</a>
+        </>
+      ))}
+    </p>
+  )}
+  <p class="sv-knappar sans ej-utskrift">
+    {s.slag === 'tanke' ? (
+      <a href={s.href}>I dagboken →</a>
+    ) : knappar ? (
+      <>
+        <button type="button" class="sv-knapp" data-sv-andra>Ändra</button>
+        <button type="button" class="sv-knapp sv-knapp--tyst" data-sv-bort>Ta bort</button>
+      </>
+    ) : (
+      <a href={`/sparat/#${s.id}`}>Ändra på Sparat →</a>
+    )}
+    <span class="sv-status liten" data-sv-status aria-live="polite"></span>
+  </p>
+</article>
+
+<style is:global>
+  .sv-post,
+  .sv-nyss-post {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 12px 16px 8px;
+    margin: 0 0 14px;
+  }
+  .sv-post:target {
+    box-shadow: 0 0 0 3px var(--amber-fill);
+  }
+  .sv-post--gul {
+    border-left-color: #f5c518;
+  }
+  .sv-post--gron {
+    border-left-color: #4aa762;
+  }
+  .sv-post--rod {
+    border-left-color: #dc4a3a;
+  }
+  .sv-post--lank,
+  .sv-post--anteckning,
+  .sv-post--tanke {
+    border-left-color: var(--gron);
+  }
+  .sv-topp {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    font-size: 0.8rem;
+  }
+  .sv-tagg {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .sv-tagg:hover {
+    background: var(--line);
+  }
+  .sv-tagg[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  a.sv-tematagg {
+    text-decoration: none;
+  }
+  a.sv-tematagg:hover {
+    background: var(--line);
+  }
+  .sv-bolag {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  a.sv-bolag {
+    color: var(--gron);
+  }
+  .sv-nar {
+    color: var(--ink-3);
+  }
+  .sv-brev:empty {
+    display: none;
+  }
+  .sv-titel {
+    margin: 8px 0 4px;
+    font-size: 1.08rem;
+    line-height: 1.35;
+  }
+  .sv-titel a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .sv-titel a:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .sv-doman {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+  .sv-rubrik {
+    margin: 0 0 6px;
+    font-size: 0.82rem;
+  }
+  .sv-nyss-titel {
+    margin: 6px 0 2px;
+    font-weight: 600;
+  }
+  .sv-nyss-kommentar,
+  .sv-anteckning {
+    margin: 0 0 6px;
+    white-space: pre-wrap;
+  }
+  /* Mina ord: varför jag sparade det */
+  .sv-kommentar {
+    margin: 6px 0 8px;
+    padding: 6px 10px;
+    border-left: 3px solid var(--gron);
+  }
+  .sv-kommentar p {
+    margin: 2px 0 0;
+    white-space: pre-wrap;
+    font-style: italic;
+  }
+  .sv-etikett {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .sv-mk-kommentar .sv-etikett,
+  .sv-anvant .sv-etikett {
+    display: inline;
+    margin-right: 4px;
+  }
+  .sv-mk-kommentar {
+    margin: 0 0 6px;
+    font-size: 0.88rem;
+    white-space: pre-wrap;
+  }
+  .sv-anvant {
+    margin: 4px 0 6px;
+    font-size: 0.84rem;
+  }
+  .sv-citat {
+    margin: 4px 0 8px;
+    padding: 2px 0 2px 12px;
+    border-left: 3px solid var(--line-strong);
+    color: var(--ink-2);
+  }
+  .sv-citat--gul {
+    border-left-color: #f5c518;
+  }
+  .sv-citat--gron {
+    border-left-color: #4aa762;
+  }
+  .sv-citat--rod {
+    border-left-color: #dc4a3a;
+  }
+  /* Ett sparat svar från Sparringpartnern: början, och hela svaret bakom Visa hela svaret */
+  .sv-innehall {
+    margin: 4px 0 8px;
+  }
+  .sv-innehall > summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .sv-innehall > summary::-webkit-details-marker {
+    display: none;
+  }
+  .sv-borjan {
+    color: var(--ink-2);
+  }
+  .sv-innehall[open] .sv-borjan {
+    display: none;
+  }
+  .sv-visa {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.8rem;
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .sv-innehall[open] .sv-visa::after {
+    content: ' – dölj';
+  }
+  .sv-kropp blockquote {
+    margin: 0 0 10px;
+    padding: 2px 0 2px 12px;
+    border-left: 3px solid var(--line-strong);
+    color: var(--ink-2);
+    font-style: italic;
+  }
+  .sv-kropp p > strong:first-child {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-right: 4px;
+  }
+  .sv-kropp p {
+    margin: 0 0 8px;
+  }
+  .sv-kropp img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0.4rem 0;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+  .sv-kropp--egen {
+    font-style: italic;
+  }
+  .sv-knappar {
+    margin: 6px 0 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .sv-knapp {
+    font: inherit;
+    font-size: 0.78rem;
+    padding: 1px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .sv-knapp:hover {
+    background: var(--line);
+  }
+  .sv-knapp--tyst {
+    border-color: transparent;
+  }
+  .sv-status {
+    color: var(--ink-3);
+    order: -1;
+    margin-right: auto;
+  }
+</style>

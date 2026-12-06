@@ -1,0 +1,148 @@
+---
+// Markeringarna på en sida: listan "Mina markeringar", knappen PDF och det som behövs för att markera texten i
+// behållaren med data-markera (src/lib/markera.ts). Markeringarna sparas i dagboken (typ markering) och läggs in vid
+// bygget (src/lib/markeringar.ts); det som ändrats efter bygget gäller i webbläsaren tills sajten byggts om.
+// PDF-knappen (src/lib/pdf.ts) laddar ner sidan som PDF – utan markeringar, eller med markeringarna och
+// kommentarerna inskrivna – via Workern (POST /api/pdf).
+// Knappen Spara bredvid PDF sparar hela sidan på sidan Sparat (src/lib/spara.ts, src/lib/sparat.ts); markerad text
+// sparas med Spara i verktygsraden och i rutan för en överstrykning (src/lib/markera.ts). Det som redan är sparat på
+// sidan och temana jag använt följer med till webbläsaren.
+import { forSida, bolagskandidater } from '../lib/markeringar';
+import { svarForSida, kortform } from '../lib/sparring';
+import { formenForSida } from '../lib/formen';
+import { forSida as sparadeForSida, teman as sparadeTeman } from '../lib/sparat';
+
+interface Props {
+  /** Sidans adress, t.ex. /forstudie/2026-10-31-amazon/ – nyckeln för markeringarna. */
+  sida: string;
+  /** Sidans namn i dagboken och på sidan Markeringar, t.ex. "Förstudie: Amazon". */
+  titel: string;
+  bolag?: string[];
+  /** Knappen Spara för hela sidan (inte på Sparring, där varje svar har sin egen). */
+  spara?: boolean;
+}
+const { sida, titel, bolag = [], spara = true } = Astro.props;
+// Mina markeringar i en rapports PDF (kalla pdf) visas av rapportsidan själv och går inte att ändra här.
+const s0 = await forSida(sida);
+const s = { ...s0, markeringar: s0.markeringar.filter((m) => m.kalla !== 'pdf') };
+// Sparringpartnerns svar på markeringarna på sidan (sparring/): markeringens id → kortformen av det senaste svaret.
+const svar: Record<string, unknown> = Object.fromEntries([...(await svarForSida(sida))].map(([id, x]) => [id, kortform(x)]));
+// Kommentarer som bara handlade om formen (formen/logg.yaml, src/lib/formen.ts) får Formen i stället för ett svar – bara
+// när kommentaren inte ändrats sedan Redaktören läste den, och aldrig över ett svar från Sparringpartnern.
+const nuvarande = new Map(s.markeringar.map((m) => [m.id, m.andring]));
+for (const [id, { andring, ...f }] of Object.entries(formenForSida(sida)))
+  if (!svar[id] && nuvarande.has(id) && (!andring || nuvarande.get(id) === andring)) svar[id] = f;
+// Bolagen markeringarna kan höra till – för gissningen ur rubriken och valet i kommentarrutan (src/lib/bolagsmatch.ts).
+const bolagslista = (await bolagskandidater()).map(({ id, namn, alias }) => (alias && alias.length ? { id, namn, alias } : { id, namn }));
+// Det sparade på sidan (markerade texter och sidan själv) och temana – för knapparna Spara.
+const sparade = await sparadeForSida(sida);
+const teman = await sparadeTeman();
+const sidanSparad = Object.values(sparade).some((f) => f.slag === 'sida');
+const json = JSON.stringify({
+  sida,
+  titel,
+  bolag,
+  markeringar: s.markeringar.map(({ id, andring, farg, citat, fore, efter, rubrik, kommentar, avgorande, bolag: mb, skapad, andrad }) => ({
+    id,
+    andring,
+    farg,
+    citat,
+    fore,
+    efter,
+    rubrik,
+    kommentar,
+    ...(avgorande ? { avgorande: true } : {}),
+    ...(mb.length && !bolag.length ? { bolag: mb } : {}),
+    skapad,
+    andrad,
+  })),
+  andringar: s.andringar,
+  svar,
+  bolagslista,
+  sparade,
+  teman,
+}).replace(/</g, '\\u003c');
+const n = s.markeringar.length;
+---
+<div class="mk-rad ej-utskrift">
+  <details class="mk-lista" data-mk-lista data-antal={n}>
+    <summary>
+      <span class="mk-lista-rubrik">Mina markeringar</span> <span class="mk-lista-antal">{n}</span>
+    </summary>
+    <p class="mk-lista-tom meta" hidden={n > 0}>
+      Markera text i analysen – en rad eller ett par stycken – så kommer tre färger och <em>Kommentera</em> upp under markeringen. Ett tryck på
+      en överstrykning ändrar färgen, kommentaren eller tar bort den. Allt sparas i dagboken, och en kommentar får ett svar av
+      <a href="/sparring/">Sparringpartnern</a> nästa kväll.
+    </p>
+    <ul class="mk-lista-poster"></ul>
+    <p class="mk-lista-fot meta"><a href="/markeringar/">Alla markeringar på sajten</a></p>
+  </details>
+  {spara && (
+    <button
+      type="button"
+      class="sv-sidknapp"
+      data-spara-sidan
+      aria-pressed={sidanSparad ? 'true' : 'false'}
+      title="Spara hela sidan på sidan Sparat – för att gå tillbaka till den och kanske skriva om den"
+    >
+      {sidanSparad ? '★ Sparat' : '☆ Spara'}
+    </button>
+  )}
+  <details class="pdf-meny" data-pdf-meny>
+    <summary title="Ladda ner sidan som PDF">PDF</summary>
+    <div class="pdf-meny-val">
+      <p class="pdf-meny-rubrik">Ladda ner sidan som PDF</p>
+      <button type="button" data-pdf="utan">Utan markeringar</button>
+      <button type="button" data-pdf="med" disabled={n === 0}>
+        {n === 0 ? 'Med mina markeringar – inga på sidan än' : n === 1 ? 'Med min markering och kommentar' : `Med mina ${n} markeringar och kommentarer`}
+      </button>
+      <p class="pdf-meny-fot">A4 i sajtens stil; med markeringarna står varje kommentar som en not efter sitt stycke och alla markeringar i en bilaga sist.</p>
+    </div>
+  </details>
+</div>
+<script type="application/json" id="mk-data" set:html={json} />
+
+<script>
+  import { starta } from '../lib/markera';
+  import { startaPdf } from '../lib/pdf';
+  import { oppnaRuta, lage, idFor, sidansBorjan, type Post } from '../lib/spara';
+  const vy = starta();
+  if (vy) startaPdf(vy);
+
+  // Spara hela sidan: rutan med varför, tema och månadsbrevet; början av texten följer med så att sidan Sparat kan
+  // visa vad sidan handlar om.
+  const knapp = document.querySelector<HTMLButtonElement>('[data-spara-sidan]');
+  if (knapp) {
+    let d: { sida: string; titel: string; bolag: string[]; sparade?: Record<string, Post>; teman?: string[] } | null = null;
+    try {
+      d = JSON.parse(document.getElementById('mk-data')?.textContent ?? 'null');
+    } catch {
+      d = null;
+    }
+    if (d) {
+      const data = d;
+      const id = idFor.sida(data.sida);
+      const nu = () => lage(id, data.sparade?.[id] ?? null);
+      const rita = () => {
+        const p = nu();
+        knapp.setAttribute('aria-pressed', String(Boolean(p)));
+        knapp.textContent = p ? '★ Sparat' : '☆ Spara';
+      };
+      rita();
+      knapp.addEventListener('click', () => {
+        const p = nu();
+        const post: Post = p ?? {
+          id,
+          slag: 'sida',
+          sida: data.sida,
+          titel: data.titel,
+          utdrag: sidansBorjan(document.querySelector('[data-markera]')),
+          skriva: true,
+          bolag: data.bolag,
+        };
+        if (!post.utdrag) delete post.utdrag;
+        oppnaRuta({ post, sparad: Boolean(p), vid: knapp, teman: data.teman, nar: rita });
+      });
+    }
+  }
+</script>

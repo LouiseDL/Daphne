@@ -1,0 +1,162 @@
+# Global: Swedbank Robur Globalfond – global aktiefond (jämförelseindex MSCI ACWI Net) som jag medförvaltar.
+namn: Global
+beskrivning: Swedbank Robur Globalfond – global aktiefond (jämförelseindex MSCI ACWI Net) som jag medförvaltar.
+index: MSCI ACWI
+per: 2026-09-30
+not: 'Startbild ur fondbolagets offentliga kvartalsrapportering av innehaven per 30 september 2026 (publicerad 14 oktober
+  2026): bara de största innehaven, cirka 40 procent av fonden. Bolagen utan vikt är nämnda i förvaltarkommentaren för oktober
+  2026. Ersätt med hela bilden – "här är innehaven i Global".'
+innehav:
+- id: alphabet
+  bolag: Alphabet
+  ticker: GOOGL
+  bors: Nasdaq
+  vikt: 4.81
+  vikt_text: 4,81 %
+  sektor: Kommunikationstjänster – sök, annonser och moln
+  drivare: 'Annonsmarknaden (Search, YouTube), Google Cloud och AI-investeringarna (capex, TPU). Peers: Meta, Microsoft, Amazon'
+  bevakning: AI-sökningens effekt på annonsintäkterna och Clouds marginal; capex-planen för 2027.
+  alias:
+  - Alphabet A
+  - Alphabet C
+  - Google
+- id: tsmc
+  bolag: Taiwan Semiconductor Manufacturing
+  ticker: TSM
+  bors: NYSE (ADR) / Taiwan
+  vikt: 4.78
+  vikt_text: 4,78 %
+  sektor: IT – halvledartillverkning
+  drivare: 'AI-acceleratorernas efterfrågan på avancerade noder och packning (CoWoS), prissättning och kapacitetsutbyggnad.
+    Peers: Samsung Electronics, Intel'
+  bevakning: Månadsförsäljningen, CoWoS-kapaciteten och bruttomarginalen mot guidningen.
+  alias:
+  - TSMC
+  - Taiwan Semiconductor
+- id: microsoft
+  bolag: Microsoft
+  ticker: MSFT
+  bors: Nasdaq
+  vikt: 4.55
+  vikt_text: 4,55 %
+  sektor: IT – mjukvara och moln
+  drivare: 'Azures tillväxt, Copilot och AI-kapaciteten, capex och marginaler. Peers: Alphabet, Amazon, Oracle'
+  bevakning: Azures tillväxt mot kapacitetstaket och avkastningen på AI-capex.
+  alias: []
+- id: nvidia
+  bolag: Nvidia
+  ticker: NVDA
+  bors: Nasdaq
+  vikt: 4.42
+  vikt_text: 4,42 %
+  sektor: IT – halvledare (AI-acceleratorer)
+  drivare: 'Datacenterinvesteringarna hos de stora molnbolagen, nya plattformar och exportregler. Peers: AMD, Broadcom'
+  bevakning: Datacenterintäkterna och guidningen, nästa plattform och exportreglerna mot Kina.
+  alias: []
+- id: amazon
+  bolag: Amazon.com
+  ticker: AMZN
+  bors: Nasdaq
+  vikt: 3.33
+  vikt_text: 3,33 %
+  sektor: Sällanköp – e-handel och moln
+  drivare: 'AWS tillväxt och marginal, capex och kassaflöde, e-handelns lönsamhet och annonser. Peers: Microsoft, Alphabet,
+    Walmart'
+  bevakning: AWS tillväxt och fritt kassaflöde efter de ökade investeringarna.
+  alias:
+  - Amazon
+- id: apple
+  bolag: Apple
+  ticker: AAPL
+  bors: Nasdaq
+  vikt: 3.25
+  vikt_text: 3,25 %
+  sektor: IT – hårdvara och tjänster
+  drivare: 'iPhone-cykeln, tjänsteintäkterna, Kina och tullar, återköp. Peers: Samsung Electronics, Alphabet'
+  bevakning: iPhone-cykeln, tjänsterna och tullarna.
+  alias: []
+- id: broadcom
+  bolag: Broadcom
+  ticker: AVGO
+  bors: Nasdaq
+  vikt: 2.41
+  vikt_text: 2,41 %
+  sektor: IT – halvledare och infrastrukturmjukvara
+  drivare: 'Egna AI-kretsar (ASIC) och nätverk till molnbolagen, VMware. Peers: Nvidia, Marvell, Arista Networks'
+  bevakning: AI-intäkterna och nya ASIC-kunder; rapporten i december.
+  alias: []
+- id: iberdrola
+  bolag: Iberdrola
+  ticker: IBE.MC
+  bors: Bolsa de Madrid
+  vikt: 2.18
+  vikt_text: 2,18 %
+  sektor: Kraftförsörjning – el och elnät
+  drivare: 'Investeringarna i elnät (USA, Storbritannien, Spanien), reglerad avkastning och räntorna. Peers: National Grid,
+    Enel'
+  bevakning: Elnätsinvesteringarna och regleringen i USA och Storbritannien, räntorna.
+  alias: []
+- id: emerson
+  bolag: Emerson Electric
+  ticker: EMR
+  bors: NYSE
+  vikt: 2.03
+  vikt_text: 2,03 %
+  sektor: Industri – automation
+  drivare: 'Processautomation och mjukvara (AspenTech), orderingången i processindustri och energi. Peers: Rockwell, ABB,
+    Siemens'
+  bevakning: Orderingången i processautomation och integrationen av AspenTech.
+  alias:
+  - Emerson
+- id: analog-devices
+  bolag: Analog Devices
+  ticker: ADI
+  bors: Nasdaq
+  vikt: 1.99
+  vikt_text: 1,99 %
+  sektor: IT – analoga halvledare
+  drivare: 'Industri- och fordonscykeln och lagren hos kunderna, datacenter. Peers: Texas Instruments, Infineon, STMicroelectronics'
+  bevakning: Industricykeln och lagren hos kunderna.
+  alias: []
+- id: prologis
+  bolag: Prologis
+  ticker: PLD
+  bors: NYSE
+  vikt: 1.82
+  vikt_text: 1,82 %
+  sektor: Fastigheter – logistik
+  drivare: 'Hyresnivåer och vakanser i logistik, räntorna och datacenterprojekten. Peers: Segro, Goodman'
+  bevakning: Hyrorna vid omförhandling, vakanserna och datacenterprojekten.
+  alias: []
+- id: eli-lilly
+  bolag: Eli Lilly
+  ticker: LLY
+  bors: NYSE
+  vikt: 1.76
+  vikt_text: 1,76 %
+  sektor: Hälsovård – läkemedel
+  drivare: 'Fetma- och diabetesmedlen (tirzepatid, orforglipron), priser och kapacitet. Peers: Novo Nordisk'
+  bevakning: Volymerna för fetmamedlen, orforglipron och prispressen i USA.
+  alias:
+  - Lilly
+- id: waste-connections
+  bolag: Waste Connections
+  ticker: WCN
+  bors: NYSE / Toronto
+  vikt: null
+  vikt_text: –
+  sektor: Industri – avfallshantering
+  drivare: 'Prishöjningar, volymer och förvärv i lokala avfallsmarknader. Peers: Waste Management, Republic Services'
+  bevakning: Prishöjningarna mot volymerna och förvärven.
+  alias: []
+- id: mckesson
+  bolag: McKesson
+  ticker: MCK
+  bors: NYSE
+  vikt: null
+  vikt_text: –
+  sektor: Hälsovård – läkemedelsdistribution
+  drivare: 'Volymerna i läkemedelsdistributionen (GLP-1), onkologi och specialläkemedel, förvärv (Option Care Health). Peers:
+    Cencora, Cardinal Health'
+  bevakning: Integrationen av Option Care Health och läkemedelsvolymerna.
+  alias: []

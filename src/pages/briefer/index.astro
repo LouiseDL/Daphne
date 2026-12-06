@@ -1,0 +1,206 @@
+---
+// Arkivet: månadsbreven, veckobreven och dagsbrieferna. Dagsbrieferna i ett veckorutnät – måndag till söndag, en vecka
+// per rad och den senaste överst – så att veckodagarna står under varandra. En prick visar dagens flaggor (röd för
+// Åtgärd, bärnsten för Bevaka) och ingressen syns när man håller över dagen. På bred skärm står breven i en spalt
+// bredvid rutnätet (som startsidan); på mobilen först.
+import Base from '../../layouts/Base.astro';
+import { data, url, briefTitel, isoVecka, veckoId, veckansMandag, plusDagar, kort, iso } from '../../lib/data';
+
+const d = await data();
+const VD = ['mån', 'tis', 'ons', 'tor', 'fre', 'lör', 'sön'];
+const perVecka = new Map<string, { mandag: Date; dagar: (typeof d.dagar)[] }>();
+for (const b of d.dagar) {
+  const { ar, vecka } = isoVecka(b.data.datum!);
+  const id = veckoId(ar, vecka);
+  if (!perVecka.has(id)) perVecka.set(id, { mandag: veckansMandag(ar, vecka), dagar: [[], [], [], [], [], [], []] });
+  perVecka.get(id)!.dagar[(b.data.datum!.getUTCDay() + 6) % 7].push(b);
+}
+const veckor = [...perVecka].sort((a, b) => b[1].mandag.getTime() - a[1].mandag.getTime());
+// Morgonens brief först, kvällens efter.
+for (const [, v] of veckor) for (const lista of v.dagar) lista.sort((a, b) => Number(a.data.upplaga === 'kväll') - Number(b.data.upplaga === 'kväll'));
+const flagga = (b: (typeof d.dagar)[number]) => {
+  const typer = (b.data.flaggor ?? []).map((f) => f.typ);
+  return typer.includes('atgard') ? 'atgard' : typer.includes('bevaka') ? 'bevaka' : null;
+};
+const FLAGG_ORD: Record<string, string> = { atgard: 'Åtgärd', bevaka: 'Bevaka' };
+const ingress = (b: (typeof d.dagar)[number]) => (b.data.ingress ?? '').replace(/\s+/g, ' ').slice(0, 220) + ((b.data.ingress ?? '').length > 220 ? ' …' : '');
+---
+<Base titel="Briefer" aktiv="briefer" bred>
+  <h1>Briefer</h1>
+  <p class="meta">{d.dagar.length} dagsbriefer, {d.veckor.length} veckobrev och {d.manader.length} månadsbrev. Nyast först.</p>
+
+  <div class="spalter">
+  <aside class="spalter-sida" aria-label="Vecko- och månadsbrev">
+  <section class="sektion">
+    <h2>Månadsbrev</h2>
+    {d.manader.length === 0 && <p class="meta">Inga ännu.</p>}
+    <ul class="rader">
+      {d.manader.map((m) => <li><a class="titel" href={url.manad(m.id)}>{briefTitel(m)}</a></li>)}
+    </ul>
+  </section>
+
+  <section class="sektion">
+    <h2>Veckobrev</h2>
+    <ul class="rader">
+      {d.veckor.map((v) => <li><a class="titel" href={url.vecka(v.id)}>{briefTitel(v)}</a></li>)}
+    </ul>
+  </section>
+
+  </aside>
+
+  <section class="sektion spalter-huvud">
+    <div class="sektion-huvud">
+      <h2>Dagsbriefer</h2>
+      <span class="forklaring sans">
+        <span><span class="prick prick--atgard" aria-hidden="true"></span> Åtgärd</span>
+        <span><span class="prick prick--bevaka" aria-hidden="true"></span> Bevaka</span>
+      </span>
+    </div>
+    <div class="vecko-rutnat sans" role="table" aria-label="Dagsbrieferna per vecka">
+      <div class="vr-rad vr-huvud" role="row">
+        <span class="vr-vecka" role="columnheader">Vecka</span>
+        {VD.map((x, i) => <span class:list={['vr-dag', { helg: i > 4 }]} role="columnheader">{x}</span>)}
+      </div>
+      {
+        veckor.map(([id, v]) => (
+          <div class="vr-rad" role="row">
+            <span class="vr-vecka" role="rowheader">
+              <b>v{Number(id.split('-V')[1])}</b>
+              <span class="vr-datum">{kort(v.mandag)}</span>
+            </span>
+            {v.dagar.map((lista, i) => {
+              const dag = plusDagar(v.mandag, i);
+              return (
+                <span class:list={['vr-dag', { helg: i > 4, tom: lista.length === 0 }]} role="cell">
+                  {lista.length === 0 ? (
+                    <span class="vr-tom" aria-label={`${VD[i]} ${kort(dag)}: ingen brief`}>
+                      {dag.getUTCDate()}
+                    </span>
+                  ) : (
+                    lista.map((b) => {
+                      const f = flagga(b);
+                      return (
+                        <a
+                          class:list={['vr-brief', { kvall: b.data.upplaga === 'kväll' }]}
+                          href={url.dag(b.id)}
+                          title={`${briefTitel(b)}${f ? ` · ${FLAGG_ORD[f]}` : ''}${b.data.ingress ? `\n\n${ingress(b)}` : ''}`}
+                          aria-label={`${briefTitel(b)}${f ? `, flagga: ${FLAGG_ORD[f]}` : ''}`}
+                          data-datum={iso(dag)}
+                        >
+                          {b.data.upplaga === 'kväll' ? 'kväll' : dag.getUTCDate()}
+                          {f && <span class={`prick prick--${f}`} />}
+                        </a>
+                      );
+                    })
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        ))
+      }
+    </div>
+  </section>
+  </div>
+</Base>
+
+<style>
+  .forklaring {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .forklaring {
+    gap: 14px;
+  }
+  .vecko-rutnat {
+    display: grid;
+    gap: 4px;
+    margin-top: 0.6rem;
+  }
+  .vr-rad {
+    display: grid;
+    grid-template-columns: 3.4rem repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.7fr));
+    gap: 4px;
+    align-items: stretch;
+  }
+  .vr-huvud {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    text-align: center;
+  }
+  .vr-huvud .vr-vecka {
+    text-align: left;
+  }
+  .vr-vecka {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 0.86rem;
+    line-height: 1.2;
+  }
+  .vr-datum {
+    font-size: 0.7rem;
+    color: var(--ink-3);
+  }
+  .vr-dag {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .vr-brief,
+  .vr-tom {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.6rem;
+    border-radius: 4px;
+    font-size: 1.02rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .vr-brief {
+    border: 1px solid var(--line-strong);
+    color: var(--gron);
+    background: var(--paper);
+  }
+  .vr-brief:hover {
+    border-color: var(--gron);
+    background: var(--ground);
+  }
+  .vr-brief.kvall {
+    min-height: 1.6rem;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--massing-text);
+  }
+  .vr-tom {
+    color: var(--line-strong);
+    font-weight: 400;
+    border: 1px dashed var(--line);
+  }
+  .helg .vr-tom {
+    border-color: transparent;
+  }
+  .prick {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .vr-brief .prick {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+  }
+  .prick--atgard {
+    background: var(--red);
+  }
+  .prick--bevaka {
+    background: var(--amber-fill);
+  }
+</style>

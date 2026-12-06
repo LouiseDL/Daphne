@@ -1,0 +1,1890 @@
+---
+// Sidan Rapporter: alla rapporter för innehaven – den här säsongen och de äldre – som en tät tabell, en rad per rapport,
+// så att minst 30 rapporter syns på en skärm: dag, vikt och siffrorna att välja efter – utfallet och guidningen mot
+// konsensus, Claudes uppskattade revidering av estimaten för de kommande tolv månaderna och kursreaktionen
+// (src/lib/rapportutfall.ts, bevakning/data/rapportutfall.yaml) – med filter (läst/oläst, portfölj, period, bolag) och
+// sortering i webbläsaren, också på spalternas rubriker. Rapporten står här så fort den hämtats; siffrorna fylls i efter
+// hand, och raden visar ett streck tills de finns. Pilen först i raden fäller ut siffrorna i detalj. Bolagen på
+// bevakningslistan står med, märkta bevakning, med rapportdagen och kursreaktionen (src/lib/bevakningsrapporter.ts) –
+// filtret Bevakning visar dem för sig; deras rapporter hämtas också (sedan 7 november 2026) och står då som vanliga rader
+// med rapporten, presentationen och knappen Läst, men utanför kön. Innehavens kapitalmarknadsdagar (också investerar- och analytikerdagar) ur
+// rapportkalendern står med som CMD, med kursreaktionen men utan tal mot konsensus och utanför kön.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../SaRaknas.astro';
+import RapportLast from '../RapportLast.astro';
+import CallTagg from '../CallTagg.astro';
+import { callAv } from '../../lib/call';
+import Md from '../Md.astro';
+import { rapporterAttLasa, periodkod } from '../../lib/rapportlasning';
+import {
+  rapportrader,
+  tecken,
+  avvikelseText,
+  klass,
+  mattText,
+  konsensusText,
+  GUIDNING,
+  GUIDNING_KLASS,
+  MOT_KONSENSUS,
+  MOT_KLASS,
+  sasongText,
+  kommande,
+  belopp,
+  periodKort,
+} from '../../lib/rapportutfall';
+import { data, kort, kortAr, iso, relativ, idag, plusDagar } from '../../lib/data';
+import { bevakningsrader, fonsterText } from '../../lib/bevakningsrapporter';
+
+// Förvalt står de senaste överst (samma dag störst vikt först); skriptet sorterar om efter valet.
+const ramProps = { titel: 'Rapporter', aktiv: 'rapportlasning', bred: true, innehall: false, laddaOm: true };
+const rader = [...(await rapportrader())].sort((a, b) => b.datum.getTime() - a.datum.getTime() || b.vikt - a.vikt || a.titel.localeCompare(b.titel, 'sv'));
+const rk = await rapporterAttLasa();
+const nu = idag();
+const pfText = ((n) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} och ${n.at(-1)}` : n.join('')))(rk.portfoljer.map((p) => p.namn));
+// En portfölj som räknas från en senare dag (fran_portfolj i bevakning/regler.yaml): "(Globalfond sedan 9 nov 2026)".
+const pfFran = rk.portfoljer.filter((p) => p.fran).map((p) => ` (${p.namn} sedan ${kortAr(p.fran!)})`).join('');
+const portfoljer = (await data()).portfoljer.filter((p) => !p.data.avslutad).map((p) => ({ id: p.id, namn: p.data.namn }));
+const harUtanfor = rader.some((r) => r.portfoljer.length === 0);
+const sasonger = [...new Set(rader.map((r) => r.sasong))].sort().reverse();
+// Kön i sidans ordning (senaste först): Läs nästa går till den första som återstår.
+const koRader = rader.filter((r) => r.iKon);
+const medSiffror = rader.filter((r) => r.siffror.post).length;
+const signalHref = (id: string) => (`/bevakning/#${id}`);
+// Bolaget och rapporten i var sin spalt: namnet kort (kortnamn i src/lib/rapportutfall.ts) och perioden kort (Q3 2026,
+// Q2 26/27, Q3-uppd.); hela titeln och vikten i portföljerna står i rutan vid musen och på rapportens sida. En rapport
+// utan period (en analys ur Drive) har sin egen titel i bolagsspalten.
+// Guidningen i sorteringsordning: sänkt först – den kräver mest.
+const GUID_RANG: Record<string, number> = { sankt: 0, hojd: 1, ny: 2, oforandrad: 3, ingen: 4 };
+const MOT_KORT: Record<string, string> = { over: 'över', 'i-linje': 'i linje', under: 'under' };
+// Innehavens rapporter de kommande två veckorna med konsensus inför rapporten (agenten Förväntan).
+const framfor = await kommande(14);
+// I tabellen: innehavens rapporter i dag som inte kommit än och nästa rapportdag – med klockslaget, så att det syns om
+// rapporten redan kommit. När den hämtats blir raden en vanlig rapport.
+const idagIso = iso(nu);
+// Rapportcallets länkar står på varje rad; klockslaget rapportdagen och tre dagar till – sedan är det reprisen som gäller.
+const callFran = nu.getTime() - 3 * 86400000;
+const nastaDag = framfor.map((k) => iso(k.datum)).filter((d) => d > idagIso).sort()[0];
+const narmast = framfor.filter((k) => iso(k.datum) === idagIso || iso(k.datum) === nastaDag);
+// Bevakningslistans rapporter: de som kommit, dagens och bevakningslistans nästa rapportdag – samma som för innehaven.
+const bevAlla = await bevakningsrader();
+const bevNasta = bevAlla.map((b) => iso(b.datum)).filter((d) => d > idagIso).sort()[0];
+// Bevakningslistans hämtade rapporter (scripts/rapporter_hamta.py) står bland de vanliga raderna – med rapporten,
+// presentationen och knappen Läst –, märkta bevakning; kursreaktionen tas ur bevakningsraden när sajten inte räknar den.
+// Raden ur bevakningslistan står då inte en gång till.
+const bevNyckel = (bolag: string, datum: Date) => `${bolag}|${iso(datum)}`;
+const bevPer = new Map(bevAlla.map((b) => [bevNyckel(b.bolag, b.datum), b]));
+const bevPerPeriod = new Map(bevAlla.map((b) => [`${b.bolag}|${periodkod(b.period)}`, b]));
+const bevFor = (r: (typeof rader)[number]) =>
+  r.portfoljer.length || !r.sida ? null : (bevPer.get(bevNyckel(r.bolag, r.datum)) ?? bevPerPeriod.get(`${r.bolag}|${periodkod(r.period)}`) ?? null);
+const bevHamtade = new Set(rader.map((r) => bevFor(r)?.id).filter(Boolean));
+// De indextunga bolagen (rollen index) står som innehaven: deras rapporter de kommande två veckorna i tabellen och under
+// Kommande rapporter, och bland de olästa tills de bockats av (de som inte hämtats en vecka från rapportdagen).
+const idxGrans = iso(plusDagar(nu, 14));
+const bevRader = bevAlla.filter(
+  (b) => !bevHamtade.has(b.id) && (iso(b.datum) <= idagIso || iso(b.datum) === bevNasta || (b.indextung && iso(b.datum) <= idxGrans)),
+);
+const idxKommande = bevAlla.filter((b) => b.indextung && b.kommande && iso(b.datum) <= idxGrans);
+// Kommande rapporter: innehaven med konsensus och de indextunga utan, i dagens ordning.
+const kommandeLista = [
+  ...framfor.map((k) => ({ datum: k.datum, k, b: null })),
+  ...idxKommande.map((b) => ({ datum: b.datum, k: null, b })),
+].sort((x, y) => x.datum.getTime() - y.datum.getTime());
+const harIndextunga = bevRader.some((b) => b.indextung) || rader.some((r) => bevFor(r)?.indextung);
+// Sorteringarna i väljaren; spalternas rubriker växlar mellan sina två.
+const SORTERINGAR: [string, string][] = [
+  ['senaste', 'Senaste överst'],
+  ['aldst', 'Äldst överst'],
+  ['utslag', 'Mest utslag'],
+  ['vikt', 'Störst vikt'],
+  ['kons-lag', 'Sämst mot konsensus'],
+  ['kons-hog', 'Bäst mot konsensus'],
+  ['est-lag', 'Estimat 12 m ned'],
+  ['est-hog', 'Estimat 12 m upp'],
+  ['kurs-lag', 'Kursen ned'],
+  ['kurs-hog', 'Kursen upp'],
+  ['guid', 'Guidning, sänkt först'],
+  ['namn', 'Bolag A–Ö'],
+];
+---
+<Base {...ramProps}>
+  <div class="rr-huvud" data-klar-ids={koRader.map((r) => `rapport:${r.id}`).join(' ')}>
+    <h1>Rapporter</h1>
+    {
+      rk.totalt > 0 && (
+        <span class="rr-huvud-hoger sans">
+          <span class="antal">
+            <span data-klar-antal>{rk.attLasa.length}</span> av {rk.totalt} kvar · {pfText}
+          </span>
+          <span class="rr-framsteg" role="img" aria-label={`${rk.lasta} av ${rk.totalt} rapporter lästa`}>
+            <span style={`width: ${Math.round((rk.lasta / Math.max(1, rk.totalt)) * 100)}%`} />
+          </span>
+          <a class="radknapp rr-nasta" href={koRader[0]?.href ?? '#'} data-nasta hidden={koRader.length === 0}>
+            Läs nästa →
+          </a>
+        </span>
+      )
+    }
+  </div>
+
+  <div class="rr-verktyg sans ej-utskrift" data-filter hidden>
+    <div class="rr-verktygsrad">
+      <p class="valrad rr-seg" role="group" aria-label="Läst eller oläst" data-grupp="status">
+        <button type="button" data-v="olasta" aria-pressed="true">Olästa</button>
+        <button type="button" data-v="lasta" aria-pressed="false">Lästa</button>
+        <button type="button" data-v="alla" aria-pressed="false">Alla</button>
+      </p>
+      <p class="valrad rr-seg" role="group" aria-label="Portfölj" data-grupp="portfolj">
+        <button type="button" data-v="alla" aria-pressed="true">Alla</button>
+        {
+          portfoljer.map((p) => (
+            <button type="button" data-v={p.id} aria-pressed="false">
+              {p.namn}
+            </button>
+          ))
+        }
+        {
+          bevRader.length > 0 && (
+            <button type="button" data-v="bevakning" aria-pressed="false" title="Bolagen på bevakningslistan – rapportdagen och kursreaktionen">
+              Bevakning
+            </button>
+          )
+        }
+        {
+          harIndextunga && (
+            <button type="button" data-v="indextung" aria-pressed="false" title="De indextunga bolagen på bevakningslistan – de största i MSCI ACWI som jag inte äger">
+              Indextunga
+            </button>
+          )
+        }
+        {
+          harUtanfor && (
+            <button type="button" data-v="utanfor" aria-pressed="false" title={'Bolag som inte finns i portföljerna i dag (sålda, eller rapporter jag lagt i Drive)'}>
+              Utanför
+            </button>
+          )
+        }
+      </p>
+      <select class="rr-val" data-period aria-label="Period">
+        <option value="">Alla datum</option>
+        <option value="7">Senaste 7 dagarna</option>
+        <option value="30">Senaste 30 dagarna</option>
+        <option value="90">Senaste 90 dagarna</option>
+        {sasonger.map((s) => <option value={`s:${s}`}>{sasongText(s)}</option>)}
+        <option value="egen">Egna datum</option>
+      </select>
+      <input class="rr-val rr-sok" type="search" placeholder="Bolag …" aria-label="Sök bolag" autocomplete="off" data-sok />
+      <button type="button" class="rr-fler-knapp" data-fler aria-expanded="false">Fler filter</button>
+      <span class="rr-hoger">
+        <span class="rr-visar meta" aria-live="polite">
+          <span data-visar></span>
+          <button type="button" class="rr-rensa" data-rensa hidden>Rensa</button>
+        </span>
+        <select class="rr-val" data-sort aria-label="Sortera">
+          {SORTERINGAR.map(([v, t]) => <option value={v}>{t}</option>)}
+        </select>
+      </span>
+    </div>
+    <div class="rr-verktygsrad rr-fler" hidden>
+      <label class="rr-falt">
+        Från <input class="rr-val" type="date" data-fran />
+      </label>
+      <label class="rr-falt">
+        Till <input class="rr-val" type="date" data-till />
+      </label>
+      <p class="valrad rr-seg" role="group" aria-label="Visa bara" data-grupp="bara">
+        <button type="button" data-v="viktig" aria-pressed="false" title="Rapportkortet: en punkt i Tes-banken har passerat sin tröskel, guidningen har sänkts eller vinstvarning">
+          Viktiga
+        </button>
+        <button type="button" data-v="lasning" aria-pressed="false">Claudes läsning</button>
+        {<button type="button" data-v="markeringar" aria-pressed="false">Mina markeringar</button>}
+      </p>
+    </div>
+  </div>
+
+  {rader.length === 0 && <p>Inga rapporter ännu.</p>}
+  {
+    rader.length > 0 && (
+      <div class="rr-tabell">
+        <div class="rr-kolumner sans">
+          <span />
+          <button type="button" data-sort-kol="namn">
+            Bolag
+          </button>
+          <span class="rr-hperiod">Rapport</span>
+          <button type="button" data-sort-kol="datum">
+            Dag
+          </button>
+          <span class="rr-hhuvud">Huvudtal</span>
+          <button type="button" data-sort-kol="kons" class="rr-hk" title="Huvudtalet mot analytikernas konsensus före rapporten">
+            Mot kons.
+          </button>
+          <button type="button" data-sort-kol="guid" title="Bolagets prognos mot den förra – och mot konsensus">
+            Guidning
+          </button>
+          <button type="button" data-sort-kol="est" class="rr-hk" title="Claudes uppskattning av hur estimaten för vinst per aktie de kommande tolv månaderna ändras efter rapporten">
+            Est. 12 m
+          </button>
+          <button type="button" data-sort-kol="kurs" class="rr-hk" title="Aktiens rörelse rapportdagen (dagen efter när rapporten kom efter stängning)">
+            Kurs
+          </button>
+          <span class="rr-hlas">Läs</span>
+          <span />
+        </div>
+        <ul class="rr-lista" data-rapportlista>
+          {narmast.map((k) => {
+            const h = k.matt[0];
+            const kons = konsensusText(k.konsensus);
+            const vikttitel = k.portfoljer.map((p) => `${p.namn} ${p.viktText}`).join(' · ');
+            return (
+              <li
+                class:list={['rr', 'rr--kommer', { 'rr--cmd': k.cmd }]}
+                id={`r-${k.id}`}
+                data-id={k.id}
+                data-cmd={k.cmd ? '1' : undefined}
+                data-kommande="1"
+                data-datum={iso(k.datum)}
+                data-klocka={k.tid ?? ''}
+                data-pf={k.portfoljer.map((p) => p.portfolj).join(' ')}
+                data-vikt={k.vikt}
+                data-namn={`${k.namn} ${k.period}`.toLowerCase()}
+                data-titel={`${k.namn} – ${k.period}`}
+              >
+                <span class="rr-pil" />
+                <span class="rr-namn">
+                  <a class="rr-titel" href={k.bolagHref} title={`${k.namn} – ${k.period} · ${vikttitel}`}>
+                    {k.kortnamn}
+                  </a>
+                </span>
+                <span class="rr-period" title={k.period}>
+                  {periodKort(k.period)}
+                </span>
+                <span class="rr-bryt" aria-hidden="true" />
+                <span class="rr-dag" title={relativ(k.datum, nu)}>
+                  {kort(k.datum)}
+                </span>
+                {k.cmd ? (
+                  <>
+                    <span class="rr-h" title={k.period}>
+                      {k.period}
+                    </span>
+                    <span class="rr-c rr-c--ej" />
+                    <span class="rr-c rr-g rr-c--ej" />
+                    <span class="rr-c rr-c--ej" />
+                    <span class="rr-c" data-etikett="Kurs">
+                      <span class="rr-tom">–</span>
+                    </span>
+                    <span class="rr-kl">
+                      {k.call && <CallTagg call={k.call} />}
+                      <span class="rr-m rr-m--cmd" title={`${k.period}${k.bekraftad ? '' : ' – obekräftat datum'}`}>
+                        {k.tid ? `kl. ${k.tid}` : iso(k.datum) === idagIso ? 'i dag' : 'kommer'}
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span class="rr-h" title={h ? mattText(h) : ''}>
+                      {h ? `${h.matt}: väntat ${h.vantat != null ? belopp(h.vantat, h.enhet) : '–'}` : ''}
+                    </span>
+                    <span class="rr-c" data-etikett="Kons." title={h ? `${mattText(h)}${kons ? ` – ${kons}` : ''}` : 'Konsensus sammanställs kvällen före'}>
+                      {h?.vantat != null ? <small class="rr-vantat">väntat {belopp(h.vantat, '')}</small> : <span class="rr-tom">–</span>}
+                    </span>
+                    <span class="rr-c rr-g" data-etikett="Guid.">
+                      <span class="rr-tom">–</span>
+                    </span>
+                    <span class="rr-c" data-etikett="12 m">
+                      <span class="rr-tom">–</span>
+                    </span>
+                    <span class="rr-c" data-etikett="Kurs">
+                      <span class="rr-tom">–</span>
+                    </span>
+                    <span class="rr-kl">
+                      {k.call && <CallTagg call={k.call} />}
+                      <span class="rr-m rr-m--kommer" data-status title={k.bekraftad ? 'Rapporten är inte hämtad än' : 'Obekräftat datum'}>
+                        {k.tid ? `kommer kl. ${k.tid}` : 'kommer'}
+                      </span>
+                    </span>
+                  </>
+                )}
+              </li>
+            );
+          })}
+          {rader.map((r, i) => {
+            const s = r.siffror;
+            const h = s.huvud;
+            const g = s.guidning;
+            const rev = s.revision;
+            const bev = bevFor(r);
+            const bevKurs = !s.kurs && bev?.kurs ? bev.kurs : null;
+            const kurs = s.kurs ?? (bevKurs ? { bolag: bevKurs.bolag, index: bevKurs.index, indexNamn: bevKurs.indexNamn, dag: bevKurs.till, fran: bevKurs.fran } : null);
+            const cmd = r.cmd;
+            const pf = r.portfoljer.length ? r.portfoljer.map((p) => p.portfolj).join(' ') : bev ? (bev.indextung ? 'bevakning indextung' : 'bevakning') : 'utanfor';
+            const mk = r.markeringar + r.pdf;
+            const kons = konsensusText(s.konsensus);
+            const harDetaljer = Boolean(cmd || s.matt.length || g?.text || rev?.motivering || s.signal || s.kallor || kurs);
+            const vikttitel = r.portfoljer.length
+              ? r.portfoljer.map((p) => `${p.namn} ${p.viktText}`).join(' · ')
+              : bev
+                ? `Bevakningslistan: ${bev.koppling}`
+                : 'Utanför portföljerna';
+            const konstitel = h
+              ? `${mattText(h)}${kons ? ` – ${kons}` : ''}${s.konsensus?.analytiker != null && s.konsensus.analytiker < 4 ? ' (tunt)' : ''}`
+              : 'Fylls i av Rapportkortet';
+            const kurstitel = bevKurs
+              ? `Kursen ${fonsterText(bevKurs)}: ${tecken(bevKurs.bolag)}${bevKurs.index != null ? ` (${bevKurs.indexNamn} ${tecken(bevKurs.index)})` : ''}`
+              : kurs
+                ? `Kursen ${kort(kurs.dag)}: ${tecken(kurs.bolag)}${kurs.index != null ? ` (${kurs.indexNamn} ${tecken(kurs.index)})` : ''}`
+                : (bev?.kursSaknas ?? 'Kursen går inte att räkna ännu');
+            return (
+              <li
+                class:list={['rr', { 'rr--cmd': cmd }]}
+                id={`r-${r.id}`}
+                data-id={r.id}
+                data-cmd={cmd ? '1' : undefined}
+                data-bev={bev ? '1' : undefined}
+                data-bevlas={bev ? '1' : undefined}
+                data-idx={bev?.indextung ? '1' : undefined}
+                data-datum={iso(r.datum)}
+                data-pf={pf}
+                data-vikt={r.vikt}
+                data-utslag={s.utslag ?? ''}
+                data-kons={h?.battre ?? ''}
+                data-est={rev?.eps ?? ''}
+                data-kurs={kurs?.bolag ?? ''}
+                data-guid={g?.andring ? GUID_RANG[g.andring] : ''}
+                data-viktig={s.viktig ? '1' : undefined}
+                data-namn={`${r.namn} ${r.titel}${bev ? ` ${bev.koppling}` : ''}`.toLowerCase()}
+                data-titel={r.titel}
+                data-lasning={r.lasning ? '1' : undefined}
+                data-mk={mk > 0 ? '1' : undefined}
+                data-ordning={i}
+              >
+                {harDetaljer ? (
+                  <button type="button" class="rr-pil" data-visa aria-expanded="false" aria-label={`Siffrorna för ${r.titel}`} title="Siffrorna">
+                    ▸
+                  </button>
+                ) : (
+                  <span class="rr-pil" />
+                )}
+                <span class="rr-namn">
+                  {s.viktig && s.signal && (
+                    <a class="rr-viktig" href={signalHref(s.signal.id)} title={`Viktig – ${s.signal.data.rubrik}`}>
+                      !
+                    </a>
+                  )}
+                  <a class="rr-titel" href={r.href} title={`${r.titel} · ${vikttitel}`}>
+                    {r.period ? r.kortnamn : r.titel}
+                  </a>
+                  {bev && (
+                    <span class="rr-m rr-m--bev" title={`Bevakningslistan – ${bev.koppling}`}>
+                      {bev.indextung ? 'indextung' : 'bevakning'}
+                    </span>
+                  )}
+                  {!r.sida && !cmd && (
+                    <span class="rr-m rr-m--varning" title="Rapporten har inte gått att hämta till sajten – läs den hos bolaget och bocka av den här.">
+                      ej hämtad
+                    </span>
+                  )}
+                  {r.lasning && (
+                    <a class="rr-m rr-m--ljus" href={`${r.href}#lasningen`} title="Claudes läsning">
+                      läsning
+                    </a>
+                  )}
+                  {mk > 0 && (
+                    <span class="rr-m" title={`${mk === 1 ? 'En markering' : `${mk} markeringar`}${r.vantarSvar > 0 ? `, ${r.vantarSvar} väntar på svar` : ''}`}>
+                      ✎{mk}
+                    </span>
+                  )}
+                </span>
+                <span class="rr-period" title={r.period || r.titel}>
+                  {r.period ? periodKort(r.period) : ''}
+                </span>
+                <span class="rr-bryt" aria-hidden="true" />
+                <span class="rr-dag" title={relativ(r.datum, nu)}>
+                  {kort(r.datum)}
+                </span>
+                {cmd && (
+                  <>
+                    <span class="rr-h" title={cmd.etikett}>
+                      {cmd.etikett}
+                      {cmd.tid && ` kl. ${cmd.tid}`}
+                    </span>
+                    <span class="rr-c rr-c--ej" />
+                    <span class="rr-c rr-g rr-c--ej" />
+                    <span class="rr-c rr-c--ej" />
+                  </>
+                )}
+                {!cmd && (
+                <>
+                <span class="rr-h" title={konstitel}>
+                  {h ? (h.utfall == null ? `${h.matt}: väntat ${h.vantat != null ? belopp(h.vantat, h.enhet) : '–'}` : `${h.matt} ${belopp(h.utfall, h.enhet)}${h.vantat != null ? ` mot ${belopp(h.vantat, h.enhet)}` : ''}`) : ''}
+                </span>
+                <span class="rr-c" data-etikett="Kons." title={konstitel}>
+                  {h && h.avvikelse != null ? (
+                    <b class:list={[klass(h.battre), { 'rr-tunn': s.konsensus?.analytiker != null && s.konsensus.analytiker < 4 }]}>{avvikelseText(h)}</b>
+                  ) : h && h.utfall == null && h.vantat != null ? (
+                    <small class="rr-vantat">väntat {belopp(h.vantat, '')}</small>
+                  ) : (
+                    <span class="rr-tom">–</span>
+                  )}
+                </span>
+                <span class="rr-c rr-g" data-etikett="Guid." title={g?.text ?? (s.post ? '' : 'Fylls i av Rapportkortet')}>
+                  {g?.andring ? (
+                    <>
+                      <span class={GUIDNING_KLASS[g.andring]}>{GUIDNING[g.andring]}</span>
+                      {g.mot_konsensus && <small class={MOT_KLASS[g.mot_konsensus]}> · {MOT_KORT[g.mot_konsensus]}</small>}
+                    </>
+                  ) : (
+                    <span class="rr-tom">–</span>
+                  )}
+                </span>
+                <span
+                  class="rr-c"
+                  data-etikett="12 m"
+                  title={rev ? `Claudes uppskattning: vinst per aktie ${tecken(rev.eps, 0)}, omsättning ${tecken(rev.omsattning, 0)} de kommande tolv månaderna` : 'Fylls i av Rapportkortet'}
+                >
+                  {rev?.eps != null ? <b class={klass(rev.eps)}>{tecken(rev.eps, 0)}</b> : <span class="rr-tom">–</span>}
+                </span>
+                </>
+                )}
+                <span class="rr-c" data-etikett="Kurs" title={kurstitel}>
+                  {kurs ? <b class={klass(kurs.bolag)}>{tecken(kurs.bolag)}</b> : <span class="rr-tom">–</span>}
+                </span>
+                <span class="rr-las">
+                  {/* En rapport som inte gått att hämta: ladda upp PDF:en jag hämtat hos bolaget (Workern, POST /api/rapportdokument). */}
+                  {!r.sida && !cmd && (
+                    <>
+                      <button type="button" class="rr-ikon rr-ikon--pdf rr-ikon--ladda" data-ladda="rapport" data-rapport={r.id} data-bolag={r.bolag} title={`Ladda upp rapporten (PDF) – ${r.titel}`} aria-label={`Ladda upp rapporten – ${r.titel}`}>
+                        <svg class="rr-ik" viewBox="0 0 20 24" width="18" height="22" aria-hidden="true"><path class="rr-ik-blad" d="M3.5 1.5h9l4.5 4.5v15.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1v-19a1 1 0 0 1 1-1z" /><path class="rr-ik-linje" d="M12.5 1.5V6H17" /><path class="rr-ik-linje" d="M9.75 18.5v-8M6.5 13.5l3.25-3.25 3.25 3.25" /></svg>
+                      </button>
+                      <button type="button" class="rr-ikon rr-ikon--pres rr-ikon--ladda" data-ladda="presentation" data-rapport={r.id} data-bolag={r.bolag} title={`Ladda upp presentationen (PDF) – ${r.titel}`} aria-label={`Ladda upp presentationen – ${r.titel}`}>
+                        <svg class="rr-ik" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><rect class="rr-ik-blad" x="2.5" y="3" width="19" height="13" rx="1.2" /><path class="rr-ik-linje" d="M12 13.5v-7.5M8.8 9.2 12 6l3.2 3.2" /><path class="rr-ik-linje" d="M12 16v3.2M8.2 22l3.8-2.8 3.8 2.8" /></svg>
+                      </button>
+                    </>
+                  )}
+                  {r.rapport && (
+                    <a class="rr-ikon rr-ikon--pdf" href={`${r.href}#rapporten`} title={`Rapporten – ${r.titel}`} aria-label={`Rapporten – ${r.titel}`}>
+                      <svg class="rr-ik" viewBox="0 0 20 24" width="18" height="22" aria-hidden="true"><path class="rr-ik-blad" d="M3.5 1.5h9l4.5 4.5v15.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1v-19a1 1 0 0 1 1-1z" /><path class="rr-ik-linje" d="M12.5 1.5V6H17" /><rect class="rr-ik-fyll" x="0.75" y="11.5" width="14.5" height="7.5" rx="1.2" /><text class="rr-ik-text" x="8" y="17.3" text-anchor="middle">PDF</text></svg>
+                    </a>
+                  )}
+                  {r.presentation && (
+                    <a class="rr-ikon rr-ikon--pres" href={`${r.href}#presentationen`} title={`Presentationen – ${r.titel}`} aria-label={`Presentationen – ${r.titel}`}>
+                      <svg class="rr-ik" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><rect class="rr-ik-blad" x="2.5" y="3" width="19" height="13" rx="1.2" /><rect class="rr-ik-fyll" x="6.5" y="10" width="2.6" height="4" /><rect class="rr-ik-fyll" x="10.7" y="7" width="2.6" height="7" /><rect class="rr-ik-fyll" x="14.9" y="8.5" width="2.6" height="5.5" /><path class="rr-ik-linje" d="M12 16v3.2M8.2 22l3.8-2.8 3.8 2.8" /></svg>
+                    </a>
+                  )}
+                  {/* Rapporten är hämtad men presentationen saknas (bolag vars sida inte går att hämta, eller ingen
+                      presentation): för innehaven kan jag ladda upp PDF:en själv – samma väg som för en ohämtad rapport. */}
+                  {r.sida && r.rapport && !r.presentation && !cmd && r.portfoljer.length > 0 && (
+                    <button type="button" class="rr-ikon rr-ikon--pres rr-ikon--ladda" data-ladda="presentation" data-rapport={r.id} data-bolag={r.bolag} title={`Ladda upp presentationen (PDF) – ${r.titel}`} aria-label={`Ladda upp presentationen – ${r.titel}`}>
+                        <svg class="rr-ik" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><rect class="rr-ik-blad" x="2.5" y="3" width="19" height="13" rx="1.2" /><path class="rr-ik-linje" d="M12 13.5v-7.5M8.8 9.2 12 6l3.2 3.2" /><path class="rr-ik-linje" d="M12 16v3.2M8.2 22l3.8-2.8 3.8 2.8" /></svg>
+                      </button>
+                  )}
+                  {r.call && (
+                    <span class="rr-ikon--call">
+                      <CallTagg call={r.call} visaTid={r.datum.getTime() >= callFran} text={r.sida?.transkript ? `${r.href}#callet` : undefined} />
+                    </span>
+                  )}
+                </span>
+                <span class="rr-last">
+                  {<RapportLast id={r.id} titel={r.titel} bolag={[r.bolag]} last={r.last} nar={r.lastNar ?? undefined} />}
+                </span>
+                {harDetaljer && (
+                  <details class="rr-mer">
+                    <summary>Siffrorna</summary>
+                    <div class="rr-mer-text">
+                      <p class="rr-mer-rubrik">
+                        {kortAr(r.datum)} · {vikttitel}
+                      </p>
+                      {cmd && (
+                        <p>
+                          <span class="rr-etikett">{cmd.etikett}</span>
+                          {cmd.tid && ` kl. ${cmd.tid} (svensk tid)`} – ingen rapport, inga tal mot konsensus; dagen ur rapportkalendern (agenten Rapportkalendern).
+                        </p>
+                      )}
+                      {s.matt.length > 0 && (
+                        <ul class="rr-matt">
+                          {s.matt.map((m) => (
+                            <li>{mattText(m)}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {s.post && (
+                        <p>
+                          <span class="rr-etikett">Konsensus</span> {kons ?? 'Ingen konsensus hittad'}
+                          {s.konsensus?.analytiker != null && s.konsensus.analytiker < 4 && ' – tunt'}
+                        </p>
+                      )}
+                      {g?.andring && (
+                        <p>
+                          <span class="rr-etikett">Guidning</span> {GUIDNING[g.andring]}
+                          {g.mot_konsensus && `, ${MOT_KONSENSUS[g.mot_konsensus]}`}
+                          {g.text && (
+                            <>
+                              {' – '}
+                              <Md text={g.text} />
+                            </>
+                          )}
+                        </p>
+                      )}
+                      {rev && (
+                        <p>
+                          <span class="rr-etikett">Estimat 12 m</span> Claudes uppskattning
+                          {rev.grund === 'observerad' ? ', byggd på estimatändringar efter rapporten' : ''}
+                          {rev.osakerhet ? ` (osäkerhet ${rev.osakerhet})` : ''}: vinst per aktie {tecken(rev.eps, 0)}, omsättning {tecken(rev.omsattning, 0)}.{' '}
+                          {rev.motivering && <Md text={rev.motivering} />}
+                        </p>
+                      )}
+                      {bevKurs && (
+                        <p>
+                          <span class="rr-etikett">Kurs</span> {tecken(bevKurs.bolag)}, {fonsterText(bevKurs)}
+                          {bevKurs.index != null && `; ${bevKurs.indexNamn} ${tecken(bevKurs.index)}`}.
+                        </p>
+                      )}
+                      {kurs && !bevKurs && (
+                        <p>
+                          <span class="rr-etikett">Kurs</span> {tecken(kurs.bolag)} {kortAr(kurs.dag)} mot stängningen {kort(kurs.fran)}
+                          {kurs.index != null && `; ${kurs.indexNamn} ${tecken(kurs.index)}`}.
+                        </p>
+                      )}
+                      {s.signal && (
+                        <p>
+                          <span class="rr-etikett">Rapportkortet</span> <a href={signalHref(s.signal.id)}>{s.signal.data.rubrik}</a>
+                        </p>
+                      )}
+                      {s.kallor && <Md as="p" class="rr-kallor" text={`Källor: ${s.kallor}`} />}
+                      {cmd?.kalla && <p class="rr-kallor">Källa: {cmd.kalla}</p>}
+                    </div>
+                  </details>
+                )}
+              </li>
+            );
+          })}
+          {bevRader.map((b) => {
+            const k = b.kurs;
+            const idagRad = iso(b.datum) === idagIso;
+            const kurstitel = k
+              ? `Kursen ${fonsterText(k)}: ${tecken(k.bolag)}${k.index != null ? ` (${k.indexNamn} ${tecken(k.index)})` : ''}`
+              : b.kommande
+                ? 'Räknas när rapporten kommit och börsen stängt'
+                : (b.kursSaknas ?? 'Kursen saknas');
+            return (
+              <li
+                class:list={['rr', 'rr--bev', { 'rr--kommer': b.kommande }]}
+                id={`r-${b.id}`}
+                data-id={b.id}
+                data-bev="1"
+                data-idx={b.indextung ? '1' : undefined}
+                data-kommande={b.kommande ? '1' : undefined}
+                data-datum={iso(b.datum)}
+                data-klocka=""
+                data-pf={b.indextung ? 'bevakning indextung' : 'bevakning'}
+                data-vikt="0"
+                data-kurs={k?.bolag ?? ''}
+                data-namn={`${b.namn} ${b.period} ${b.koppling}`.toLowerCase()}
+                data-titel={`${b.namn} – ${b.period}`}
+              >
+                <button type="button" class="rr-pil" data-visa aria-expanded="false" aria-label={`Om ${b.namn} – ${b.period}`} title="Kopplingen och kursen">
+                  ▸
+                </button>
+                <span class="rr-namn">
+                  <a class="rr-titel" href={b.bolagHref} title={`${b.namn} – ${b.period} · bevakningslistan: ${b.koppling}`}>
+                    {b.noga && '◆ '}
+                    {b.kortnamn}
+                  </a>
+                  <span class="rr-m rr-m--bev" title={`Bevakningslistan – ${b.koppling}`}>
+                    {b.indextung ? 'indextung' : 'bevakning'}
+                  </span>
+                </span>
+                <span class="rr-period" title={b.period}>
+                  {periodKort(b.period)}
+                </span>
+                <span class="rr-bryt" aria-hidden="true" />
+                <span class="rr-dag" title={relativ(b.datum, nu)}>
+                  {kort(b.datum)}
+                </span>
+                <span class="rr-h" title={`Bevakningslistan: ${b.koppling}`}>
+                  {b.koppling}
+                </span>
+                <span class="rr-c rr-c--ej" />
+                <span class="rr-c rr-g rr-c--ej" />
+                <span class="rr-c rr-c--ej" />
+                <span class="rr-c" data-etikett="Kurs" title={kurstitel}>
+                  {k ? <b class={klass(k.bolag)}>{tecken(k.bolag)}</b> : <span class="rr-tom">–</span>}
+                </span>
+                {b.kommande && (
+                  <span class="rr-kl">
+                    {callAv(b.bolag) && <CallTagg call={callAv(b.bolag)!} />}
+                    <span class="rr-m" title={idagRad ? 'Rapporten kommer i dag – klockslaget står inte i Börsdatas kalender' : relativ(b.datum, nu)}>
+                      {idagRad ? 'i dag' : 'kommer'}
+                    </span>
+                  </span>
+                )}
+                {!b.kommande && callAv(b.bolag) && (
+                  <span class="rr-las">
+                    <span class="rr-ikon--call">
+                      <CallTagg call={callAv(b.bolag)!} visaTid={false} />
+                    </span>
+                  </span>
+                )}
+                <details class="rr-mer">
+                  <summary>Kopplingen och kursen</summary>
+                  <div class="rr-mer-text">
+                    <p class="rr-mer-rubrik">
+                      {kortAr(b.datum)} · bevakningslistan: {b.koppling}
+                      {b.noga && ' · följ noga'}
+                    </p>
+                    <p>
+                      <span class="rr-etikett">Kurs</span>{' '}
+                      {k ? (
+                        <>
+                          {tecken(k.bolag)} {fonsterText(k)}
+                          {k.index != null && `; ${k.indexNamn} ${tecken(k.index)}`}.
+                        </>
+                      ) : b.kommande ? (
+                        'Räknas när rapporten kommit och börsen stängt.'
+                      ) : (
+                        b.kursSaknas
+                      )}
+                    </p>
+                    <p class="rr-kallor">
+                      Rapportdagen ur Börsdatas rapportkalender, kurserna ur Börsdata. Rapporten hämtas inte till sajten – den finns hos bolaget. <a href={b.bolagHref}>Bolagets sida</a> ·{' '}
+                      <a href="/bevakningslista/">Bevakningslistan</a>
+                    </p>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+        <p class="meta rr-tomt" data-tomt hidden>
+          Inga rapporter med de här filtren.
+        </p>
+      </div>
+    )
+  }
+
+  {(
+  <div class="rr-om">
+  <SaRaknas rubrik="Så räknas det">
+    <p>
+      Innehavens kvartalsrapporter och presentationer, hämtade från bolagen själva (MFN, Cision, SEC eller IR-sidan) samma dag de publiceras, och
+      PDF:er jag lagt i Drive-mappen <em>Investering/Rapporter</em>. Rapporten läggs upp så fort den hämtats; siffrorna fylls i efter hand och står som
+      ett streck tills de finns ({medSiffror} av {rader.length} rapporter har dem i dag). Talet överst är kön Rapporter att läsa – varje kvartalsrapport
+      sedan {kortAr(rk.fran)} för innehaven i {pfText}{pfFran} –, och <strong>Läs nästa</strong> går till den första olästa i listan som den är filtrerad och
+      sorterad.
+    </p>
+    <p>
+      <strong>Mot kons.</strong> är huvudtalet – oftast justerat rörelseresultat, vinst per aktie eller för banker resultatet före skatt – mot
+      analytikernas förväntan före rapporten, i procent (i procentenheter, pe, för marginaler och tillväxttal); före utfallet står förväntan
+      (<em>väntat …</em>). <strong>Guidning</strong> är bolagets prognos mot den förra – höjd, sänkt, oförändrad, ny eller ingen – och, när det går
+      att se, mot konsensus. <strong>Est. 12 m</strong> är Claudes uppskattning – inte konsensus – av hur analytikernas estimat för vinst per aktie
+      de kommande tolv månaderna ändras efter rapporten. <strong>Kurs</strong> är aktiens rörelse rapportdagen (dagen efter när rapporten kom efter
+      stängning), räknad ur kurserna. Grönt och rött bara utanför ±1. <em>Kursivt</em> i Mot kons. betyder tunt underlag – färre än fyra
+      analytiker, ibland bara en. Musen över ett tal visar måttet, källan och antalet analytiker; pilen först i raden fäller ut allt.
+    </p>
+    <p>
+      <strong>Kapitalmarknadsdagar</strong> – också investerar-, analytiker- och strategidagar – står med som <em>CMD</em> i rapportspalten, med dagens
+      namn i spalten för huvudtalet: innehavens dagar ur rapportkalendern, som agenten Rapportkalendern för in varje måndag (90 dagar framåt). De har
+      kursreaktionen och knappen Läst men inga tal mot konsensus, och räknas inte i kön; de kommande står överst och under Kommande rapporter.
+    </p>
+    <p>
+      <strong>Bevakningslistan</strong> står med, märkt <em>bevakning</em>: bolagen jag följer utan att äga dem, med rapportdagen ur Börsdatas
+      rapportkalender och kursreaktionen ur Börsdatas stängningar. Klockslaget saknas, så reaktionen räknas efter börsen – rapportdagen i Norden och
+      London (rapporterna kommer före stängning), dagen efter i Tokyo, Hongkong och Seoul (efter stängning) och annars två handelsdagar, från
+      stängningen före rapportdagen till stängningen dagen efter; svenska bolag mot OMXSPI. Rapporten och presentationen hämtas till sajten som
+      för innehaven (sedan 7 november 2026) – nordiska ur MFN eller Cision, amerikanska ur SEC, övriga när bolaget har en IR-sida i
+      <code>bevakning/kallor/rapporter.yaml</code> – och raden får då ikonerna och knappen Läst; inga tal mot konsensus, och kön räknar dem inte.
+      Bland de olästa står bara dagens och nästa rapportdags, överst med de andra – alla olästa står under <strong>Bevakning</strong>, de lästa
+      under Lästa. Sökrutan hittar också peerna: ett innehavs namn visar bolagen som pekar på det.
+    </p>
+    <p>
+      <strong>De indextunga</strong> – de största bolagen i MSCI ACWI som jag inte äger, märkta <em>indextung</em> – står som innehaven
+      (sedan 17 november 2026): rapporterna de kommande två veckorna överst och under Kommande rapporter (utan konsensus), och bland de olästa
+      tills jag bockat av dem – de som inte hämtats en vecka från rapportdagen. Kön och Läs nästa räknar dem inte. Filtret
+      <strong>Indextunga</strong> visar bara dem; de står också i <a href="/rapporter/">Rapportkalendern</a>.
+    </p>
+    <p>
+      Förvalt står de senaste rapporterna överst (samma dag störst vikt först). <strong>Mest utslag</strong> sorterar först de rapporter där
+      Rapportkortet säger att en punkt i Tes-banken passerat sin tröskel, guidningen sänkts eller att det är en vinstvarning (<strong>!</strong> före namnet), sedan efter det största av talen i raden (utan tecken), sedan störst
+      vikt. Ett tryck på en spaltrubrik sorterar på den spalten, ett till vänder ordningen. Siffrorna skrivs av agenterna Förväntan (konsensus före
+      rapporten) och Rapportkortet (utfallet efter) i <code>bevakning/data/rapportutfall.yaml</code>; kursen räknas av sajten. Bocka av med
+      <strong>Läst</strong> – det sparas i dagboken och går att ångra.
+    </p>
+  </SaRaknas>
+  </div>
+  )}
+
+  {
+    kommandeLista.length > 0 && (
+      <section class="sektion" id="kommande">
+        <div class="sektion-huvud">
+          <h2>Kommande rapporter</h2>
+          <span class="antal">
+            konsensus inför rapporten · {kommandeLista.length} de närmaste två veckorna · <a href={'/rapporter/'}>hela kalendern</a>
+          </span>
+        </div>
+        <ul class="rr-kommande sans" data-kommande>
+          {kommandeLista.map(({ k, b }) => {
+            if (b)
+              return (
+                <li data-pf="bevakning indextung" data-namn={`${b.namn} ${b.period} ${b.koppling}`.toLowerCase()}>
+                  <span class="rr-kdag" data-datum={iso(b.datum)}>
+                    {kort(b.datum)}
+                    <span class="relativ">{relativ(b.datum, nu)}</span>
+                  </span>
+                  <span class="rr-knamn">
+                    <a href={b.bolagHref}>
+                      {b.namn} – {b.period}
+                    </a>
+                    <span class="meta"> · {b.koppling}</span>
+                  </span>
+                  <span class="rr-kkons">
+                    <span class="meta">Indextung – ingen konsensus, dagen ur Börsdatas rapportkalender</span>
+                  </span>
+                </li>
+              );
+            if (!k) return null;
+            const kons = konsensusText(k.konsensus);
+            const vantat = k.matt.filter((m) => m.vantat != null);
+            return (
+              <li data-pf={k.portfoljer.map((p) => p.portfolj).join(' ')} data-namn={`${k.namn} ${k.period}`.toLowerCase()}>
+                <span class="rr-kdag" data-datum={iso(k.datum)}>
+                  {kort(k.datum)}
+                  {k.tid && ` ${k.tid}`}
+                  <span class="relativ">{relativ(k.datum, nu)}</span>
+                </span>
+                <span class="rr-knamn">
+                  <a href={k.bolagHref}>
+                    {k.namn} – {k.period}
+                  </a>
+                  <span class="meta">
+                    {k.portfoljer.map((p) => ` · ${p.namn} ${p.viktText}`).join('')}
+                    {!k.bekraftad && ' · obekräftat datum'}
+                  </span>
+                </span>
+                <span class="rr-kkons">
+                  {k.cmd ? (
+                    <span class="meta">{k.period} – ingen konsensus{k.tid && `, kl. ${k.tid}`}</span>
+                  ) : vantat.length > 0 ? (
+                    <>
+                      {vantat.map((m, i) => (
+                        <>
+                          {i > 0 && ' · '}
+                          {m.matt} <b>{belopp(m.vantat, m.enhet)}</b>
+                          {m.fjol != null && <span class="meta"> ({belopp(m.fjol, m.enhet)})</span>}
+                        </>
+                      ))}
+                      {kons && (
+                        <span class="meta">
+                          {' '}
+                          – {kons}
+                          {k.konsensus?.analytiker != null && k.konsensus.analytiker < 4 && ', tunt'}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span class="meta">{k.matt.length ? 'Konsensus inte publicerad än' : 'Konsensus sammanställs kvällen före'}</span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p class="meta rr-kommande-not">
+          Inom parentes samma period i fjol. Agenten Förväntan sammanställer konsensus vardagskvällarna före rapporten; när rapporten kommit fyller
+          Rapportkortet i utfallet för samma mått.
+        </p>
+      </section>
+    )
+  }
+</Base>
+
+<script>
+  // Ladda upp en rapport som inte gått att hämta (bolag vars webbplats stänger ute GitHub): PDF:en jag hämtat hos bolaget
+  // går till Workern (POST /api/rapportdokument), som sparar den i grenen filer och startar arbetsflödet Rapporter. Raden
+  // blir en vanlig rapport med ikonerna när rapporten gjorts till text och sajten byggts om – några minuter.
+  const valjare = document.createElement('input');
+  valjare.type = 'file';
+  valjare.accept = 'application/pdf,.pdf';
+  valjare.hidden = true;
+  document.body.append(valjare);
+  let aktuell: HTMLButtonElement | null = null;
+  const base64 = (fil: File) =>
+    new Promise<string>((ok, fel) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const s = String(r.result);
+        ok(s.slice(s.indexOf(',') + 1));
+      };
+      r.onerror = () => fel(r.error ?? new Error('Filen gick inte att läsa.'));
+      r.readAsDataURL(fil);
+    });
+  const satt = (k: HTMLButtonElement, status: string, text: string) => {
+    k.dataset.status = status;
+    k.title = text;
+    k.setAttribute('aria-label', text);
+    k.style.color = status === 'fel' ? 'var(--red)' : status === 'klar' ? 'var(--green, #2f6b3f)' : '';
+  };
+  document.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ladda]');
+    if (!k || k.dataset.status === 'skickar' || k.dataset.status === 'klar') return;
+    aktuell = k;
+    valjare.value = '';
+    valjare.click();
+  });
+  valjare.addEventListener('change', async () => {
+    const k = aktuell;
+    const fil = valjare.files?.[0];
+    if (!k || !fil) return;
+    if (fil.size > 20 * 1024 * 1024) return satt(k, 'fel', 'Filen är för stor – högst 20 MB.');
+    const vad = k.dataset.ladda === 'presentation' ? 'Presentationen' : 'Rapporten';
+    satt(k, 'skickar', `${vad} laddas upp …`);
+    try {
+      const q = new URLSearchParams({ rapport: k.dataset.rapport ?? '', bolag: k.dataset.bolag ?? '', slag: k.dataset.ladda ?? '' });
+      const r = await fetch(`/api/rapportdokument?${q}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await base64(fil), credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+      const text = j.varning || `${vad} är uppladdad – den görs till text och syns här om några minuter.`;
+      satt(k, 'klar', text);
+      alert(text);
+    } catch (fel) {
+      const text = fel instanceof Error ? fel.message : String(fel);
+      satt(k, 'fel', text);
+      alert(`${vad} kunde inte laddas upp: ${text}`);
+      delete k.dataset.status;
+      k.style.color = 'var(--red)';
+    }
+  });
+</script>
+
+<script>
+  // Filtren och sorteringen: allt sker här i webbläsaren över raderna som byggts. Valet står i adressen
+  // (?status=…&portfolj=…&sort=…&period=…&fran=…&till=…&q=…&bara=…), så att en länk visar samma urval, och sparas i
+  // webbläsaren tills nästa besök. Läst/oläst läses ur knappen Läst (RapportLast), som också vet om avbockningar efter
+  // bygget. En rad jag bockar av står kvar tills filtren ändras – listan hoppar inte medan jag läser.
+  type Filter = { status: string; portfolj: string; sort: string; period: string; fran: string; till: string; q: string; bara: string[] };
+  const STANDARD: Filter = { status: 'olasta', portfolj: 'alla', sort: 'senaste', period: '', fran: '', till: '', q: '', bara: [] };
+  // v2: förvalet blev senaste överst (3 november 2026) – ett tidigare sparat val med Mest utslag ska inte ta över.
+  const LAGRING = 'noterat-rapporter-filter-v2';
+  // Spaltrubrikerna: första trycket ger den första sorteringen, nästa den andra.
+  const KOLUMN: Record<string, [string, string]> = {
+    namn: ['namn', 'namn'],
+    datum: ['senaste', 'aldst'],
+    vikt: ['vikt', 'vikt'],
+    kons: ['kons-lag', 'kons-hog'],
+    guid: ['guid', 'guid'],
+    est: ['est-lag', 'est-hog'],
+    kurs: ['kurs-lag', 'kurs-hog'],
+  };
+  const ruta = document.querySelector<HTMLElement>('[data-filter]');
+  const nyckel = LAGRING;
+  const lista = document.querySelector<HTMLUListElement>('[data-rapportlista]');
+  if (ruta && lista) {
+    ruta.hidden = false;
+    const rader = [...lista.querySelectorAll<HTMLLIElement>(':scope > li.rr')];
+    const nasta = document.querySelector<HTMLAnchorElement>('[data-nasta]');
+    const visar = ruta.querySelector<HTMLElement>('[data-visar]')!;
+    const rensa = ruta.querySelector<HTMLButtonElement>('[data-rensa]')!;
+    const tomt = document.querySelector<HTMLElement>('[data-tomt]');
+    const periodVal = ruta.querySelector<HTMLSelectElement>('[data-period]')!;
+    const sortVal = ruta.querySelector<HTMLSelectElement>('[data-sort]')!;
+    const franFalt = ruta.querySelector<HTMLInputElement>('[data-fran]')!;
+    const tillFalt = ruta.querySelector<HTMLInputElement>('[data-till]')!;
+    const sokFalt = ruta.querySelector<HTMLInputElement>('[data-sok]')!;
+    const flerRad = ruta.querySelector<HTMLElement>('.rr-fler')!;
+    const flerKnapp = ruta.querySelector<HTMLButtonElement>('[data-fler]')!;
+    const rubriker = [...document.querySelectorAll<HTMLButtonElement>('[data-sort-kol]')];
+    const grupper = (namn: string) => [...ruta.querySelectorAll<HTMLButtonElement>(`[data-grupp="${namn}"] button`)];
+    const giltig = (namn: string, v: string) =>
+      namn === 'sort' ? [...sortVal.options].some((o) => o.value === v) : grupper(namn).some((b) => b.dataset.v === v);
+
+    const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const dagarSedan = (n: number) => {
+      const d = new Date(idag() + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() - n);
+      return d.toISOString().slice(0, 10);
+    };
+    const sasong = (s: string): [string, string] => {
+      const [ar, q] = s.split('-').map(Number);
+      return [new Date(Date.UTC(ar, (q - 1) * 3, 1)).toISOString().slice(0, 10), new Date(Date.UTC(ar, q * 3, 0)).toISOString().slice(0, 10)];
+    };
+    const normal = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+    // Valet: adressen först, annars det sparade, annars standard. Sorteringen sparas inte mellan besöken – sidan öppnas
+    // alltid med de senaste rapporterna överst (en länk med ?sort= visar ändå sin sortering).
+    const lasSparat = (): Partial<Filter> => {
+      try {
+        return JSON.parse(localStorage.getItem(nyckel) ?? '{}');
+      } catch {
+        return {};
+      }
+    };
+    const fran = new URLSearchParams(location.search);
+    const harAdress = ['status', 'portfolj', 'sort', 'period', 'fran', 'till', 'q', 'bara'].some((k) => fran.has(k));
+    const bas: Partial<Filter> = harAdress
+      ? {
+          status: fran.get('status') ?? undefined,
+          portfolj: fran.get('portfolj') ?? undefined,
+          sort: fran.get('sort') ?? undefined,
+          period: fran.get('period') ?? undefined,
+          fran: fran.get('fran') ?? undefined,
+          till: fran.get('till') ?? undefined,
+          q: fran.get('q') ?? undefined,
+          bara: (fran.get('bara') ?? '').split(',').filter(Boolean),
+        }
+      : { ...lasSparat(), sort: undefined };
+    const f: Filter = { ...STANDARD };
+    for (const k of Object.keys(STANDARD) as (keyof Filter)[]) if (bas[k] !== undefined) (f as any)[k] = bas[k];
+    for (const k of ['status', 'portfolj', 'sort'] as const) if (!giltig(k, f[k])) f[k] = STANDARD[k];
+    f.bara = (Array.isArray(f.bara) ? f.bara : []).filter((v) => giltig('bara', v));
+    // En period som räknas från i dag (senaste 7, 30 eller 90 dagarna) räknas om vid varje besök.
+    if (/^\d+$/.test(f.period)) f.fran = dagarSedan(Number(f.period));
+
+    const arLast = (li: HTMLElement) => li.querySelector<HTMLElement>('[data-rapport-last]')?.dataset.last === 'last';
+    const arKommande = (li: HTMLElement) => li.dataset.kommande === '1';
+    // Bevakningslistans rapporter (src/lib/bevakningsrapporter.ts): räknas för sig och aldrig i kön (Läs nästa). De som
+    // hämtats (data-bevlas) har rapporten och knappen Läst och står bland de lästa när jag bockat av dem; de andra har
+    // bara dagen och kursen.
+    const arBev = (li: HTMLElement) => li.dataset.bev === '1';
+    const harBock = (li: HTMLElement) => li.dataset.bevlas === '1';
+    // De indextunga står bland de olästa som innehaven: de hämtade tills de bockats av (från 17 november 2026, då de kom
+    // med – de äldre står under Indextunga), de andra en vecka från rapportdagen.
+    const arIdx = (li: HTMLElement) => li.dataset.idx === '1';
+    const veckaSedan = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() - 7 * 86400000));
+    const idxOlast = (li: HTMLElement) => arIdx(li) && ((harBock(li) && (li.dataset.datum ?? '') >= '2026-11-17') || (li.dataset.datum ?? '') >= veckaSedan());
+    const tal = (li: HTMLElement, k: string) => {
+      const v = li.dataset[k];
+      return v === undefined || v === '' ? null : Number(v);
+    };
+    // Tal utan värde står sist, åt vilket håll det än sorteras.
+    const efter = (k: string, riktning: 1 | -1) => (a: HTMLElement, b: HTMLElement) => {
+      const x = tal(a, k);
+      const y = tal(b, k);
+      if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+      return riktning * (x - y);
+    };
+    const vikt = (a: HTMLElement, b: HTMLElement) => (tal(b, 'vikt') ?? 0) - (tal(a, 'vikt') ?? 0);
+    const nyast = (a: HTMLElement, b: HTMLElement) => b.dataset.datum!.localeCompare(a.dataset.datum!);
+    const jamfor: Record<string, (a: HTMLElement, b: HTMLElement) => number> = {
+      utslag: (a, b) => Number(b.dataset.viktig === '1') - Number(a.dataset.viktig === '1') || efter('utslag', -1)(a, b) || vikt(a, b) || nyast(a, b),
+      vikt: (a, b) => vikt(a, b) || nyast(a, b),
+      senaste: (a, b) => nyast(a, b) || vikt(a, b),
+      aldst: (a, b) => a.dataset.datum!.localeCompare(b.dataset.datum!) || vikt(a, b),
+      'kons-lag': (a, b) => efter('kons', 1)(a, b) || vikt(a, b),
+      'kons-hog': (a, b) => efter('kons', -1)(a, b) || vikt(a, b),
+      'est-lag': (a, b) => efter('est', 1)(a, b) || vikt(a, b),
+      'est-hog': (a, b) => efter('est', -1)(a, b) || vikt(a, b),
+      'kurs-lag': (a, b) => efter('kurs', 1)(a, b) || vikt(a, b),
+      'kurs-hog': (a, b) => efter('kurs', -1)(a, b) || vikt(a, b),
+      guid: (a, b) => efter('guid', 1)(a, b) || vikt(a, b),
+      namn: (a, b) => (a.dataset.titel ?? '').localeCompare(b.dataset.titel ?? '', 'sv'),
+    };
+
+    const passar = (li: HTMLElement) => {
+      // En rapport som inte kommit än står med bland de olästa och i Alla, men inte bland de lästa eller i Visa bara.
+      if (arKommande(li) && (f.status === 'lasta' || f.bara.length)) return false;
+      // Bevakningslistan: aldrig bland de lästa eller i Visa bara; bland de olästa i alla portföljer bara dagens och nästa
+      // rapportdags – alla under Bevakning och under Alla.
+      if (arBev(li) && (f.bara.length || (f.status === 'lasta' && !harBock(li)))) return false;
+      if (arBev(li) && f.status === 'olasta' && !['bevakning', 'indextung'].includes(f.portfolj) && !arKommande(li) && li.dataset.datum !== idag() && !idxOlast(li)) return false;
+      const last = arLast(li);
+      // Dagens rapporter står kvar bland de olästa också när jag läst dem (nedtonade) – så att dagens rapporter alltid syns
+      // överst med sina siffror.
+      if (f.status === 'olasta' && last && li.dataset.datum !== idag()) return false;
+      if (f.status === 'lasta' && !last) return false;
+      if (f.portfolj !== 'alla' && !(li.dataset.pf ?? '').split(' ').includes(f.portfolj)) return false;
+      const dag = li.dataset.datum ?? '';
+      if (f.fran && dag < f.fran) return false;
+      if (f.till && dag > f.till) return false;
+      if (f.q && !normal(li.dataset.namn ?? '').includes(normal(f.q))) return false;
+      if (f.bara.includes('viktig') && li.dataset.viktig !== '1') return false;
+      if (f.bara.includes('lasning') && li.dataset.lasning !== '1') return false;
+      if (f.bara.includes('markeringar') && li.dataset.mk !== '1') return false;
+      return true;
+    };
+
+    // Läs nästa: den första olästa raden som syns, i den ordning listan står.
+    const uppdateraNasta = () => {
+      if (!nasta) return;
+      const forsta = [...lista.children].find((li) => li instanceof HTMLElement && !li.hidden && !arKommande(li) && !arBev(li) && li.dataset.cmd !== '1' && !arLast(li)) as HTMLElement | undefined;
+      const a = forsta?.querySelector<HTMLAnchorElement>('.rr-titel');
+      nasta.hidden = !a;
+      if (a) nasta.href = a.href;
+    };
+    const visaFler = (ja: boolean) => {
+      flerRad.hidden = !ja;
+      flerKnapp.setAttribute('aria-expanded', String(ja));
+    };
+    const rita = () => {
+      for (const [g, v] of [
+        ['status', f.status],
+        ['portfolj', f.portfolj],
+      ] as const)
+        for (const b of grupper(g)) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+      for (const b of grupper('bara')) b.setAttribute('aria-pressed', String(f.bara.includes(b.dataset.v!)));
+      sortVal.value = f.sort;
+      periodVal.value = [...periodVal.options].some((o) => o.value === f.period) ? f.period : f.fran || f.till ? 'egen' : '';
+      franFalt.value = f.fran;
+      tillFalt.value = f.till;
+      if (sokFalt.value !== f.q) sokFalt.value = f.q;
+      for (const r of rubriker) {
+        const [a, b] = KOLUMN[r.dataset.sortKol!];
+        const aktiv = f.sort === a || f.sort === b;
+        r.setAttribute('aria-pressed', String(aktiv));
+        r.dataset.riktning = aktiv && a !== b ? (f.sort === a ? '1' : '2') : '';
+      }
+      const flerAktivt = Boolean(f.fran || f.till || f.bara.length);
+      flerKnapp.textContent = flerAktivt ? `Fler filter (${(f.fran || f.till ? 1 : 0) + f.bara.length})` : 'Fler filter';
+    };
+    const spara = () => {
+      const p = new URLSearchParams();
+      for (const k of ['status', 'portfolj', 'sort', 'period', 'fran', 'till', 'q'] as const) if (f[k] && f[k] !== STANDARD[k]) p.set(k, f[k]);
+      if (/^\d+$/.test(f.period)) p.delete('fran');
+      if (f.bara.length) p.set('bara', f.bara.join(','));
+      const q = p.toString();
+      history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`);
+      try {
+        const { sort: _sort, ...minns } = f;
+        localStorage.setItem(nyckel, JSON.stringify(minns));
+      } catch {
+        /* privat läge */
+      }
+    };
+    // Dagens rapporter och de som inte kommit än står alltid överst, vilken sortering som än valts – så syns det direkt att
+    // en rapport kommit, också innan den fått sina siffror (rader utan tal står annars sist): först dagens hämtade, sedan
+    // dagens som väntas (i klockslagets ordning) och sist de kommande dagarnas.
+    const grupp = (li: HTMLElement, dag: string) => (arKommande(li) ? (li.dataset.datum === dag ? 2 : 3) : li.dataset.datum === dag ? 1 : 4);
+    const klocka = (li: HTMLElement) => (li.dataset.klocka || '99.99').padStart(5, '0');
+    const tillampa = () => {
+      const dag = idag();
+      const valt = jamfor[f.sort] ?? jamfor.senaste;
+      const ordning = [...rader].sort((a, b) => {
+        const ga = grupp(a, dag);
+        const gb = grupp(b, dag);
+        if (ga !== gb) return ga - gb;
+        if (ga === 2 || ga === 3) return a.dataset.datum!.localeCompare(b.dataset.datum!) || klocka(a).localeCompare(klocka(b)) || vikt(a, b);
+        return valt(a, b);
+      });
+      let n = 0;
+      let k = 0;
+      let bv = 0;
+      for (const li of ordning) {
+        li.hidden = !passar(li);
+        if (!li.hidden) arKommande(li) ? k++ : arBev(li) ? bv++ : n++;
+        lista.append(li);
+      }
+      for (const li of document.querySelectorAll<HTMLElement>('[data-kommande] > li'))
+        li.hidden = (f.portfolj !== 'alla' && !(li.dataset.pf ?? '').split(' ').includes(f.portfolj)) || (Boolean(f.q) && !normal(li.dataset.namn ?? '').includes(normal(f.q)));
+      const andrat = (['status', 'portfolj', 'period', 'fran', 'till', 'q'] as const).some((k) => f[k] !== STANDARD[k]) || f.bara.length > 0;
+      const antal = rader.filter((li) => !arKommande(li) && !arBev(li)).length;
+      const delar =
+        f.portfolj === 'bevakning' || f.portfolj === 'indextung'
+          ? [`${bv} rapporter`]
+          : [n === antal ? `${antal} rapporter` : `${n} av ${antal} rapporter`, ...(bv ? [`${bv} i bevakningslistan`] : [])];
+      if (k) delar.push(`${k} kommande`);
+      visar.textContent = delar.join(' · ');
+      rensa.hidden = !andrat;
+      if (tomt) tomt.hidden = n + bv > 0;
+      rita();
+      uppdateraNasta();
+      spara();
+    };
+
+    for (const g of ['status', 'portfolj'] as const)
+      for (const b of grupper(g))
+        b.addEventListener('click', () => {
+          f[g] = b.dataset.v!;
+          tillampa();
+        });
+    for (const b of grupper('bara'))
+      b.addEventListener('click', () => {
+        const v = b.dataset.v!;
+        f.bara = f.bara.includes(v) ? f.bara.filter((x) => x !== v) : [...f.bara, v];
+        tillampa();
+      });
+    sortVal.addEventListener('change', () => {
+      f.sort = sortVal.value;
+      tillampa();
+    });
+    for (const r of rubriker)
+      r.addEventListener('click', () => {
+        const [a, b] = KOLUMN[r.dataset.sortKol!];
+        f.sort = f.sort === a ? b : a;
+        tillampa();
+      });
+    periodVal.addEventListener('change', () => {
+      const v = periodVal.value;
+      f.period = v === 'egen' ? '' : v;
+      if (v === '') [f.fran, f.till] = ['', ''];
+      else if (/^\d+$/.test(v)) [f.fran, f.till] = [dagarSedan(Number(v)), ''];
+      else if (v.startsWith('s:')) [f.fran, f.till] = sasong(v.slice(2));
+      else visaFler(true);
+      tillampa();
+    });
+    for (const [falt, k] of [
+      [franFalt, 'fran'],
+      [tillFalt, 'till'],
+    ] as const)
+      falt.addEventListener('change', () => {
+        f[k] = falt.value;
+        f.period = '';
+        tillampa();
+      });
+    let vanta: number | undefined;
+    sokFalt.addEventListener('input', () => {
+      clearTimeout(vanta);
+      vanta = window.setTimeout(() => {
+        f.q = sokFalt.value.trim();
+        tillampa();
+      }, 150);
+    });
+    rensa.addEventListener('click', () => {
+      Object.assign(f, { ...STANDARD, sort: f.sort, bara: [] });
+      tillampa();
+    });
+    flerKnapp.addEventListener('click', () => visaFler(flerRad.hidden));
+    if (f.fran || f.till || f.bara.length) visaFler(true);
+
+    // När jag bockar av (eller ångrar) en rapport står raden kvar, men Läs nästa och nedtoningen följer med.
+    new MutationObserver(uppdateraNasta).observe(lista, { subtree: true, attributes: true, attributeFilter: ['data-last'] });
+
+    // Siffrorna: pilen först i raden fäller ut rutan under raden (utan skript är rutan en vanlig utfällbar rad).
+    lista.classList.add('rr-js');
+    for (const knapp of lista.querySelectorAll<HTMLButtonElement>('[data-visa]')) {
+      const mer = knapp.closest('li')?.querySelector<HTMLDetailsElement>('.rr-mer');
+      if (!mer) continue;
+      knapp.addEventListener('click', () => {
+        mer.open = !mer.open;
+        knapp.setAttribute('aria-expanded', String(mer.open));
+      });
+    }
+
+    // Rapporterna som inte kommit än: klockslaget, och när det passerats utan att rapporten hämtats säger raden det –
+    // så syns det svart på vitt om rapporten kommit. Räknas om varje minut.
+    const klockan = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(',', '');
+    const kommandeStatus = () => {
+      const nu = klockan();
+      for (const li of rader.filter(arKommande)) {
+        const s = li.querySelector<HTMLElement>('[data-status]');
+        if (!s) continue;
+        const kl = (li.dataset.klocka ?? '').replace('.', ':');
+        const nar = `${li.dataset.datum} ${kl || '23:59'}`;
+        const passerad = nu >= nar;
+        s.textContent = kl ? (passerad ? `kl. ${li.dataset.klocka} – ej hämtad` : `kommer kl. ${li.dataset.klocka}`) : passerad ? 'ej hämtad än' : 'kommer';
+        s.classList.toggle('rr-m--sen', passerad);
+      }
+    };
+    kommandeStatus();
+    setInterval(kommandeStatus, 60000);
+
+    // Efter knapparnas egna skript (avbockningar efter bygget läses in där).
+    setTimeout(tillampa, 0);
+  }
+</script>
+
+<style>
+  /* Huvudet: titeln, kön och Läs nästa på en rad. */
+  .rr-huvud {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .rr-huvud h1 {
+    margin: 0 0 0.2rem;
+  }
+  .rr-huvud-hoger {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .rr-framsteg {
+    display: inline-block;
+    width: 7rem;
+    height: 5px;
+    background: var(--ground);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .rr-framsteg > span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+  }
+  .rr-nasta {
+    font-size: 0.86rem;
+    padding: 4px 14px;
+  }
+
+  /* Verktygsraden: filtren och sorteringen på en rad. */
+  .rr-verktyg {
+    margin: 0.6rem 0 0.5rem;
+    display: grid;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .rr-verktygsrad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+  }
+  .rr-verktygsrad[hidden] {
+    display: none;
+  }
+  .rr-seg {
+    gap: 4px;
+  }
+  .rr-seg button {
+    font-size: 0.78rem;
+    padding: 2px 10px;
+  }
+  .rr-val {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid rgba(85, 65, 42, 0.35);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .rr-sok {
+    width: 9.5rem;
+  }
+  .rr-falt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-3);
+  }
+  .rr-fler-knapp,
+  .rr-rensa {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gron);
+    cursor: pointer;
+  }
+  .rr-fler-knapp::after {
+    content: ' ▾';
+    font-size: 0.68rem;
+  }
+  .rr-fler-knapp[aria-expanded='true']::after {
+    content: ' ▴';
+  }
+  .rr-rensa {
+    text-decoration: underline;
+  }
+  .rr-hoger {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .rr-visar {
+    font-size: 0.78rem;
+    display: inline-flex;
+    gap: 8px;
+  }
+
+  /* Tabellen: en rad per rapport, ungefär 33 px hög – ett trettiotal rapporter på en skärm. Spalternas rubriker står kvar
+     överst när listan rullas. */
+  .rr-tabell {
+    --rr-spalter: 1.3rem minmax(6rem, 1fr) 4.5rem 3.2rem 4.3rem 5rem 3.3rem 4rem 5.5rem 4.3rem;
+    font-family: var(--sans);
+  }
+  .rr-kolumner,
+  .rr {
+    display: grid;
+    grid-template-columns: var(--rr-spalter);
+    column-gap: 6px;
+    align-items: center;
+  }
+  .rr-kolumner {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line-strong);
+    padding: 4px 0 3px;
+  }
+  .rr-kolumner button {
+    font: inherit;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    background: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rr-kolumner button:hover,
+  .rr-kolumner button[aria-pressed='true'] {
+    color: var(--gron);
+  }
+  .rr-kolumner button.rr-hk {
+    text-align: right;
+  }
+  .rr-kolumner button[aria-pressed='true']::after {
+    content: ' ▾';
+  }
+  .rr-kolumner button[data-riktning='2']::after {
+    content: ' ▴';
+  }
+  .rr-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .rr {
+    min-height: 35px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.88rem;
+    line-height: 1.3;
+  }
+  .rr:hover {
+    background: rgba(31, 61, 49, 0.045);
+  }
+  .rr-pil {
+    font: inherit;
+    font-size: 0.8rem;
+    width: 1.3rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+    cursor: pointer;
+    line-height: 1;
+  }
+  button.rr-pil:hover {
+    color: var(--gron);
+  }
+  .rr-pil[aria-expanded='true'] {
+    color: var(--gron);
+    transform: rotate(90deg);
+  }
+  .rr-namn {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .rr-titel {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--gron);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .rr-titel:hover {
+    text-decoration: underline;
+  }
+  .rr-viktig {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--red);
+    color: var(--benvit);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-decoration: none;
+    align-self: center;
+  }
+  .rr-m {
+    flex: none;
+    font-size: 0.76rem;
+    color: var(--ink-3);
+    text-decoration: none;
+  }
+  /* Etiketterna bakom namnet (läsning, ✎, ej hämtad) ger vika först när platsen tar slut – namnet kortas sist. */
+  .rr-namn .rr-m {
+    flex: 0 10000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Klockslaget för en rapport som inte kommit än står där ikonerna och Läst kommer att stå. */
+  .rr-kl {
+    grid-column: span 2;
+    justify-self: end;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .rr-kl .rr-m {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  a.rr-m:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .rr-m--ljus {
+    color: var(--green);
+  }
+  .rr-m--varning {
+    color: var(--red);
+  }
+  .rr-bryt {
+    display: none;
+  }
+  /* Snabblänkarna till rapporten, presentationen och rapportcallet (telefonluren, längst till höger): tre fasta
+     platser, så att ikonerna står i samma lodräta rad oavsett vilka som finns. */
+  .rr-las {
+    display: grid;
+    grid-template-columns: 26px 26px 26px;
+    gap: 4px;
+    justify-content: end;
+    align-items: center;
+    overflow: hidden;
+  }
+  .rr-ikon--pdf {
+    grid-column: 1;
+  }
+  .rr-ikon--call {
+    grid-column: 3;
+    display: flex;
+    justify-content: center;
+  }
+  .rr-ikon--pres {
+    grid-column: 2;
+  }
+  /* Ikonerna: ett dokument märkt PDF för rapporten och en duk med staplar för presentationen – egna, inte
+     programmens loggor. */
+  .rr-ikon {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    text-decoration: none;
+  }
+  /* Uppladdningen: samma ikoner med en pil uppåt, svagare tills musen är över; ingen ram som en knapp. */
+  .rr-ikon--ladda {
+    border: 0;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  .rr-ikon--ladda:hover,
+  .rr-ikon--ladda:focus-visible {
+    opacity: 1;
+  }
+  .rr-ikon--ladda[data-status] {
+    opacity: 1;
+    cursor: default;
+  }
+  .rr-ikon:hover,
+  .rr-ikon:focus-visible {
+    background: var(--ground);
+  }
+  .rr-ikon--pdf {
+    color: var(--red);
+  }
+  .rr-ikon--pres {
+    color: var(--massing-text);
+  }
+  .rr-ik-blad {
+    fill: var(--paper);
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+  .rr-ik-linje {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rr-ik-fyll {
+    fill: currentColor;
+  }
+  .rr-ik-text {
+    fill: var(--paper);
+    font-family: var(--sans);
+    font-size: 5.6px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .rr-period {
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  .rr-hperiod,
+  .rr-hlas {
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .rr-dag {
+    color: var(--ink-2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .rr-c {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rr-g {
+    text-align: left;
+  }
+  .rr-c b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rr-c .pos,
+  .rr-c b.pos {
+    color: var(--green);
+  }
+  .rr-c .neg,
+  .rr-c b.neg {
+    color: var(--red);
+  }
+  .rr-c small {
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  /* Tunt underlag – färre än fyra analytiker bakom konsensus: kursivt och lite lättare. */
+  .rr-c b.rr-tunn {
+    font-style: italic;
+    font-weight: 500;
+  }
+  .rr-tom {
+    color: var(--line-strong);
+  }
+  .rr-h,
+  .rr-hhuvud {
+    display: none;
+  }
+  .rr-h {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+  }
+  .rr-hhuvud {
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    text-align: right;
+  }
+  @media (min-width: 1200px) {
+    .rr-tabell {
+      --rr-spalter: 1.3rem minmax(9rem, 0.8fr) 4.4rem 3.6rem minmax(11rem, 1fr) 4.8rem 8rem 4rem 4.6rem 5.7rem 4.6rem;
+    }
+    .rr-h,
+    .rr-hhuvud {
+      display: block;
+    }
+    .rr-vantat {
+      display: none;
+    }
+  }
+  .rr-last {
+    justify-self: end;
+  }
+
+  /* Siffrorna i detalj: rutan under raden, i hela tabellens bredd. */
+  .rr-mer {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+  }
+  .rr-mer > summary {
+    cursor: pointer;
+    color: var(--ink-3);
+    padding-left: calc(1.3rem + 10px);
+  }
+  .rr-lista.rr-js .rr-mer > summary {
+    display: none;
+  }
+  .rr-lista.rr-js .rr-mer:not([open]) {
+    display: none;
+  }
+  .rr-mer-text {
+    margin: 4px 0 8px calc(1.3rem + 6px);
+    padding: 8px 12px;
+    background: var(--ground);
+    border-radius: 6px;
+    color: var(--ink-2);
+    line-height: 1.5;
+    max-width: 56rem;
+  }
+  .rr-mer-text :global(p) {
+    margin: 0.3rem 0 0;
+  }
+  .rr-mer-text :global(:is(p, ul):first-child) {
+    margin-top: 0;
+  }
+  .rr-mer-rubrik {
+    color: var(--ink-3);
+  }
+  .rr-matt {
+    margin: 0.3rem 0 0;
+    padding-left: 1.1rem;
+  }
+  .rr-etikett {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rr-mer-text :global(.rr-kallor) {
+    color: var(--ink-3);
+    font-size: 0.76rem;
+  }
+  .rr-tomt {
+    margin: 1rem 0;
+  }
+  .rr-om {
+    margin-top: 0.8rem;
+  }
+
+  /* Kommande rapporter */
+  .rr-kommande {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+  }
+  .rr-kommande > li {
+    display: grid;
+    grid-template-columns: 6.6rem minmax(0, 1fr);
+    grid-template-areas:
+      'dag namn'
+      'dag kons';
+    gap: 2px 14px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rr-kdag {
+    grid-area: dag;
+    color: var(--ink-2);
+    line-height: 1.3;
+  }
+  .rr-kdag .relativ {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+  .rr-knamn {
+    grid-area: namn;
+  }
+  .rr-knamn a {
+    font-weight: 600;
+    color: var(--gron);
+    text-decoration: none;
+  }
+  .rr-knamn a:hover {
+    text-decoration: underline;
+  }
+  .rr-kkons {
+    grid-area: kons;
+    color: var(--ink-2);
+  }
+  .rr-kkons b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .rr-kommande-not {
+    margin-top: 0.5rem;
+  }
+  @media (min-width: 900px) {
+    .rr-kommande > li {
+      grid-template-columns: 6.6rem minmax(16rem, 0.9fr) minmax(0, 1.6fr);
+      grid-template-areas: 'dag namn kons';
+    }
+  }
+
+  /* iPad mini på höjden (under 800 px): talen och Läst lite smalare, så att bolagsnamnen får plats. Ikonerna behöver
+     sina 56 px (två platser om 26 px). */
+  @media (min-width: 621px) and (max-width: 799px) {
+    .rr-tabell {
+      --rr-spalter: 1.3rem minmax(6rem, 1fr) 4.3rem 3.2rem 4.2rem 4.9rem 3.2rem 3.9rem 5.4rem 3.8rem;
+    }
+    .rr-lista .rr .rl-last-knapp {
+      padding: 2px 9px;
+    }
+  }
+  /* Smal skärm (iPad på höjden): guidningen utan "mot konsensus" – det står i rutan vid musen och under pilen. */
+  @media (max-width: 1199px) {
+    .rr-g small {
+      display: none;
+    }
+  }
+  /* Raderna som inte kommit än: klockslaget, och kursivt namn tills rapporten hämtats. */
+  .rr--kommer .rr-titel {
+    font-style: italic;
+    font-weight: 500;
+  }
+  .rr-m--kommer {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .rr-m--sen {
+    color: var(--red);
+  }
+  /* Kapitalmarknadsdagarna (också investerar- och analytikerdagar): CMD i rapportspalten, dagens namn i spalten för
+     huvudtalet – inga tal mot konsensus. */
+  .rr--cmd .rr-period {
+    color: var(--massing-text);
+    font-weight: 600;
+  }
+  .rr--cmd .rr-h {
+    font-style: italic;
+  }
+  .rr-m--cmd {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  /* Bevakningslistan: namnet i ett dämpat grönt och märket bevakning – raderna har bara dagen och kursen. */
+  .rr--bev .rr-titel {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .rr-m--bev {
+    color: var(--massing-text);
+  }
+  .rr--bev .rr-h {
+    font-style: italic;
+  }
+  /* Mobilen: namnet, perioden, ikonerna och Läst på första raden, dagen och talen på den andra. */
+  @media (max-width: 620px) {
+    .rr-kolumner {
+      display: none;
+    }
+    .rr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 10px;
+      padding: 6px 0;
+    }
+    .rr-pil {
+      align-self: center;
+    }
+    .rr-namn {
+      flex: 1 1 0;
+    }
+    /* Perioden, ikonerna och Läst står kvar på namnets rad; dagen och talen bryts till raden under. */
+    .rr-period {
+      order: 1;
+      flex: none;
+    }
+    .rr-las,
+    .rr-last,
+    .rr-kl {
+      order: 2;
+      align-self: center;
+    }
+    /* Lika bred för Läst och ✓ Läst, så att ikonerna står i samma lodräta rad. */
+    .rr-last {
+      display: flex;
+      justify-content: flex-end;
+      min-width: 66px;
+    }
+    .rr-las:empty {
+      display: none;
+    }
+    .rr-bryt {
+      display: block;
+      order: 3;
+      flex-basis: 100%;
+      height: 0;
+    }
+    .rr-dag,
+    .rr-c {
+      order: 4;
+      font-size: 0.76rem;
+    }
+    .rr-mer {
+      order: 5;
+      flex-basis: 100%;
+    }
+    .rr-dag {
+      padding-left: calc(1.3rem + 10px);
+    }
+    .rr-framsteg {
+      display: none;
+    }
+    .rr-c,
+    .rr-g {
+      text-align: left;
+    }
+    .rr-c::before {
+      content: attr(data-etikett) ' ';
+      font-size: 0.68rem;
+      color: var(--ink-3);
+    }
+    /* Bevakningslistans rader har bara kursen på andra raden. */
+    .rr-c--ej {
+      display: none;
+    }
+    .rr-mer-text,
+    .rr-mer > summary {
+      margin-left: 0;
+      padding-left: 12px;
+    }
+    .rr-hoger {
+      margin-left: 0;
+      width: 100%;
+      justify-content: space-between;
+    }
+    .rr-sok {
+      width: 8rem;
+    }
+  }
+  @media print {
+    .rr-mer,
+    .rr-pil {
+      display: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Läst tonas ned, och knappen Läst (RapportLast, en annan komponent) görs tät i tabellen – dagen den bocktes av står
+     i rutan vid musen i stället för bredvid knappen. */
+  .rr:has([data-rapport-last][data-last='last']) :is(.rr-namn, .rr-period, .rr-dag, .rr-c) {
+    opacity: 0.55;
+  }
+  .rr-lista .rr .rl-last {
+    gap: 4px;
+  }
+  .rr-lista .rr .rl-last-knapp {
+    font-size: 0.8rem;
+    padding: 2px 12px;
+    line-height: 1.4;
+  }
+  .rr-lista .rr .rl-last-status:not(.rl-last-status--fel) {
+    display: none;
+  }
+</style>

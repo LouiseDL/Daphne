@@ -1,0 +1,81 @@
+---
+// En anteckning i en lista (fliken Anteckningar på bolagssidan): sorten, rubriken (länken till
+// anteckningens sida), dagen, bolagen och texten – hela när den är kort, annars ett utdrag och Visa hela. Samma form som
+// korten src/lib/anteckna.ts ritar för det som sparats efter bygget (kortHtml); stilarna i src/styles/anteckningar.css.
+import '../styles/anteckningar.css';
+import { SORT_NAMN, sokText, utdrag, type Anteckning } from '../lib/anteckningar';
+import { kortAr, kortArStockholm } from '../lib/data';
+import { fastNamn, namnUrId } from '../lib/flikar';
+
+interface Props {
+  a: Anteckning;
+  /** Bolagens namn: id → namnet. */
+  namn: Record<string, string>;
+  /** Visa bolagen (inte på bolagets egen sida, när anteckningen bara gäller det). */
+  visaBolag?: boolean;
+  /** Bolagssidans bolag – de andra bolagen visas. */
+  utom?: string;
+}
+const { a, namn, visaBolag = true, utom } = Astro.props;
+const n = (id: string) => namn[id] ?? id;
+const bolag = a.bolag.filter((b) => b !== utom);
+// Flikarna i anteckningsboken sidan också står i (src/lib/flikar.ts) – namnet som det sparades.
+const flikNamn = (id: string) => a.bolagsnamn[id] ?? fastNamn(id) ?? namnUrId(id);
+const kort = a.ren.length <= 600;
+const andrad = a.versioner.length > 1 ? kortArStockholm(a.andrad) : null;
+---
+<article class="an-kort" id={a.id} data-an-id={a.id} data-an-inlagg={a.inlagg} data-an-andrad={a.andrad.toISOString()} data-an-sort={a.sort} data-an-bolag={a.bolag.join(' ')} data-an-sok={sokText(a, n)}>
+  <div class="an-kort-huvud sans">
+    <span class="tagg tagg--massing">{SORT_NAMN[a.sort]}</span>
+    <a class="an-kort-titel" href={a.href}>{a.titel}</a>
+    <span class="meta an-kort-dag">{kortAr(a.datum)}{andrad && ` · ändrad ${andrad}`}</span>
+    {a.vantarPaSvar && <span class="tagg tagg--tyst">Väntar på Sparringpartnern</span>}
+  </div>
+  {
+    visaBolag && bolag.length > 0 && (
+      <p class="an-kort-bolag sans">
+        {utom && 'Också om '}
+        {bolag.map((b, i) => (
+          <>
+            {i > 0 && ' · '}
+            <a href={`/bolag/${b}/`}>{n(b)}</a>
+          </>
+        ))}
+      </p>
+    )
+  }
+  {
+    a.flikar.length > 0 && (
+      <p class="an-kort-bolag sans">
+        {'I anteckningsboken: '}
+        {a.flikar.map((f, i) => (
+          <>
+            {i > 0 && ' · '}
+            <a class="an-flikmarke" href={`/anteckningar/?bolag=${f}&sida=${a.id}`}>{flikNamn(f)}</a>
+          </>
+        ))}
+      </p>
+    )
+  }
+  {
+    kort ? (
+      <div class="an-text prosa" set:html={a.html} />
+    ) : (
+      <>
+        <p class="an-utdrag">{utdrag(a.ren)}</p>
+        <details class="an-hela">
+          <summary>Visa hela</summary>
+          <div class="an-text prosa" set:html={a.html} />
+        </details>
+      </>
+    )
+  }
+  {
+    a.svar.length > 0 && (
+      <p class="an-svarrad">
+        <a href={`${a.href}#sparring`}>{a.svar.length === 1 ? 'Sparringpartnerns svar' : `Sparringpartnerns ${a.svar.length} svar`}</a>
+        <span class="meta"> – {a.svar[a.svar.length - 1].rubrik}</span>
+      </p>
+    )
+  }
+</article>

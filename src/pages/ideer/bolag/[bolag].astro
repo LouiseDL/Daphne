@@ -1,0 +1,323 @@
+---
+// En idé på en sida (ideer/_om-ideer.md, Bolagssidan): vad bolaget gör, börsvärdet, caset i en mening, nyckeltalen mot
+// sektorn (värdering, tillväxt och kvalitet, balans och kurs), poängkortet, knapparna för min dom och körningens
+// avsnitt om bolaget med grafen. Allt kommer ur den senaste körningen där bolaget står – inget skrivs här.
+import Base from '../../../layouts/Base.astro';
+import IdeDom from '../../../components/IdeDom.astro';
+import BevakaRuta from '../../../components/BevakaRuta.astro';
+import Markeringar from '../../../components/Markeringar.astro';
+import { kortAr } from '../../../lib/data';
+import { ideUrl, KORT, kortPoang, PRIO } from '../../../lib/ideer';
+import { avsnittHtml, bolagUrl, lista } from '../../../lib/idefacit';
+
+export async function getStaticPaths() {
+  const l = await lista();
+  return l.alla.map((x) => ({ params: { bolag: x.id }, props: { x, plats: l.oppna.indexOf(x) + 1, antal: l.oppna.length } }));
+}
+const { x, plats, antal } = Astro.props;
+const { i, korning } = x;
+const html = avsnittHtml(korning, x.rang);
+const f = (v: number | null | undefined, dec = 1) => (v == null ? '–' : v.toFixed(dec).replace('.', ',').replace('-', '−'));
+type Rad = { namn: string; nyckel: string; enhet: string; dec: number; /** true = högre är bättre, false = lägre är bättre, null = ingen bedömning */ hog: boolean | null };
+const GRUPPER: { rubrik: string; rader: Rad[] }[] = [
+  {
+    rubrik: 'Värdering',
+    rader: [
+      { namn: 'EV/EBITA, efter aktieersättning', nyckel: 'ev_ebita', enhet: 'ggr', dec: 1, hog: false },
+      { namn: 'P/E justerat', nyckel: 'pe', enhet: 'ggr', dec: 1, hog: false },
+      { namn: 'Fritt kassaflöde / EV', nyckel: 'fcf_ev', enhet: '%', dec: 1, hog: true },
+    ],
+  },
+  {
+    rubrik: 'Tillväxt och kvalitet',
+    rader: [
+      { namn: 'Försäljningstillväxt per år, fem år', nyckel: 'tillvaxt', enhet: '%', dec: 1, hog: true },
+      { namn: 'ROIC, snitt fem år', nyckel: 'roic', enhet: '%', dec: 1, hog: true },
+      { namn: 'Rörelsemarginal', nyckel: 'marginal', enhet: '%', dec: 1, hog: true },
+    ],
+  },
+  {
+    rubrik: 'Balans och kurs',
+    rader: [
+      { namn: 'Nettoskuld / EBITDA', nyckel: 'skuld', enhet: 'ggr', dec: 1, hog: false },
+      { namn: 'Kursen mot 52 veckors högsta', nyckel: 'fall', enhet: '%', dec: 0, hog: null },
+    ],
+  },
+];
+const klass = (r: Rad, v: [number, number | null] | undefined) => (!v || v[1] == null || r.hog === null || v[0] === v[1] ? '' : v[0] > v[1] === r.hog ? 'ib-bra' : 'ib-samre');
+---
+<Base titel={`${i.namn} – idé`} aktiv="ideer">
+  <p class="sans tillbaka"><a href="/ideer/">Idégenerering</a></p>
+  <header class="ib-huvud">
+    <h1>{i.namn}</h1>
+    <p class="ib-rad sans">
+      <span>{i.ticker}</span>
+      {i.sektor && <span>{i.sektor}</span>}
+      {i.land && <span>{i.land}</span>}
+      {i.borsvarde != null && <strong>Börsvärde {String(i.borsvarde).replace('.', ',')} mdr kr</strong>}
+      <span class={`ib-prio ib-prio-${i.prio}`}>{PRIO[i.prio]}</span>
+      {i.portfolj && <span class="tagg tagg--bevaka">PA</span>}
+    </p>
+    {i.portfolj && (
+      <p class="meta">
+        En idé för PA: bolaget kommer bara ur en screen jag märkt PA och är bedömt mot min privata positionsstorlek – för fonden är det för litet eller för illikvitt.
+      </p>
+    )}
+    <p class="meta">
+      {x.dom ? null : i.bestandig === false ? 'Står inte på listan: tveksamt om bolaget finns om tio år. ' : plats > 0 ? `Nr ${plats} av ${antal} på listan. ` : null}
+      Föreslagen <a href={ideUrl(korning.id)}>{kortAr(korning.data.datum)}</a>. {i.typ}. Väg in: {i.vag}.
+    </p>
+  </header>
+
+  <div class="ib-dom">
+    <IdeDom korning={korning.id} namn={i.namn} ticker={i.ticker} prio={i.prio} dom={x.dom} mening={i.mening} />
+  </div>
+
+  <Markeringar sida={bolagUrl(x.id)} titel={`Idé: ${i.namn}`} bolag={[]} />
+  <div data-markera>
+    {
+      i.gor && (
+        <section class="ib-ruta">
+          <h2>Vad bolaget gör</h2>
+          <p>{i.gor}</p>
+        </section>
+      )
+    }
+    <section class="ib-ruta ib-case">
+      <h2>Caset i en mening</h2>
+      <p>{i.mening}</p>
+      {i.bestandig === false && <p class="ib-not">Finns om tio år? Tveksamt. {i.bestandig_not}</p>}
+    </section>
+
+    {
+      i.tal && (
+        <section class="ib-tal sans" data-ej-markera>
+          {GRUPPER.map((g) => (
+            <table>
+              <thead>
+                <tr>
+                  <th>{g.rubrik}</th>
+                  <th class="ib-n">Bolaget</th>
+                  <th class="ib-n">Sektorn</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rader
+                  .filter((r) => i.tal![r.nyckel])
+                  .map((r) => (
+                    <tr>
+                      <th scope="row">{r.namn}</th>
+                      <td class:list={['ib-n', klass(r, i.tal![r.nyckel])]}>
+                        {f(i.tal![r.nyckel][0], r.dec)} {r.enhet}
+                      </td>
+                      <td class="ib-n ib-sektor">{f(i.tal![r.nyckel][1], r.dec)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          ))}
+          <p class="ib-kalla">
+            Ur screenfilen {kortAr(korning.data.datum)}. Sektorn är medianen bland bolagen i filen. Grönt är bättre än sektorn, mässing sämre.
+          </p>
+        </section>
+      )
+    }
+
+    {
+      i.kort && (
+        <section class="ib-kort sans" data-ej-markera>
+          <h2>Betyg 1–5 {kortPoang(i.kort) != null && <span>sammanvägt {kortPoang(i.kort)} av 100</span>}</h2>
+          <dl>
+            {KORT.map((k) => (
+              <div>
+                <dt>
+                  {k.fraga.split(':')[0]} <small>{Math.round(k.vikt * 100)} %</small>
+                </dt>
+                <dd aria-label={`${i.kort![k.id]} av 5`}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <i class:list={{ pa: n <= i.kort![k.id] }} />
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )
+    }
+
+    {html && <div class="prosa ib-text" set:html={html} />}
+  </div>
+  <p class="meta">
+    Texten och noterna kommer ur <a href={ideUrl(korning.id)}>körningen {kortAr(korning.data.datum)}</a>. Förslaget är Claudes; bolaget kommer på analyslistan först när jag lägger dit det.
+  </p>
+  <BevakaRuta />
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ib-huvud h1 {
+    margin-bottom: 0.2rem;
+  }
+  .ib-rad {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: baseline;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+    margin: 0 0 0.3rem;
+  }
+  .ib-rad strong {
+    color: var(--ink);
+  }
+  .ib-prio {
+    border: 1px solid var(--massing);
+    border-radius: 3px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    color: var(--ink);
+  }
+  .ib-prio-1 {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: #fff;
+  }
+  .ib-dom {
+    margin: 0.8rem 0 1.2rem;
+    padding: 10px 14px;
+    background: var(--ground);
+    border-left: 3px solid var(--gron);
+  }
+  .ib-dom :global(.ide-dom) {
+    font-size: 0.92rem;
+    margin: 0;
+  }
+  .ib-dom :global(.ide-knapp) {
+    font-size: 0.92rem;
+    padding: 5px 16px;
+  }
+  .ib-ruta h2,
+  .ib-kort h2 {
+    font-size: 1rem;
+    margin: 1rem 0 0.2rem;
+    color: var(--massing-text);
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+  }
+  .ib-ruta p {
+    margin: 0.1rem 0 0.4rem;
+  }
+  .ib-case p:first-of-type {
+    font-size: 1.12rem;
+    line-height: 1.5;
+  }
+  .ib-not {
+    color: var(--massing-text);
+    font-size: 0.9rem;
+  }
+  .ib-tal {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 6px 22px;
+    margin: 1rem 0 0.6rem;
+    padding: 8px 0 4px;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ib-tal table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.85rem;
+    align-self: start;
+  }
+  .ib-tal th,
+  .ib-tal td {
+    text-align: left;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+  }
+  .ib-tal thead th {
+    font-size: 0.72rem;
+    color: var(--ink-2);
+  }
+  .ib-tal thead th:first-child {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .ib-n {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding-left: 10px !important;
+  }
+  .ib-tal td.ib-n:not(.ib-sektor) {
+    font-weight: 600;
+  }
+  .ib-sektor {
+    color: var(--ink-2);
+  }
+  .ib-bra {
+    color: var(--green);
+  }
+  .ib-samre {
+    color: var(--massing-text);
+  }
+  .ib-kalla {
+    grid-column: 1 / -1;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    margin: 0.2rem 0;
+  }
+  .ib-kort h2 span {
+    font-family: var(--serif);
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--gron);
+    margin-left: 0.5rem;
+  }
+  .ib-kort dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: 0.3rem 0 1rem;
+  }
+  .ib-kort dl div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ib-kort dt {
+    font-size: 0.78rem;
+  }
+  .ib-kort small {
+    color: var(--ink-2);
+  }
+  .ib-kort dd {
+    margin: 0;
+    display: flex;
+    gap: 3px;
+  }
+  .ib-kort i {
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .ib-kort i.pa {
+    background: var(--gron);
+  }
+  .ib-text :global(img) {
+    width: 100%;
+    background: #fff;
+  }
+</style>

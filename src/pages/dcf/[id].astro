@@ -1,0 +1,84 @@
+---
+// DCF för ett bolag: Börsdatas årsrapporter, dagens kurs och den sparade DCF:n (eller ett förslag ur historiken) – räknat
+// i webbläsaren. Bolagen är innehaven, bolagen under dcf i kursjobbet och de med en sparad DCF (src/lib/dcfdata.ts).
+import Base from '../../layouts/Base.astro';
+import DcfModell from '../../components/DcfModell.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { dcfData } from '../../lib/dcfdata';
+import { kursfiler } from '../../lib/kurser';
+import type { SidData } from '../../lib/dcfvy';
+
+export async function getStaticPaths() {
+  const { bolag } = await dcfData();
+  // /dcf/ny/ är sidan för ett nytt bolag.
+  return bolag.filter((b) => b.id !== 'ny').map((b) => ({ params: { id: b.id } }));
+}
+const { id } = Astro.params;
+const { bolag, regler, datadatum, granskning } = await dcfData();
+const b = bolag.find((x) => x.id === id)!;
+const filer = await kursfiler();
+const valutor: Record<string, number> = { SEK: 1, ...(filer.at(-1)?.data.valutor ?? {}) };
+const sid: SidData = {
+  id: b.id,
+  namn: b.namn,
+  ny: false,
+  varning: b.varning,
+  ticker: b.ticker,
+  kurs: b.kurs,
+  bas: b.bas,
+  senaste: b.senaste,
+  helar: b.helar,
+  rader: b.rader,
+  historik: b.historik,
+  forslag: b.forslag,
+  forslagAr: b.bas?.ar ?? b.sparade[0]?.bas.ar ?? new Date().getFullYear() - 1,
+  sparade: b.sparade,
+  malkurs: b.malkurs,
+  regler,
+  valutor,
+  befintliga: [],
+  sektor: b.sektor,
+  granskning: b.granskning,
+  granskningInfo: granskning,
+  leasingRapport: b.leasingRapport,
+};
+const dag = (s: string | null | undefined) => {
+  if (!s) return '';
+  const m = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  return `${Number(s.slice(8, 10))} ${m[Number(s.slice(5, 7)) - 1]}`;
+};
+const kursTal = (x: number) => x.toLocaleString('sv-SE', { minimumFractionDigits: Math.abs(x) >= 1000 ? 0 : 2, maximumFractionDigits: Math.abs(x) >= 1000 ? 0 : 2 });
+---
+<Base titel={`DCF – ${b.namn}`} aktiv="dcf" bred>
+  <p class="sans tillbaka">
+    <a href="/dcf/">DCF</a>
+    {!b.utanfor && (
+      <>
+        {' '}
+        · <a href={`/bolag/${b.id}/`}>Bolagssidan</a>
+      </>
+    )}
+  </p>
+  <h1>{b.namn}</h1>
+  <p class="meta inledning sans">
+    {b.portfoljer.map((p) => <PortfoljMarke portfolj={p} />)}
+    {b.salt && <span class="tagg">Sålt</span>}
+    {b.utanfor && <span class="tagg">Utanför portföljerna</span>}
+    {b.sektor && ` ${b.sektor}`}
+    <br />
+    {b.bas ? `Helåret ${b.bas.ar} ur Börsdata${datadatum ? ` (hämtat ${dag(datadatum)})` : ''}, belopp i miljoner ${b.bas.rapportvaluta}` : 'Inga årsrapporter ur Börsdata – utgångsläget är mina siffror'}
+    {b.kurs && ` · kurs ${kursTal(b.kurs.kurs)} ${b.kurs.valuta} (${dag(b.kurs.datum)})`}
+  </p>
+  <DcfModell sid={sid} />
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .inledning {
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+</style>

@@ -1,0 +1,392 @@
+---
+// Sök: två lägen. Ord – Pagefind, orden som de står i alla briefer, brev, teser, beslut och analyser. Betydelse –
+// frågan jämförs i betydelse med allt i korpusen (src/lib/korpus.ts) genom Workern (GET /api/sok, worker/sok.js),
+// med filter på bolag och vems ord, och knappen Fråga Claude, som svarar ur de närmaste utdragen med hänvisningar
+// (POST /api/sok/svar, prompter/sok-svar.md). Adressen bär läget: /sok/?lage=betydelse&bolag=<id>&q=<fråga>.
+import Base from '../layouts/Base.astro';
+import { bolagskandidater } from '../lib/markeringar';
+import { korpus } from '../lib/korpus';
+
+// Bara bolag som har något i korpusen finns att välja.
+const medPoster = new Set((await korpus()).flatMap((p) => p.bolag));
+const bolag = (await bolagskandidater()).filter((k) => medPoster.has(k.id)).map((k) => ({ id: k.id, namn: k.namn }));
+---
+<Base titel="Sök" aktiv="sok" sokbar={false}>
+  <h1>Sök</h1>
+  <p class="sok-lagen sans" role="group" aria-label="Sök på">
+    <button type="button" data-lage="betydelse" aria-pressed="true">Betydelse</button>
+    <button type="button" data-lage="ord" aria-pressed="false">Ord</button>
+  </p>
+
+  <section id="betydelse" class="sok-del">
+    <p class="meta">
+      Frågor i fri form – ”vad har jag tänkt om prissättningsmakt?”, ”varför sålde jag Ambea?”, ”vad sa ledningen om marginalerna?” – mot allt på
+      sajten: mina ord, mötena, mina analyser, Claudes texter och agenternas signaler. Träffarna kommer i betydelse, inte bara ord.
+    </p>
+    <form class="sok-form sans" data-betydelse>
+      <input type="search" name="q" placeholder="Fråga eller några ord" aria-label="Fråga" autocomplete="off" required minlength="2" maxlength="500" />
+      <div class="sok-val">
+        <label>
+          Bolag
+          <select name="bolag">
+            <option value="">Alla</option>
+            {bolag.map((b) => <option value={b.id}>{b.namn}</option>)}
+          </select>
+        </label>
+        <label>
+          Vems ord
+          <select name="kalla">
+            <option value="">Alla</option>
+            <option value="egen,mote">Mina och mötena</option>
+            <option value="egen">Bara mina</option>
+            <option value="mote">Mötena</option>
+            <option value="claude">Claudes</option>
+            <option value="agent">Agenternas</option>
+          </select>
+        </label>
+        <button type="submit" class="radknapp">Sök</button>
+        <button type="button" class="radknapp" data-claude title="Claude svarar ur de närmaste utdragen, med hänvisningar">Fråga Claude</button>
+      </div>
+    </form>
+    <p class="meta sok-status" data-status hidden></p>
+    <div class="claude-svar" data-svar hidden></div>
+    <ol class="rader sok-traffar" data-traffar></ol>
+  </section>
+
+  <section id="ord" class="sok-del" hidden>
+    <p class="meta">Söker på orden i alla briefer, brev, teser, beslut och analyser.</p>
+    <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+    <div id="sok"></div>
+  </section>
+
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline>
+    window.addEventListener('DOMContentLoaded', () => {
+      new PagefindUI({ element: '#sok', showSubResults: true, showImages: false, resetStyles: false, autofocus: false });
+    });
+  </script>
+  <script>
+    const KALLA: Record<string, string> = { egen: 'Mina ord', mote: 'Möte', claude: 'Claude', agent: 'Agent' };
+    const TYP: Record<string, string> = {
+      beslut: 'Beslut', komplettering: 'Komplettering', oversyn: 'Översyn', tanke: 'Tanke', uppfoljning: 'Uppföljning', pipeline: 'Analyslistan',
+      atgard: 'Åtgärd', salt: 'Sålt', bedomning: 'Bedömning', tillagg: 'Tillägg', veckoplan: 'Veckoplan', markering: 'Markering', mote: 'Möte',
+      analys: 'Analys', tes: 'Tesen', forstudie: 'Förstudie', djupdykning: 'Djupdykning', sparring: 'Sparring', rapportsasong: 'Rapportsäsongen', signal: 'Signal',
+      brev: 'Brev', brief: 'Morgonbrief', lage: 'Läget',
+    };
+    const params = new URLSearchParams(location.search);
+    const knappar = [...document.querySelectorAll<HTMLButtonElement>('.sok-lagen button')];
+    const delar = { betydelse: document.getElementById('betydelse')!, ord: document.getElementById('ord')! };
+    const lagra = (k: string, v: string) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    };
+    const hamta = (k: string) => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    };
+    const visaLage = (lage: 'betydelse' | 'ord') => {
+      for (const k of knappar) k.setAttribute('aria-pressed', String(k.dataset.lage === lage));
+      delar.betydelse.hidden = lage !== 'betydelse';
+      delar.ord.hidden = lage !== 'ord';
+      lagra('sok-lage', lage);
+    };
+    for (const k of knappar)
+      k.addEventListener('click', () => {
+        visaLage(k.dataset.lage as 'betydelse' | 'ord');
+        const q = (form.elements.namedItem('q') as HTMLInputElement).value;
+        if (k.dataset.lage === 'ord' && q) fyllOrd(q);
+      });
+
+    const form = document.querySelector<HTMLFormElement>('[data-betydelse]')!;
+    const status = document.querySelector<HTMLElement>('[data-status]')!;
+    const lista = document.querySelector<HTMLElement>('[data-traffar]')!;
+    const svarRuta = document.querySelector<HTMLElement>('[data-svar]')!;
+    const claudeKnapp = document.querySelector<HTMLButtonElement>('[data-claude]')!;
+    const falt = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
+
+    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+    const kortText = (s: string, n = 420) => (s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, '')} …` : s);
+    const dag = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+    function fyllOrd(q: string) {
+      const i = document.querySelector<HTMLInputElement>('#sok input');
+      if (i) {
+        i.value = q;
+        i.dispatchEvent(new Event('input'));
+      }
+    }
+
+    function fraga() {
+      return { q: falt('q').value.trim(), bolag: falt('bolag').value, kalla: falt('kalla').value };
+    }
+    function uppdateraAdress(f: ReturnType<typeof fraga>) {
+      const u = new URLSearchParams({ lage: 'betydelse', q: f.q });
+      if (f.bolag) u.set('bolag', f.bolag);
+      if (f.kalla) u.set('kalla', f.kalla);
+      history.replaceState(null, '', `?${u}`);
+    }
+
+    type Traff = { id: string; poang: number; url: string; titel: string; rubrik: string; datum: string; bolag: string[]; typ: string; kalla: string; text: string };
+
+    async function sok() {
+      const f = fraga();
+      if (f.q.length < 2) return;
+      uppdateraAdress(f);
+      status.hidden = false;
+      status.textContent = 'Söker …';
+      lista.innerHTML = '';
+      svarRuta.hidden = true;
+      const u = new URLSearchParams({ q: f.q });
+      if (f.bolag) u.set('bolag', f.bolag);
+      if (f.kalla) u.set('kalla', f.kalla);
+      try {
+        const r = await fetch(`/api/sok?${u}`, { credentials: 'same-origin' });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.fel || `Sökningen svarade ${r.status}.`);
+        const t: Traff[] = j.traffar || [];
+        status.textContent = t.length ? `${t.length} närmast i betydelse.` : 'Inget i arkivet ligger nära frågan.';
+        lista.innerHTML = t
+          .map(
+            (x) => `<li>
+              <div class="rad-huvud">
+                <span class="tagg${x.kalla === 'egen' || x.kalla === 'mote' ? ' tagg--massing' : ''}">${esc(KALLA[x.kalla] ?? x.kalla)}</span>
+                <span class="tagg">${esc(TYP[x.typ] ?? x.typ)}</span>
+                <a class="titel" href="${esc(x.url)}">${esc(x.rubrik || x.titel)}</a>
+                <span class="meta">${esc(dag(x.datum))}</span>
+              </div>
+              <p class="rad-text">${esc(kortText(x.text))}</p>
+            </li>`,
+          )
+          .join('');
+        await visaStatus();
+      } catch (e) {
+        status.textContent = e instanceof Error ? e.message : String(e);
+      }
+    }
+
+    // Claudes svar: [3] blir en länk till utdraget, **fet** blir fet, styckena behålls.
+    function svarHtml(text: string, kallor: { n: number; url: string; rubrik: string; titel: string }[]) {
+      const per = new Map(kallor.map((k) => [k.n, k]));
+      return esc(text)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[(\d+)\]/g, (m, n) => {
+          const k = per.get(Number(n));
+          return k ? `<a class="hanv" href="${esc(k.url)}" title="${esc(k.rubrik || k.titel)}">[${n}]</a>` : m;
+        })
+        .split(/\n{2,}/)
+        .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+        .join('');
+    }
+
+    async function fragaClaude() {
+      const f = fraga();
+      if (f.q.length < 2) {
+        falt('q').focus();
+        return;
+      }
+      uppdateraAdress(f);
+      svarRuta.hidden = false;
+      svarRuta.innerHTML = '<p class="meta">Söker utdragen …</p>';
+      claudeKnapp.disabled = true;
+      let felVisat = false;
+      try {
+        const r = await fetch('/api/sok/svar', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q: f.q, bolag: f.bolag || undefined, kalla: f.kalla || undefined }),
+        });
+        if (!r.ok || !r.body) {
+          const j = JSON.parse((await r.text()).trim() || '{}');
+          throw new Error(j.fel || `Svaret kom inte (${r.status}).`);
+        }
+        // Svaret kommer i rader (NDJSON): { kallor } först, sedan { text } bit för bit medan Claude skriver, sist { klart, kostnad }.
+        let kallor: { n: number; url: string; rubrik: string; titel: string }[] = [];
+        let text = '';
+        let kostnad: number | null = null;
+        let klart = false;
+        let avbrutet = false;
+        let ritad = false;
+        const rita = () => {
+          ritad = false;
+          if (felVisat) return;
+          const etikett = klart
+            ? `Claude svarar ur ${kallor.length} utdrag${kostnad != null ? ` · ${String(kostnad).replace('.', ',')} USD` : ''}`
+            : `Claude skriver ur ${kallor.length} utdrag …`;
+          svarRuta.innerHTML = `<p class="claude-etikett sans">${etikett}</p>${svarHtml(text, kallor)}${avbrutet ? '<p class="meta">Svaret nådde taket för längd (max_tokens i prompter/sok-svar.md).</p>' : ''}`;
+        };
+        const begar = () => {
+          if (!ritad) {
+            ritad = true;
+            requestAnimationFrame(rita);
+          }
+        };
+        const lasare = r.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = '';
+        for (;;) {
+          const { value, done } = await lasare.read();
+          if (done) break;
+          buf += value;
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const rad = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (!rad) continue;
+            const j = JSON.parse(rad);
+            if (j.fel) throw new Error(j.fel);
+            if (j.kallor) {
+              kallor = j.kallor;
+              svarRuta.innerHTML = `<p class="meta">Claude skriver ur ${kallor.length} utdrag …</p>`;
+            }
+            if (typeof j.text === 'string') {
+              text += j.text;
+              begar();
+            }
+            if (j.klart) {
+              klart = true;
+              kostnad = j.kostnad ?? null;
+              avbrutet = Boolean(j.avbrutet);
+            }
+          }
+        }
+        if (!klart) throw new Error(text ? 'Svaret avbröts innan det var klart – försök igen.' : 'Svaret kom inte – försök igen.');
+        rita();
+      } catch (e) {
+        felVisat = true;
+        svarRuta.innerHTML = `<p class="meta">${esc(e instanceof Error ? e.message : String(e))}</p>`;
+      } finally {
+        claudeKnapp.disabled = false;
+      }
+    }
+
+    async function visaStatus() {
+      try {
+        const r = await fetch('/api/sok/status', { credentials: 'same-origin' });
+        const j = await r.json();
+        if (r.ok && j.antal && !j.klar) status.textContent += ` Indexet byggs: ${j.indexerade} av ${j.antal} delar klara – träffarna blir fler.`;
+        if (r.ok && !j.klar && j.senaste && j.senaste.fel) status.textContent += ` Senaste omgången stoppade: ${j.senaste.fel}`;
+      } catch {}
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sok();
+    });
+    claudeKnapp.addEventListener('click', fragaClaude);
+
+    // Start: läget ur adressen, annars det senast valda; frågan ur adressen (också från sökfältet i sidhuvudet).
+    const q = params.get('q') ?? '';
+    const lage = (params.get('lage') ?? hamta('sok-lage') ?? 'betydelse') === 'ord' ? 'ord' : 'betydelse';
+    falt('q').value = q;
+    if (params.get('bolag')) falt('bolag').value = params.get('bolag')!;
+    if (params.get('kalla')) falt('kalla').value = params.get('kalla')!;
+    visaLage(lage);
+    if (lage === 'ord' && q) window.addEventListener('load', () => fyllOrd(q));
+    else if (q) sok();
+    else falt('q').focus();
+  </script>
+</Base>
+
+<style is:global>
+  #sok {
+    --pagefind-ui-scale: 0.9;
+    --pagefind-ui-primary: var(--gron);
+    --pagefind-ui-text: var(--ink);
+    --pagefind-ui-background: var(--paper);
+    --pagefind-ui-border: var(--line-strong);
+    --pagefind-ui-tag: var(--ground);
+    --pagefind-ui-border-width: 1px;
+    --pagefind-ui-border-radius: 4px;
+    --pagefind-ui-font: var(--sans);
+  }
+  #sok mark {
+    background: var(--mark);
+    color: var(--mark-ink);
+  }
+</style>
+<style>
+  .sok-lagen {
+    display: flex;
+    gap: 6px;
+    margin: 0.4rem 0 0.8rem;
+  }
+  .sok-lagen button {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 5px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sok-lagen button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .sok-form input[type='search'] {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 1rem;
+    padding: 9px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .sok-val {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 8px 0 0;
+    font-size: 0.86rem;
+  }
+  .sok-val label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sok-val select {
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    max-width: 12rem;
+  }
+  .sok-status {
+    margin: 0.8rem 0 0.4rem;
+  }
+  .claude-svar {
+    border-left: 3px solid var(--gron);
+    background: var(--ground);
+    padding: 6px 16px;
+    margin: 0.8rem 0 1rem;
+  }
+  .claude-svar :global(.claude-etikett) {
+    font-size: 0.76rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0.4rem 0;
+  }
+  .claude-svar :global(a.hanv) {
+    font-family: var(--sans);
+    font-size: 0.8em;
+    text-decoration: none;
+  }
+  .sok-traffar {
+    padding-left: 0;
+  }
+  .sok-traffar :global(.rad-text) {
+    white-space: pre-line;
+  }
+</style>

@@ -1,0 +1,171 @@
+---
+// Anteckningsrutan: skriv en anteckning om ett bolag – sorten, bolagen, en frivillig rubrik, dagen den gäller, texten
+// (en radbrytning är en radbrytning, som i OneNote; bilder klistras in) och Pröva med Sparringpartnern. Skriptet är
+// src/lib/anteckna.ts (anteckningar()), som sidan anropar; anteckningen sparas i dagboken (typ anteckning).
+// Med falt ändrar rutan en anteckning (en ny version med samma id); annars skriver den en ny, med bolag förvalt.
+// Skrivläget (an-ram--stor, förvalt): rutan fyller fönstret, fälten står kompakt överst och texten tar resten – på
+// mobilen fälls fälten ihop till en rad när jag skriver, och rutan följer tangentbordet (src/lib/anteckna.ts).
+// Texten skrivs i redigeraren med verktygsraden (src/lib/redigerare.ts, sedan 17 november 2026) – typsnitt, fet,
+// kursiv, understruken, färg, markering, listor, rubrik och tabell; textrutan står kvar under tills den laddats. I
+// anteckningsboken står rutan som sidan själv (an-ram--sida, src/lib/bok.ts), med Spara i verktygsraden. Under bolagen
+// står övertygelse och risk/reward för innehaven (src/lib/bedomningsrad.ts, sedan 17 november 2026) – det jag ändrar
+// sparas med anteckningen som en bedömning i dagboken.
+import '../styles/anteckningar.css';
+import { SORTER, SORT_NAMN, PROVA_FORVALT, flikarna, type Sort, type Falt } from '../lib/anteckningar';
+import { anteckningsbolag } from '../lib/anteckningsbolag';
+
+interface Props {
+  /** Ramens id – knappar med data-an-oppna={id} öppnar den, och #anteckning-ny öppnar den med det id:t. */
+  id: string;
+  /** Nyckeln för utkastet i webbläsaren: samma ruta på samma sida får tillbaka sitt utkast. */
+  nyckel: string;
+  /** Förvalt bolag i en ny anteckning. */
+  bolag?: string;
+  sort?: Sort;
+  /** Anteckningen som ändras. */
+  falt?: Falt;
+  rubrik?: string;
+  /** Rutan är dold tills en knapp öppnar den, och stängs när anteckningen sparats eller jag stänger den (utkastet finns
+   *  kvar). Öppen fyller den fönstret – skrivläget, som en sida i OneNote – och Mindre visar den som en ruta på sidan. */
+  stangbar?: boolean;
+}
+const { id, nyckel, bolag, sort = 'tanke', falt, rubrik, stangbar = true } = Astro.props;
+// Bolagen och flikarna i anteckningsboken (flik-…, src/lib/flikar.ts) – en sida kan läggas i en flik härifrån också.
+const flikar = (await flikarna()).map((f) => ({ id: f.id, namn: f.namn }));
+const kandidater = [...(await anteckningsbolag()), ...flikar];
+const valdSort = falt?.sort ?? sort;
+const listId = `${id}-bolagen`;
+---
+<div class="an-ram ej-utskrift" id={id} data-an-ruta-ram data-an-stangbar={stangbar ? 'ja' : 'nej'} hidden={stangbar}>
+  <div class="an-ram-topp">
+    <p class="an-ram-rubrik">{rubrik ?? 'Anteckning'}</p>
+    <button type="button" class="an-sammanfattning" data-an-sammanfattning hidden></button>
+    <span class="an-ram-knappar">
+      <button type="button" class="an-ramknapp" data-an-storlek title="Skrivläget fyller fönstret – Mindre visar sidan runt rutan">Mindre</button>
+      {stangbar && (
+        <button type="button" class="an-ramknapp an-ramknapp--stang" data-an-stang title="Stäng – utkastet finns kvar när du öppnar rutan igen" aria-label="Stäng">
+          ×
+        </button>
+      )}
+    </span>
+  </div>
+  <form class="an-ruta" data-an-ruta data-nyckel={nyckel} data-bolag={bolag} data-sort={valdSort} autocomplete="off">
+    <div class="an-meta" data-an-meta>
+      <fieldset class="an-sorter" aria-label="Vad är det för anteckning?">
+        {
+          SORTER.map((s) => (
+            <label class="an-sort">
+              <input type="radio" name="sort" value={s} checked={s === valdSort} />
+              {SORT_NAMN[s]}
+            </label>
+          ))
+        }
+      </fieldset>
+      <div class="an-faltrad">
+        <div class="an-bolagrad">
+          <span class="an-bolagrad-etikett">Bolag</span>
+          <span class="an-bolagen" data-bolagen></span>
+          <input class="an-bolaginput" data-bolaginput list={listId} placeholder="Lägg till bolag eller flik …" aria-label="Lägg till bolag eller flik" enterkeyhint="done" />
+          <datalist id={listId}>{kandidater.map((k) => <option value={k.namn} label={k.id.startsWith('flik-') ? 'Flik i anteckningsboken' : undefined} />)}</datalist>
+        </div>
+        <input class="an-titel" name="titel" maxlength="200" placeholder="Rubrik – frivillig" title="Utan rubrik blir första raden rubrik" aria-label="Rubrik" enterkeyhint="next" />
+        <input class="an-datum" name="datum" type="date" aria-label="Dagen anteckningen gäller" title="Dagen anteckningen gäller – mötets eller rapportens dag" />
+      </div>
+      <p class="an-forslag" data-forslag hidden></p>
+      <!-- Övertygelse och risk/reward för innehaven i anteckningen – ritas av src/lib/bedomningsrad.ts. -->
+      <div class="an-bedomning sans" data-an-bedomning hidden></div>
+    </div>
+    <div class="an-verktyg sans ej-utskrift" role="toolbar" aria-label="Formatering" data-an-verktyg hidden>
+      <span class="an-vgrupp">
+        <select class="an-vtyp" data-v="typsnitt" aria-label="Typsnitt" title="Typsnitt för den markerade texten">
+          <option value="">Calibri</option>
+          <option value="palatino">Palatino</option>
+          <option value="georgia">Georgia</option>
+          <option value="arial">Arial</option>
+          <option value="courier">Courier</option>
+        </select>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Betoning">
+        <button type="button" class="an-vk" data-v="fet" aria-pressed="false" aria-label="Fet" title="Fet (Ctrl+B)"><b>F</b></button>
+        <button type="button" class="an-vk" data-v="kursiv" aria-pressed="false" aria-label="Kursiv" title="Kursiv (Ctrl+I)"><i>K</i></button>
+        <button type="button" class="an-vk" data-v="understruken" aria-pressed="false" aria-label="Understruken" title="Understruken (Ctrl+U)"><u>U</u></button>
+        <button type="button" class="an-vk" data-v="genomstruken" aria-pressed="false" aria-label="Genomstruken" title="Genomstruken"><s>S</s></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Textfärg">
+        <button type="button" class="an-vk" data-v="farg" data-varde="" aria-label="Svart text" title="Svart text"><span class="an-vfarg">A</span></button>
+        <button type="button" class="an-vk" data-v="farg" data-varde="rod" aria-pressed="false" aria-label="Röd text" title="Röd text"><span class="an-vfarg an-f-rod">A</span></button>
+        <button type="button" class="an-vk" data-v="farg" data-varde="gron" aria-pressed="false" aria-label="Grön text" title="Grön text"><span class="an-vfarg an-f-gron">A</span></button>
+        <button type="button" class="an-vk" data-v="farg" data-varde="bla" aria-pressed="false" aria-label="Blå text" title="Blå text"><span class="an-vfarg an-f-bla">A</span></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Markering">
+        <button type="button" class="an-vk" data-v="markering" data-varde="gul" aria-pressed="false" aria-label="Gul markering" title="Gul markering (Ctrl+Shift+H)"><span class="an-vmark an-m-gul">ab</span></button>
+        <button type="button" class="an-vk" data-v="markering" data-varde="gron" aria-pressed="false" aria-label="Grön markering" title="Grön markering"><span class="an-vmark an-m-gron">ab</span></button>
+        <button type="button" class="an-vk" data-v="markering" data-varde="rod" aria-pressed="false" aria-label="Röd markering" title="Röd markering"><span class="an-vmark an-m-rod">ab</span></button>
+        <button type="button" class="an-vk" data-v="markering" data-varde="" aria-label="Ingen markering" title="Ingen markering"><span class="an-vmark an-vmark--ingen">ab</span></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Listor och rubrik">
+        <button type="button" class="an-vk" data-v="punkter" aria-pressed="false" aria-label="Punktlista" title="Punktlista (eller - och mellanslag)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="5.5" r="1.6" /><circle cx="4" cy="10" r="1.6" /><circle cx="4" cy="14.5" r="1.6" /><path d="M8 5.5h9M8 10h9M8 14.5h9" /></svg></button>
+        <button type="button" class="an-vk" data-v="numrerad" aria-pressed="false" aria-label="Numrerad lista" title="Numrerad lista (eller 1. och mellanslag)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 4.1 3.9 3.3v4.4M2.4 12.4c.3-.9 2.6-1 2.6.3 0 1-2.6 2-2.6 3.3H5M8 5.5h9M8 14h9" /></svg></button>
+        <button type="button" class="an-vk" data-v="attgora" aria-pressed="false" aria-label="Att göra" title="Att göra – en lista med rutor att bocka av"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="6" height="6" rx="1" /><path d="m3.5 6 1.4 1.4L7 4.6M11 6h7" /><rect x="2" y="11.5" width="6" height="6" rx="1" /><path d="M11 14.5h7" /></svg></button>
+        <button type="button" class="an-vk an-vk--ord" data-v="rubrik" aria-pressed="false" title="Rubrik (eller ## och mellanslag)">Rubrik</button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Tabell">
+        <button type="button" class="an-vk" data-v="tabell" aria-label="Tabell" title="Infoga en tabell – celler ur Excel går också att klistra in"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.2" /><path d="M2.5 8h15M2.5 12.3h15M7.5 3.5v13M12.5 3.5v13" /></svg></button>
+        <span class="an-vtabell" data-v-tabell hidden>
+          <button type="button" class="an-vk an-vk--ord" data-v="rad" title="En ny rad under">+ rad</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="kolumn" title="En ny kolumn till höger">+ kolumn</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="tarad" title="Ta bort raden">− rad</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="takolumn" title="Ta bort kolumnen">− kolumn</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="tatabell" title="Ta bort tabellen">− tabell</button>
+        </span>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Bild">
+        <button type="button" class="an-vk" data-v="bild" aria-label="Lägg till bild" title="Lägg till en bild – eller klistra in en skärmdump (Ctrl+V)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1.5" /><circle cx="7" cy="8.2" r="1.4" /><path d="m3 15 4.5-4.5 3 3 2.5-2.5 4.5 4.5" /></svg></button>
+        <span class="an-vtabell" data-v-bild hidden>
+          <span class="an-vetikett">Bildens storlek:</span>
+          <button type="button" class="an-vk an-vk--ord" data-v="bildstorlek" data-varde="240" aria-pressed="false" title="Liten – 240 bildpunkter bred">Liten</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="bildstorlek" data-varde="480" aria-pressed="false" title="Mellan – 480 bildpunkter bred">Mellan</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="bildstorlek" data-varde="720" aria-pressed="false" title="Stor – 720 bildpunkter bred">Stor</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="bildstorlek" data-varde="" aria-pressed="false" title="Bildens egen storlek, högst sidans bredd">Original</button>
+        </span>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Ångra">
+        <button type="button" class="an-vk" data-v="rensa" aria-label="Ta bort formateringen" title="Ta bort formateringen i den markerade texten"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h10M9 4.5 6.5 16M12 12l5 5M17 12l-5 5" /></svg></button>
+        <button type="button" class="an-vk" data-v="angra" aria-label="Ångra" title="Ångra (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h8.5a4.5 4.5 0 0 1 0 9H9" /></svg></button>
+        <button type="button" class="an-vk" data-v="gorom" aria-label="Gör om" title="Gör om (Ctrl+Y)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5 4 4-4 4M16 9H7.5a4.5 4.5 0 0 0 0 9H11" /></svg></button>
+      </span>
+      <span class="an-vsida">
+        <span class="an-vstatus" aria-live="polite" data-an-vstatus></span>
+        <button type="submit" class="an-spara an-spara--verktyg" data-verktyg="ja" title="Spara nu (Ctrl+S) – annars sparas sidan när du går till en annan">Spara</button>
+      </span>
+    </div>
+    <textarea name="text" rows="12" placeholder="Skriv … En radbrytning är en radbrytning. ## Rubrik, - lista, **fet**. Klistra in skärmdumpar och celler ur Excel." aria-label="Anteckningen"></textarea>
+    <div class="an-yta" data-an-yta hidden></div>
+    <div class="an-fot">
+      <button type="button" class="an-bildknapp" data-bild title="Skärmdumpar går också att klistra in i texten eller dra in"><span class="an-langord">Lägg till bild</span><span class="an-kortord">+ Bild</span></button>
+      <input type="file" accept="image/*" multiple hidden />
+      <label class="an-prova" title="Sparringpartnern prövar teserna, svarar på frågorna och utmanar åsikterna i kvällens körning">
+        <input type="checkbox" name="prova" checked={!falt && PROVA_FORVALT.includes(valdSort)} />
+        <span class="an-langord">Pröva med Sparringpartnern</span><span class="an-kortord">Sparringpartnern</span>
+      </label>
+      <span class="an-fot-knappar">
+        {stangbar && <button type="button" class="an-avbryt" data-avbryt title="Utkastet finns kvar när du öppnar rutan igen">Stäng</button>}
+        <button type="submit" class="an-spara" title="Ctrl+Enter eller Ctrl+S">
+          {
+            falt ? (
+              <>
+                <span class="an-langord">Spara ny version</span>
+                <span class="an-kortord">Spara</span>
+              </>
+            ) : (
+              'Spara'
+            )
+          }
+        </button>
+      </span>
+      <p class="an-status" role="status" data-status></p>
+    </div>
+    {falt && <script type="application/json" data-falt set:html={JSON.stringify(falt).replace(/</g, '\\u003c')} />}
+  </form>
+  <script type="application/json" data-an-kandidater set:html={JSON.stringify(kandidater).replace(/</g, '\\u003c')} />
+</div>

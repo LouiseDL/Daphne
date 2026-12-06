@@ -1,0 +1,33 @@
+---
+// Analyslistan: bolagen jag tittar på – djupanalysen (max två åt gången), listan i prioritetsordning och de
+// avfärdade som databas med varför och vad som skulle väcka dem. Allt kommer ur dagbokens pipeline-inlägg;
+// varje ändring är ett nytt inlägg, så historiken står kvar. Agenten Avfärdade bevakar "väcks om".
+// Listan är en tät tabell överst (sedan 6 november 2026; ersätter korten): en rad per bolag i grupperna Djupanalys,
+// 1 Nu, 2 Snart, 3 Sen och Avfärdade, med varför, nyckeltalen ur kursjobbet (bevakning/data/bevakningslista.yaml –
+// bolagen på listan med en ticker, och innehaven) och förstudiens slutsats. Ett tryck på raden fäller ut det korten
+// visade: hela skälet med bilden, förstudiens sammanfattning, utvecklingen, inläggen och knapparna. Listans rader dras
+// i handtaget – eller flyttas med pilarna – till en ny plats; flytten sparas direkt som ett pipeline-inlägg med flytt:
+// true (prioriteten och fore, raden den lades ovanför) och gäller i den här webbläsaren tills sajten byggts om
+// (noterat-flytt).
+// Bilderna: har jag klistrat in en skärmdump i ett inlägg om bolaget – oftast ur HOLT – visar den utfällda raden den
+// senaste som en tumnagel, och ett tryck på den visar den stor (data-bild, bildvisaren i Base.astro). Ett skäl som bara
+// är en bild, eller texten Holt-screen, står som etiketten Holt-screen (skalet() i src/lib/analyslista.ts).
+// Radera (✕ på raden): bolaget tas bort från listan utan att avfärdas – ett bolag som lagts in två gånger, eller av
+// misstag. Raderingen sparas direkt som ett pipeline-inlägg med steg: raderad, och raden står kvar med Ångra (en flytt
+// tillbaka till samma plats). De raderade står sist på sidan med tillbaka.
+// Djupanalys med ett klick (sedan 6 november 2026): knappen Djupanalys på en rad sparar direkt ett pipeline-inlägg med
+// steg: djup och snabb: true – inget formulär. Raden blir en rad med Ångra (tillbaka till samma plats, ett snabb-inlägg
+// med steg: lista), och djupdykningen utgår från mina markeringar och frågor i förstudien. Med egna ord – tes och
+// fråga – går det fortfarande via Lutning / ny fråga på Djupanalys-kortet.
+// Excelmodellen (sedan 22 november 2026, frivillig): min DCF-mall med Bloomberg-data laddas upp till bolaget – på raden när
+// bolaget just tagits till Djupanalys med ett klick, eller på Djupanalys-kortet. Workern (POST /api/modell) sparar filen i
+// grenen filer och en post i dcf/modeller/; djupdykningen läser modellen när den finns (src/lib/modeller.ts).
+// Djupanalys: korten byter plats med handtaget eller pilarna (sedan 6 november 2026) – en flytt med steg: djup och
+// fore, sparad direkt som ett pipeline-inlägg (noterat-djupflytt tills sajten byggts om). Ordningen är också
+// djupdykningens kö: det första kortet först.
+import Base from '../layouts/Base.astro';
+import Analyslistan from '../components/Analyslistan.astro';
+---
+<Base titel="Analyslistan" aktiv="analyslista" bred>
+  <Analyslistan lage="eric" />
+</Base>

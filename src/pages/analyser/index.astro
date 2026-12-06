@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { data, url, kortAr, kortArStockholm } from '../../lib/data';
+import { senasteVersion } from '../../lib/analysversioner';
+const d = await data();
+// Omskrivna i anteckningsboken (src/lib/egenanalys.ts): sidan visar den senaste versionen.
+const omskrivna = new Map(await Promise.all(d.analyser.map(async (a) => [a.id, await senasteVersion(a.id)] as const)));
+const omskriven = (id: string) => {
+  const v = omskrivna.get(id);
+  return v ? `omskriven ${kortArStockholm(v.skriven)}` : '';
+};
+---
+<Base titel="Analyser" aktiv="analyser">
+  <h1>Analyser</h1>
+  <p class="meta">Mina egna analyser. Texten ligger i repot; originalfilen (Word, PowerPoint, Excel, PDF) med grafer finns i Drive eller – för analyser jag bifogat när jag loggat eller kompletterat en affär – här på sajten, och är länkad från varje analys. En bifogad analys står som <em>uppladdad</em> tills veckokörningen läst in texten. Analyser som Claude gjort när jag bett om det står för sig under <a href="/ai-analyser/">AI-analyser</a>. En analys i Word eller Google Docs går att skriva om i <a href="/anteckningar/?bolag=flik-analyser">anteckningsboken, fliken Analyser</a> – sidan visar då den senaste versionen, och originalet står kvar under den.</p>
+  <ul class="rader">
+    {
+      d.analyser.map((a) => (
+        <li>
+          <div class="rad-huvud">
+            <a class="titel" href={url.analys(a.id)}>{a.data.titel}</a>
+            <span>{a.data.bolag}</span>
+            <span class="meta">{a.data.datum ? kortAr(a.data.datum) : a.data.datum_text}</span>
+            {a.data.status && <span class="tagg">{a.data.status}</span>}
+            {omskriven(a.id) && <span class="tagg tagg--massing">{omskriven(a.id)}</span>}
+          </div>
+          {a.data.not && <p class="rad-text">{a.data.not}</p>}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

@@ -1,0 +1,176 @@
+---
+// En anteckning på en egen sida: rubriken, sorten, dagen, bolagen och texten – med Ändra (en ny version med samma id),
+// Ta bort och Sparringpartnerns svar när jag bett den pröva anteckningen. Tidigare versioner står under texten, äldst
+// sist; inget skrivs över. En borttagen anteckning har kvar sin sida, med Återställ. Samma sida visas i
+// anteckningsboken (/anteckningar/, src/lib/bok.ts), dit Anteckningar och Öppna i anteckningsboken leder – stilarna
+// delar de i src/styles/anteckningar.css. src/lib/anteckningar.ts.
+import Base from '../../layouts/Base.astro';
+import AnteckningRuta from '../../components/AnteckningRuta.astro';
+import { allaAnteckningar, falt, SORT_NAMN, type Anteckning } from '../../lib/anteckningar';
+import { bolagsnamn } from '../../lib/bolagsbild';
+import { medAvbockningar } from '../../lib/analyslista';
+import { anteckningHtml, utanRubrikrad } from '../../lib/anteckningmd';
+import { kortAr, kortArStockholm, klockslag } from '../../lib/data';
+import { SLAG, STATUS, STATUS_TAGG, svarUrl } from '../../lib/sparring';
+import '../../styles/anteckningar.css';
+
+export async function getStaticPaths() {
+  return (await allaAnteckningar()).map((a) => ({ params: { id: a.id }, props: { a } }));
+}
+const { a } = Astro.props as { a: Anteckning };
+const namn: Record<string, string> = {};
+for (const b of a.bolagOchFlikar) namn[b] = await bolagsnamn(b);
+const ett = a.bolag.length === 1 ? a.bolag[0] : null;
+// Fliken eller bolaget sidan öppnas i i anteckningsboken: bolaget när den gäller ett, annars den första fliken.
+const iBoken = ett ?? a.flikar[0] ?? a.bolag[0] ?? null;
+const tidigare = a.versioner.slice(0, -1).reverse();
+// En veckosida med det jag bockat av på startsidan efter den senaste versionen (src/lib/analyslista.ts).
+const text = await medAvbockningar(a);
+const html = text === a.text ? a.html : anteckningHtml(utanRubrikrad(text, a.titel));
+const andraFalt = { ...falt(a), text };
+---
+<Base titel={a.titel} aktiv="anteckningar" anteckningBolag={ett ?? undefined}>
+  <article class="an-sida" data-an-sida={a.id} data-an-inlagg={a.inlagg}>
+    <p class="sans tillbaka">
+      <a href={`/anteckningar/?bolag=${iBoken ?? (a.borttagen ? 'alla' : '-')}&sida=${a.id}`}>Anteckningar</a>
+      {
+        ett && (
+          <>
+            {' · '}
+            <a href={`/bolag/${ett}/#anteckningar`}>{namn[ett]}</a>
+          </>
+        )
+      }
+    </p>
+    <h1 data-an-titel>{a.titel}</h1>
+    <p class="an-sidmeta sans">
+      <span class="tagg tagg--massing" data-an-sorten>{SORT_NAMN[a.sort]}</span>
+      <span data-an-dagen>{kortAr(a.datum)}</span>
+      {
+        a.bolagOchFlikar.length > 0 && (
+          <span data-an-bolagen>
+            {a.bolagOchFlikar.map((b, i) => (
+              <>
+                {i > 0 && ' · '}
+                {a.flikar.includes(b) ? <a class="an-flikmarke" href={`/anteckningar/?bolag=${b}`} title="Fliken i anteckningsboken">{namn[b]}</a> : <a href={`/bolag/${b}/`}>{namn[b]}</a>}
+              </>
+            ))}
+          </span>
+        )
+      }
+      <span class="meta" data-an-version>
+        skriven {kortArStockholm(a.skapad)}
+        {a.versioner.length > 1 && ` · ändrad ${kortArStockholm(a.andrad)} ${klockslag(a.andrad)} · ${a.versioner.length} versioner`}
+      </span>
+      {a.vantarPaSvar && <span class="tagg tagg--tyst">Väntar på Sparringpartnern</span>}
+    </p>
+
+    {
+      a.borttagen && (
+        <p class="an-borttagen sans">
+          Borttagen {a.borttagenNar ? kortArStockholm(a.borttagenNar) : ''} – den står inte längre på bolagssidan eller bland anteckningarna.{' '}
+          <button type="button" class="an-lanknapp" data-an-aterstall={JSON.stringify(falt(a))}>
+            Återställ
+          </button>
+        </p>
+      )
+    }
+    <p class="an-borttagen sans" data-an-nu-borttagen hidden>Borttagen nu – sajten tar bort den från listorna när den byggts om.</p>
+    <p class="an-sparad-nu sans" data-an-sparad-nu hidden>Den nya versionen visas här direkt; sajten har den på alla enheter när den byggts om.</p>
+
+    <div class="an-text prosa an-hel" data-an-texten set:html={html} />
+
+    {
+      !a.borttagen && (
+        <p class="an-knappar sans ej-utskrift" data-an-knappar>
+          <button type="button" class="an-oppna" data-an-oppna="anteckning-andra">
+            Ändra
+          </button>
+          <button type="button" class="an-lanknapp an-tabort" data-an-ta-bort={a.id} data-titel={a.titel}>
+            Ta bort
+          </button>
+          <a class="an-ny-om" href={`/anteckningar/?bolag=${iBoken ?? '-'}&sida=${a.id}`}>
+            Öppna i anteckningsboken
+          </a>
+        </p>
+      )
+    }
+    {!a.borttagen && <AnteckningRuta id="anteckning-andra" nyckel={`id:${a.id}`} falt={andraFalt} rubrik="Ändra – sparas som en ny version" />}
+
+    {
+      a.svar.length > 0 && (
+        <section class="an-svar" id="sparring">
+          <h2>Sparringpartnern</h2>
+          {a.svar.map((s) => (
+            <div class="an-svaret">
+              <p class="an-svar-huvud sans">
+                <span class="tagg">{SLAG[s.slag]}</span>
+                <span class:list={['tagg', STATUS_TAGG[s.status]]}>{STATUS[s.status]}</span>
+                <a class="an-svar-rubrik" href={svarUrl(s)}>
+                  {s.rubrik}
+                </a>
+                <span class="meta">{kortAr(s.datum)}</span>
+              </p>
+              <div class="prosa an-svar-text" set:html={s.html} />
+            </div>
+          ))}
+          <p class="meta sans">Claudes ord. Reagera genom att markera svaret på <a href="/sparring/">Sparring</a>, som på alla andra sidor.</p>
+        </section>
+      )
+    }
+
+    {
+      tidigare.length > 0 && (
+        <details class="an-versioner sans">
+          <summary>Tidigare versioner ({tidigare.length})</summary>
+          {tidigare.map((v) => (
+            <div class="an-version">
+              <p class="meta">
+                Sparad {kortArStockholm(v.skriven)} {klockslag(v.skriven)} · {SORT_NAMN[v.sort]}
+                {v.titel !== a.titel && ` · ”${v.titel}”`}
+                {v.prova && ' · prövad av Sparringpartnern'}
+              </p>
+              <div class="an-text prosa" set:html={v.html} />
+            </div>
+          ))}
+        </details>
+      )
+    }
+  </article>
+</Base>
+
+<script>
+  import { anteckningar, kvitton, SORT_NAMN, type Falt } from '../../lib/anteckna';
+  import { anteckningHtml, utanRubrikrad } from '../../lib/anteckningmd';
+
+  anteckningar();
+  // Det jag sparat efter bygget visas direkt: den nya versionen, eller att anteckningen tagits bort.
+  const sida = document.querySelector<HTMLElement>('[data-an-sida]');
+  const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const kortAr = (iso: string) => {
+    const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return `${d} ${MAN[m - 1]} ${y}`;
+  };
+  const visa = () => {
+    if (!sida) return;
+    const k = kvitton()[sida.dataset.anSida!];
+    if (!k) return;
+    if (k.borttagen) {
+      sida.querySelector<HTMLElement>('[data-an-nu-borttagen]')!.hidden = false;
+      const knappar = sida.querySelector<HTMLElement>('[data-an-knappar]');
+      if (knappar) knappar.hidden = true;
+      return;
+    }
+    // Kvittensen är nyare än bygget (kvitton() jämför med data-byggd).
+    const f: Falt | undefined = k.falt;
+    if (!f || (f.inlagg && sida.dataset.anInlagg === f.inlagg)) return;
+    sida.querySelector('[data-an-titel]')!.textContent = f.titel;
+    sida.querySelector('[data-an-sorten]')!.textContent = SORT_NAMN[f.sort];
+    sida.querySelector('[data-an-dagen]')!.textContent = kortAr(f.datum);
+    sida.querySelector('[data-an-texten]')!.innerHTML = anteckningHtml(utanRubrikrad(f.text, f.titel));
+    sida.querySelector<HTMLElement>('[data-an-sparad-nu]')!.hidden = false;
+    sida.dataset.anInlagg = f.inlagg ?? '';
+  };
+  visa();
+  document.addEventListener('anteckning:sparad', visa);
+</script>

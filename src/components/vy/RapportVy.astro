@@ -1,0 +1,446 @@
+---
+// En rapportsida (src/lib/rapportlasning.ts): ett bolags rapport för en period – Claudes läsning, bolagets egen
+// rapport och presentation att läsa och markera (rapportdokument/, hämtade av arbetsflödet Rapporter) och mina
+// markeringar ur PDF:en i Drive-mappen Rapporter (rapportlasning/). Markeringar i texten fungerar som i förstudierna:
+// de sparas i dagboken, hamnar under Mina frågor och teser på bolagssidan och får svar av Sparringpartnern.
+//
+// Ett dokument i PDF visas som originalet – sidorna som i PDF:en, med texten att markera ovanpå (src/lib/originalet.ts,
+// PDF:en genom Workern, GET /api/originalet) – eller som texten ur PDF:en; knappen Visa som text / Visa som PDF växlar.
+// Bara den vy som visas står i behållaren som markeras (data-markera); texten väntar annars i [data-rl-parkering].
+// SEC:s HTML-rapporter (de amerikanska bolagens pressmeddelanden) visas också som PDF: Workern gör PDF:en med Browser Run
+// första gången och sparar den (worker/original.js, secPdf). SEC:s HTML-presentationer visas som bilderna och texten.
+//
+// Rapportcallets transkript ur Quartr (transkript/, scripts/transkript.py) står sist, under Rapportcallet – talare, roll
+// och tiden in i callet som länk till stället i Quartrs inspelning – och markeras som resten av sidan.
+//
+// Knappen Läst (överst och sist) bockar av rapporten i dagboken (typ rapport); kön "Läs rapporterna" på Att göra
+// räknas ur avbockningarna (src/lib/rapportlasning.ts, rapporterAttLasa).
+//
+// att läsa på den gemensamma sidan som på min): Claudes läsning, bolagets rapport och presentation och callet, för
+// texten, knappen Läst, sparringens svar och länken till min PDF i Drive – inget av det läses ens in – och med
+// bolagets egna dokument är bolagets ord och rensas inte. Originalet som PDF och presentationens bilder hämtas genom
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../Markeringar.astro';
+import RapportLast from '../RapportLast.astro';
+import { rapportUrl, aktiva, SLAG, DOKUMENT, HANDELSE, rubrikerNed, originalId, originalVersion, lastaRapporter, rapporterAttLasa, type RapportSida } from '../../lib/rapportlasning';
+import { bolagskandidater, FARG_NAMN } from '../../lib/markeringar';
+import { svarForSida, svarUrl, STATUS, SLAG as SP_SLAG, korningen } from '../../lib/sparring';
+import { efterbehandla } from '../../lib/loader';
+import { url, kortAr } from '../../lib/data';
+
+interface Props {
+  s: RapportSida;
+}
+const { s } = Astro.props;
+const ramProps = { titel: s.titel, aktiv: 'rapportlasning' };
+const ren = (html: string) => (html);
+// Bolagets egen rapport och presentation (rapportdokument/) är bolagets ord, hämtade hos bolaget – inget i dem är mitt.
+const KALLA = ['<!--lr-kalla-->', '<!--/lr-kalla-->'];
+const r = s.lasning;
+const sida = rapportUrl(s.id);
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+const fond = null;
+const svar = await svarForSida(sida);
+const sp = await korningen();
+const mk = r ? aktiva(r) : [];
+const kommenterade = mk.filter((m) => m.kommentar).length;
+const utanSvar = mk.filter((m) => m.kommentar && !svar.has(m.id)).length;
+const svarHtml = (html: string) => html.replace(/^\s*<blockquote>[\s\S]*?<\/blockquote>/, '');
+const tid = (iso?: string) => (iso ? kortAr(new Date(iso)) : '');
+const lasningHtml = r?.body?.trim() ? ren(efterbehandla(rubrikerNed(r.rendered?.html ?? '', 1))) : '';
+const ingress = (r?.data.ingress ?? '');
+const original = true;
+// Bilderna i texten (presentationens sidor) hämtas först när texten visas – den står gömd medan PDF:en visas.
+const dokument = s.dokument.map((d) => {
+  const html = efterbehandla(d.rendered?.html ?? '').replace(/<img(?![^>]*\sloading=)/g, '<img loading="lazy"');
+  return {
+    d,
+    html: html,
+    pdf: original && (d.data.format === 'pdf' || (d.data.format === 'html' && d.data.kalla === 'SEC' && d.data.slag === 'rapport')),
+    sec: d.data.format === 'html',
+    dok: originalId(d),
+  };
+});
+// Versionen av Workerns PDF:er av SEC:s dokument (SEC_PDF_VERSION i worker/original.js) – i adressen, så att webbläsaren
+// hämtar om dem när de görs om.
+const SEC_PDF_VERSION = 's1';
+const textNot = (slag: string, sec = false) =>
+  slag === 'rapport'
+    ? sec
+      ? 'Texten ur SEC:s dokument – tabellerna är förenklade och kan se annorlunda ut än i originalet.'
+      : 'Texten ur PDF:en – tabeller och diagram kan se annorlunda ut än i originalet.'
+    : 'Bilderna är sidorna i presentationen; texten under varje bild går att markera.';
+// Callets transkript: talarraden (fet text först i stycket) får en klass, så att den står som en rad över det sagda.
+const tr = s.transkript;
+const trHtml = tr ? ren(efterbehandla(rubrikerNed(tr.rendered?.html ?? '', 1))).replace(/<p>(<strong>[^<]*<\/strong>[^<]*· ?<a )/g, '<p class="rl-talare">$1') : '';
+const titel = r ? rapportTitelFor(r.data.titel) : `Rapport: ${s.titel}`;
+function rapportTitelFor(t: string) {
+  return `Rapport: ${t}`;
+}
+// Min avbockning: läst eller inte, och om rapporten står i kön att läsa (innehaven i bevakning/regler.yaml, rapportlasning).
+const lasning = (await lastaRapporter()).get(s.id);
+const arLast = lasning?.last === true;
+const iKon = (await rapporterAttLasa()).attLasa.some((x) => x.id === s.id);
+const lastTitel = s.titel;
+const avsnitt = [
+  lasningHtml && { id: 'lasningen', namn: 'Claudes läsning' },
+  mk.length > 0 && { id: 'mina', namn: 'Mina PDF-markeringar' },
+  ...dokument.map(({ d }) => ({ id: d.data.slag === 'rapport' ? 'rapporten' : 'presentationen', namn: DOKUMENT[d.data.slag] })),
+  tr && { id: 'callet', namn: HANDELSE[tr.data.slag] },
+].filter(Boolean) as { id: string; namn: string }[];
+---
+<Base {...ramProps}>
+  <p class="sans tillbaka">{<a href="/rapportlasning/">Rapportläsning</a>}</p>
+  <h1>{s.titel}</h1>
+  <p class="meta">
+    {r ? SLAG[r.data.slag] : !s.dokument.length && tr ? HANDELSE[tr.data.slag] : 'Kvartalsrapport'}{r?.data.utgivare && `, ${r.data.utgivare}`}, {kortAr(s.datum)}.
+    {s.bolag.map((b, i) => (
+      <>
+        {i === 0 ? ' ' : ', '}
+        {<a href={url.bolag(b)}>{namn.get(b) ?? b}</a>}
+      </>
+    ))}
+    .
+    {dokument.map(({ d }) => (
+      <>
+        {' '}
+        <a href={d.data.url}>{DOKUMENT[d.data.slag]} i original</a>
+        {d.data.sidor ? ` (${d.data.kalla}, ${d.data.sidor} sidor)` : ` (${d.data.kalla})`}.
+      </>
+    ))}
+    {r?.data.drive?.url && (
+      <>
+        {' '}
+        <a href={r.data.drive.url}>Min PDF i Drive</a>.
+      </>
+    )}
+    {tr && (
+      <>
+        {' '}
+        <a href={tr.data.url}>{HANDELSE[tr.data.slag]} hos Quartr</a>
+        {tr.data.minuter ? ` (${tr.data.minuter} minuter)` : ''}.
+      </>
+    )}
+  </p>
+  {(
+    <RapportLast
+      id={s.id}
+      titel={lastTitel}
+      bolag={s.bolag}
+      last={arLast}
+      nar={lasning?.nar}
+      text={iKon ? 'Står under Att göra – bocka av när du läst rapporten:' : 'Bocka av när du läst rapporten:'}
+      textLast="Avbockad i dagboken:"
+    />
+  )}
+  {ingress && <p class="ingress">{ingress}</p>}
+  {avsnitt.length > 1 && (
+    <p class="sans rl-hopp">
+      {avsnitt.map((a, i) => (
+        <>
+          {i > 0 && ' · '}
+          <a href={`#${a.id}`}>{a.namn}</a>
+        </>
+      ))}
+    </p>
+  )}
+
+  {
+    mk.length > 0 && (
+      <section class="rl-mina" aria-labelledby="mina">
+        <h2 id="mina">Mina markeringar i PDF:en <span class="antal-liten">{mk.length}</span></h2>
+        <p class="meta sans">
+          Inlästa ur PDF:en {tid(r?.data.markeringar_lasta?.toISOString())}, ordagrant. {kommenterade} med kommentar
+          {utanSvar > 0 ? `, ${utanSvar} väntar på svar${sp.aktiv ? ' – Sparringpartnern svarar i kväll' : ''}` : ''}. Ändra dem i PDF:en, inte här.
+        </p>
+        <ol class="rl-lista">
+          {mk.map((m) => {
+            const x = svar.get(m.id);
+            return (
+              <li id={m.id} class={`mk-post mk-post--${m.farg}`}>
+                <p class="mk-post-topp">
+                  <span>{FARG_NAMN[m.farg]}</span>
+                  <span>sidan {m.sida}</span>
+                  {m.andrad && <span>{tid(m.andrad)}</span>}
+                </p>
+                {m.citat && <blockquote class="rl-citat">”{m.citat}”</blockquote>}
+                {m.kommentar && <p class="mk-post-kommentar rl-kommentar">{m.kommentar}</p>}
+                {x ? (
+                  <details class={`mk-ruta-svar mk-ruta-svar--${x.status}`}>
+                    <summary>
+                      <span class="mk-ruta-svar-topp">
+                        Sparringpartnern · {SP_SLAG[x.slag]} · {STATUS[x.status]}
+                      </span>
+                      <span class="rl-svar-rubrik">{x.rubrik}</span>
+                    </summary>
+                    <div class="prosa rl-svar-text" set:html={svarHtml(x.html)} />
+                    <a class="mk-ruta-svar-lank" href={svarUrl(x)}>
+                      Svaret på Sparring
+                    </a>
+                  </details>
+                ) : (
+                  m.kommentar && <p class="meta sans rl-vantar">Väntar på Sparringpartnerns svar.</p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    )
+  }
+
+  {<Markeringar sida={sida} titel={titel} bolag={s.bolag} />}
+  <div class="prosa" data-markera={''}>
+    {
+      lasningHtml ? (
+        <section id="lasningen">
+          <h2>Claudes läsning</h2>
+          {/<h3[^>]*>\s*Sammanfattning\s*</.test(lasningHtml) && (
+            <p class="rl-word sans" data-ej-markera>
+              <button type="button" class="rl-word-knapp" data-rl-word data-titel={titel} data-fil={`${s.id}-sammanfattning`} data-dag={kortAr(s.datum)}>
+                Sammanfattningen som Word
+              </button>
+              <span class="meta"> – bara avsnittet Sammanfattning, en till två A4-sidor att dela.</span>
+            </p>
+          )}
+          <Fragment set:html={lasningHtml} />
+        </section>
+      ) : (
+        <p class="meta" data-ej-markera>
+          Claudes läsning finns inte för den här rapporten. Bolag med tes får den samma kväll som rapporten hämtats; annars: ”läs rapporten {namn.get(s.bolag[0]) ?? s.bolag[0]}” i chatten.
+        </p>
+      )
+    }
+    {
+      dokument.map(({ d, html, pdf, sec, dok }) =>
+        pdf ? (
+          <section
+            id={d.data.slag === 'rapport' ? 'rapporten' : 'presentationen'}
+            class={`rl-dok rl-dok--${d.data.slag}`}
+            data-rl-dok={dok}
+            data-rl-slag={d.data.slag}
+            data-rl-v={sec ? `${originalVersion(d)}-${SEC_PDF_VERSION}` : originalVersion(d)}
+            data-rl-storlek={d.data.storlek_mb}
+            data-rl-format={d.data.format}
+            data-rl-api={undefined}
+          >
+            <div class="rl-dok-topp">
+              <h2>{DOKUMENT[d.data.slag]}</h2>
+              <button type="button" class="rl-vaxla ej-utskrift" data-rl-vaxla data-ej-markera data-pagefind-ignore hidden>
+                Visa som text
+              </button>
+            </div>
+            <p class="meta sans" data-ej-markera>
+              {d.data.titel} – hämtad ur {d.data.kalla} {d.data.hamtad ? kortAr(d.data.hamtad) : ''}. <a href={d.data.url}>Originalet</a>.{' '}
+              <span data-rl-om="pdf">
+                {sec ? 'SEC:s dokument som PDF, sidorna som när det skrivs ut' : `Sidorna som i originalet${d.data.sidor ? ` (${d.data.sidor} sidor)` : ''}`}{' – markera texten direkt på sidan.'}
+              </span>
+              <span data-rl-om="text" hidden>
+                {textNot(d.data.slag, sec)}
+              </span>
+            </p>
+            <p class="meta sans rl-vy-fel" data-rl-fel data-ej-markera hidden />
+            <div class="rl-vy" data-rl-vy>
+              <div class="rl-pdf" data-rl-pdf data-pagefind-ignore>
+                <p class="rl-pdf-status meta sans" data-ej-markera>
+                  Hämtar originalet …
+                </p>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section id={d.data.slag === 'rapport' ? 'rapporten' : 'presentationen'} class={`rl-dok rl-dok--${d.data.slag}`}>
+            <h2>{DOKUMENT[d.data.slag]}</h2>
+            <p class="meta sans" data-ej-markera>
+              {d.data.titel} – hämtad ur {d.data.kalla} {d.data.hamtad ? kortAr(d.data.hamtad) : ''}. <a href={d.data.url}>Originalet</a>.{' '}
+              {d.data.slag === 'rapport'
+                  ? 'Tabeller och diagram kan se annorlunda ut än i originalet.'
+                  : 'Bilderna är sidorna i presentationen; texten under varje bild går att markera.'}
+            </p>
+            <Fragment set:html={html} />
+          </section>
+        ),
+      )
+    }
+    {
+      tr && (
+        <section id="callet" class="rl-dok rl-dok--transkript">
+          <h2>{HANDELSE[tr.data.slag]}</h2>
+          <p class="meta sans" data-ej-markera>
+            {tr.data.titel} – transkriptet ur {tr.data.kalla}
+            {tr.data.hamtad ? `, hämtat ${kortAr(tr.data.hamtad)}` : ''}
+            {tr.data.minuter ? `, ${tr.data.minuter} minuter` : ''}. Tiden vid varje talare öppnar stället i <a href={tr.data.url}>inspelningen hos Quartr</a>. Texten är
+            maskinskriven ur ljudet – namn och siffror kan vara fel.
+          </p>
+          <Fragment set:html={trHtml} />
+        </section>
+      )
+    }
+  </div>
+  {
+    dokument.some((x) => x.pdf) && (
+      <div class="rl-parkering" data-rl-parkering hidden>
+        {dokument
+          .filter((x) => x.pdf)
+          .map(({ html, dok }) => (
+            <div class="rl-text" data-rl-text={dok}>
+              <Fragment set:html={html} />
+            </div>
+          ))}
+      </div>
+    )
+  }
+  {(
+    <div class="rl-slut">
+      <RapportLast id={s.id} titel={lastTitel} bolag={s.bolag} last={arLast} nar={lasning?.nar} text="Läst klart?" textLast="Avbockad i dagboken:" />
+    </div>
+  )}
+  {null}
+  <script>
+    import { startaOriginalen } from '../../lib/originalet';
+    startaOriginalen();
+
+    // Sammanfattningen som Word: bara läsningens avsnitt Sammanfattning – rubriken till nästa
+    // rubrik på samma nivå – som en fil Word öppnar (HTML med Words sidinställning, A4 och två centimeters marginal).
+    // Markeringarnas färg och knappar följer inte med: det är Claudes text som delas, inte mina anteckningar i den.
+    document.querySelector<HTMLButtonElement>('[data-rl-word]')?.addEventListener('click', (e) => {
+      const knapp = e.currentTarget as HTMLButtonElement;
+      const rubrik = [...document.querySelectorAll<HTMLElement>('#lasningen h3, #lasningen h2')].find((h) => h.textContent?.trim().toLowerCase() === 'sammanfattning');
+      if (!rubrik) return;
+      const delar: string[] = [];
+      for (let n = rubrik.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName); n = n.nextElementSibling) {
+        const k = n.cloneNode(true) as HTMLElement;
+        k.querySelectorAll('button, [data-ej-markera], script, style').forEach((x) => x.remove());
+        k.querySelectorAll('mark').forEach((m) => m.replaceWith(...m.childNodes));
+        k.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => (a.href = new URL(a.getAttribute('href')!, location.href).href));
+        k.querySelectorAll('*').forEach((x) => [...x.attributes].forEach((a) => a.name !== 'href' && x.removeAttribute(a.name)));
+        [...k.attributes].forEach((a) => k.removeAttribute(a.name));
+        delar.push(k.outerHTML);
+      }
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(knapp.dataset.titel ?? '')}</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page WordSection1{size:21cm 29.7cm;margin:2cm}div.WordSection1{page:WordSection1}body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;line-height:1.25}h1{font-size:15pt;margin:0 0 2pt}p.om{font-size:8.5pt;color:#666;margin:0 0 10pt}p{margin:0 0 6pt}ul,ol{margin:0 0 6pt 16pt;padding:0}li{margin:0 0 2pt}table{border-collapse:collapse;font-size:9.5pt}td,th{border:1px solid #bbb;padding:2pt 5pt}</style></head><body><div class="WordSection1"><h1>${esc(knapp.dataset.titel ?? '')}</h1><p class="om">Sammanfattning av rapporten, ${esc(knapp.dataset.dag ?? '')}</p>${delar.join('')}</div></body></html>`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' }));
+      a.download = `${knapp.dataset.fil}.doc`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+  </script>
+</Base>
+
+<style>
+  .rl-word {
+    margin: 0 0 1rem;
+  }
+  .rl-word-knapp {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line-strong, var(--line));
+    border-radius: 4px;
+    background: var(--paper, transparent);
+    color: inherit;
+    cursor: pointer;
+  }
+  .rl-word-knapp:hover {
+    border-color: var(--ink-2);
+  }
+  .rl-slut {
+    margin-top: 2.4rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ingress {
+    font-style: italic;
+    font-size: 1.05rem;
+    margin: 0.6rem 0 1rem;
+  }
+  .rl-hopp {
+    font-size: 0.9rem;
+    margin: 0 0 1.2rem;
+  }
+  .rl-mina {
+    margin: 1rem 0 2rem;
+  }
+  .rl-mina h2 {
+    font-size: 1.1rem;
+  }
+  .rl-lista {
+    list-style: none;
+    margin: 0.6rem 0 0;
+    padding: 0;
+  }
+  .rl-lista li {
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  .rl-citat {
+    margin: 2px 0;
+    padding: 0;
+    border: 0;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+  .rl-kommentar {
+    font-weight: 600;
+    margin: 4px 0 0;
+  }
+  .rl-vantar {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+  }
+  details.mk-ruta-svar summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  details.mk-ruta-svar summary::-webkit-details-marker {
+    display: none;
+  }
+  .rl-svar-rubrik {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    color: var(--ink);
+  }
+  details[open] .rl-svar-rubrik {
+    font-weight: 600;
+  }
+  .rl-svar-text {
+    font-size: 0.93rem;
+  }
+  .rl-dok {
+    margin-top: 2.4rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .rl-dok :global(table) {
+    display: block;
+    overflow-x: auto;
+    font-size: 0.85rem;
+  }
+  .rl-dok--transkript :global(h3) {
+    margin-top: 1.6rem;
+  }
+  .rl-dok--transkript :global(p.rl-talare) {
+    margin: 1.3rem 0 0.2rem;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+  .rl-dok--transkript :global(p.rl-talare + p) {
+    margin-top: 0;
+  }
+  .rl-dok--presentation :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    margin: 0.4rem 0 0.6rem;
+  }
+</style>

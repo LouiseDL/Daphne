@@ -1,0 +1,27 @@
+---
+titel: 'Analyser – skrivs i Word eller Docs och läggs i Drive'
+ordning: 39
+---
+
+Jag skriver analyserna som förut, så långa de behöver vara, med tabeller och grafer, och **lägger filen i Drive-mappen "Egna Analyser"** (Word, Google Docs, PDF eller PowerPoint). Det är allt. Vid nästa veckokörning händer det här:
+
+1. Texten läses in och sparas i repot under `analyser/<bolag>/` – originalet med grafer ligger kvar i Drive och länkas från sajten.
+2. En **tes** skapas (eller uppdateras) i Tes-banken: tesen i en mening (ett citat ur analysen), *så ser caset ut*, *det här måste stämma*, och **bevakningspunkterna** – de trösklar jag själv skrivit att jag ska följa ("om ROE faller under 20 % när köpen ökar …"). Mina ord ordagrant; det Claude härleder märks *tolkning*, nya punkter Claude föreslår märks *förslag* och förs in först när jag godkänt dem – med knappen Godkänn under Att göra, eller i chatten ("godkänn F3").
+3. Kursnivåerna ur analysen (basvärde, golv, säljnivå) förs in som tal, så att sajten kan visa avståndet från dagens kurs på bolagssidan och i grafen.
+4. Månadsbrevet granskar analysen: svagaste antagandet, siffror som inte stämmer, starkaste motargumentet.
+
+Vill jag ha analysen inläst direkt, utan att vänta till söndag: bifoga filen i chatten och skriv "läs in analysen". En ny analys av ett bolag som redan har tes ersätter den gamla – den gamla sammanfattas i tesens historik.
+
+**Skriva om en analys på sajten**: en analys i Word eller Google Docs skriver jag om i Anteckningar, fliken **Analyser** (eller med knappen *Skriv om i anteckningsboken* på analysens sida). Varje sparning är en ny version, och analysens sida visar den senaste – att läsa och ladda ner som PDF – med originalet kvar under den och i Drive. Tes-banken bygger på analysen jag läst in tills jag läser in en ny eller ber om det.
+
+**Eller bifoga den när jag loggar eller kompletterar en affär** (punkt 1, Beslut): då behövs inte Drive. Originalet sparas på sajten och analysen får sin sida på `/analyser/<id>/` direkt – först med originalet att öppna och märkt *uppladdad*, och efter veckokörningen med hela texten, tesen och bevakningspunkterna, på samma adress. Beslutsloggen visar analysen på affären. Lägger jag samma fil i Drive också räknas den som samma analys och läses inte in två gånger.
+
+**Vad som ska stå i analysen för att Tes-banken ska bli bra:** tydliga trösklar ("om X går under Y"), vad jag då gör, mitt värde på aktien och vid vilken kurs jag säljer. Det som är vagt i analysen blir ett *förslag* i stället för en punkt.
+
+**AI-analyser är något annat** (`Läsning → Analyser → AI-analyser`, sedan 4 november 2026): analyser som Claude gör när jag ber om det i chatten – en värdering, en genomgång av ett bolag – och som jag ber Claude publicera ("publicera analysen under AI-analyser"). De är Claudes ord och bedömningar, inte mina, så de står för sig: inte bland mina egna analyser, och de läses aldrig in i Tes-banken som min analys. Varje analys har slutsatsen och talen överst – frågan, kursen, det motiverade värdet och scenarierna – knappar för originalen (Word-filen, Excel-modellen) och sedan hela texten med graferna och innehållsförteckningen i marginalen. Den går att markera och kommentera som förstudierna, och Sparringpartnern svarar på kommentarerna. Den senaste AI-analysen av ett bolag står i faktaspalten på bolagssidan, och alla står under fliken *Allt* och i sökningen, märkta Claude. En sparad AI-analys ändras inte – en ny version blir en ny analys. Den första: Kinnevik, värderingen av innehaven och substansrabatten.
+
+**Den interaktiva versionen**: när Claude levererade analysen som en interaktiv sida i chatten – med reglage för kursen, scenariot och antagandena – läggs den sidan upp tillsammans med texten. Knappen *Interaktiv version* överst på analysen (*Artefakten* när analysen har interaktiva delar) öppnar den på `/ai-analyser/<id>/interaktiv/`. Där räknar sidan om i webbläsaren när jag drar i antagandena; inget sparas, och nästa gång börjar den från basfallet igen. Den körs spärrad – i en egen ruta utan åtkomst till min inloggning, dagboken eller sajtens funktioner, och utan anrop ut på nätet – så det jag läser, markerar och kommenterar är fortfarande texten på analysens sida. Den första: Ambea efter Humana.
+
+**Grön och röd text**: ber jag om det står det som talar för caset i grönt och det som talar emot i rött, både på sajten och i Word-filen.
+
+**Interaktiva delar i texten**: graferna och tabellerna som bygger på modellen räknar om direkt i analysen – en sida och en rullning, i sajtens stil. Överst i texten står raden *Kurs · DCF-värde · scenario*; den följer med när jag läser på datorn, och ändrar jag kursen eller scenariot där räknar alla grafer och tabeller om. Under *Scenarier* väljer jag ett scenario i tabellen eller drar i antagandena, och resten av analysen följer med; *Återställ* tar mig tillbaka till analysens kurs och basfall, som texten räknar med. Håller jag pekaren över en graf (eller trycker på mobilen) visas talen. *Som skrivet* bland knapparna överst visar analysen som den publicerades, med bilderna och tabellerna – där syns också en markering jag gjort i en tabell. PDF:en och utskriften är alltid texten som den skrevs. Märket *Interaktiv* i listan och *interaktiv* i faktaspalten på bolagssidan går hit. Delarna körs lika spärrade som den interaktiva versionen och sparar inget. De första: Ambea efter Humana.

@@ -1,0 +1,125 @@
+---
+// Ett möte: rubrik, bolag, deltagare och länken till Granola, frågorna som står kvar och det som ska följas upp,
+// sedan texten – Claudes läsning, Granolas sammanfattning och mina anteckningar (i den ordningen sedan 17 nov 2026). Markeringar fungerar som i
+// förstudierna: en kommenterad markering hamnar under Mina frågor och teser på bolagssidan och hos Sparringpartnern.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import { moten, SLAG, moteUrl, synPa } from '../../lib/moten';
+import { bolagskandidater } from '../../lib/markeringar';
+import { url, kortAr, TES_EFFEKT } from '../../lib/data';
+
+export async function getStaticPaths() {
+  return (await moten()).map((m) => ({ params: { id: m.id }, props: { m } }));
+}
+const { m } = Astro.props;
+const { Content } = await render(m);
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+const effekt = Object.entries(m.data.tes_effekt ?? {});
+// Färgerna i texten (<g>/<r>): direkt positivt eller negativt för ett av mina innehav – förklaras ovanför texten.
+const harFarger = /class="ton-(pos|neg)"/.test(m.rendered?.html ?? '');
+---
+<Base titel={m.data.titel} aktiv="moten">
+  <p class="sans tillbaka"><a href="/moten/">Möten</a></p>
+  <h1>{m.data.titel}</h1>
+  <p class="meta">
+    {SLAG[m.data.slag]}, {kortAr(m.data.datum)}.
+    {m.data.bolag.length > 0 && (
+      <>
+        {' '}
+        {m.data.bolag.map((b, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.bolag(b)} class={synPa(m, b).klass} title={synPa(m, b).title}>
+              {namn.get(b) ?? b}
+            </a>
+          </>
+        ))}
+        .
+      </>
+    )}
+    {m.data.deltagare.length > 0 && ` Med ${m.data.deltagare.join(', ')}.`}
+    {m.data.granola && (
+      <>
+        {' '}
+        <a href={m.data.granola}>Öppna i Granola</a>.
+      </>
+    )}
+  </p>
+  {
+    (effekt.length > 0 || m.data.fragor_kvar.length > 0 || m.data.folj_upp.length > 0) && (
+      <section class="mote-ruta sans">
+        {effekt.length > 0 && (
+          <p>
+            <strong>Tesen enligt mig:</strong>{' '}
+            {effekt.map(([b, e], i) => (
+              <>
+                {i > 0 && ', '}
+                {namn.get(b) ?? b} {TES_EFFEKT[e]}
+              </>
+            ))}
+          </p>
+        )}
+        {m.data.fragor_kvar.length > 0 && (
+          <>
+            <p>
+              <strong>Frågor kvar</strong>
+            </p>
+            <ul>
+              {m.data.fragor_kvar.map((f) => (
+                <li>{f}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {m.data.folj_upp.length > 0 && (
+          <>
+            <p>
+              <strong>Att följa upp</strong>
+            </p>
+            <ul>
+              {m.data.folj_upp.map((f) => (
+                <li>
+                  {f.text}
+                  {f.datum && <span class="meta"> – senast {kortAr(f.datum)}</span>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    )
+  }
+  <Markeringar sida={moteUrl(m.id)} titel={`Möte: ${m.data.titel}`} bolag={m.data.bolag} />
+  {
+    harFarger && (
+      <p class="meta sans">
+        <span class="ton-pos">Grönt</span> är direkt positivt och <span class="ton-neg">rött</span> direkt negativt för ett av mina innehav (PA, PA-Mini, Globalfond).
+      </p>
+    )
+  }
+  <div class="prosa" data-markera>
+    <Content />
+  </div>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .mote-ruta {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 8px 14px;
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.92rem;
+  }
+  .mote-ruta p {
+    margin: 0.35rem 0;
+  }
+  .mote-ruta ul {
+    margin: 0.2rem 0 0.4rem;
+    padding-left: 1.2rem;
+  }
+</style>

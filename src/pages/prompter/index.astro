@@ -1,0 +1,29 @@
+---
+import Base from '../../layouts/Base.astro';
+import { data, kortAr } from '../../lib/data';
+const d = await data();
+const ordning = ['morgonbrief', 'veckobrev', 'manadsbrev'];
+const prompter = [...d.prompter].sort((a, b) => ordning.indexOf(a.id) - ordning.indexOf(b.id));
+---
+<Base titel="Prompter" aktiv="prompter">
+  <h1>Prompter</h1>
+  <p>
+    Rutinerna körs från de här filerna. Skriv ”kör morgonbriefen”, ”kör veckobrevet” eller ”kör månadsbrevet” i Claude, gärna med dagens
+    justeringar; Claude läser senaste versionen här och sparar resultatet i repot. Ändringar i en prompt görs som en ny version och syns under
+    prompten (Versionshistorik) och i historiken på GitHub.
+  </p>
+  <ul class="rader">
+    {
+      prompter.map((p) => (
+        <li>
+          <div class="rad-huvud">
+            <a class="titel" href={`/prompter/${p.id}/`}>{p.data.titel}</a>
+            <span class="tagg">v{p.data.version}</span>
+            <span class="meta">{kortAr(p.data.datum)}</span>
+          </div>
+          {p.data.ersatter && <p class="rad-text">Ersätter {p.data.ersatter}.</p>}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

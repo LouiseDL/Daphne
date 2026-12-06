@@ -1,0 +1,17 @@
+---
+// Skriv i dagboken. Formuläret sparar via /api/dagbok (Workern: worker/index.js är ingången, worker/dagbok.js sparar och worker/inlagg.js kontrollerar inlägget), som bara tar emot
+// inlägg från Louises inloggning och lägger varje inlägg som en egen fil i dagbok/ i repot.
+// Utkastet sparas i webbläsaren medan jag skriver, så att inget försvinner om nätet går ner.
+// Underlaget – det formuläret och skriptet behöver – räknas i src/lib/skrivdata.ts.
+// Sidan är uppdelad sedan 13 november 2026: formuläret och dess utseende står i src/components/skriv/Formular.astro
+// och skriptet i src/lib/skriv/formular.ts.
+import Base from '../../layouts/Base.astro';
+import Formular from '../../components/skriv/Formular.astro';
+---
+<Base titel="Skriv i dagboken" aktiv="dagbok" sokbar={false}>
+  <Formular />
+</Base>
+
+<script>
+  import '../../lib/skriv/formular';
+</script>

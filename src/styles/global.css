@@ -1,0 +1,3766 @@
+/* Noterat – grundstil.
+   Formspråket: benvit botten, mörkgrönt, mässing och brunt,
+   Palatino i rubriker och löptext, systemsans i siffror, tabeller och menyer. Alltid ljust.
+   Statusfärgerna (rött, bärnsten, grönt) är egna och skilda från märkesfärgerna, och status
+   visas alltid med form, färg och ord – aldrig bara färg. */
+
+:root {
+  color-scheme: light;
+
+  /* Paletten – ändra här för att ge sajten andra färger */
+  --benvit: #f2f1ec;
+  --gron: #1f3d31;
+  --gron-mork: #163026;
+  --grafit: #232620;
+  --brun: #55412a;
+  --massing: #b08d57; /* linjer och dekor – aldrig text */
+  --massing-text: #7a5c2e; /* mörkare mässing som klarar text (5,5:1 mot benvitt) */
+  --dampat: #4e5551;
+
+  /* Användning */
+  --ink: var(--grafit);
+  --ink-2: var(--dampat);
+  --ink-3: #5f655e;
+  --paper: var(--benvit);
+  --ground: #e9eae4; /* paneler: benvitt med en aning grönt */
+  --line: #d6d1c9; /* brunton, som huvudsajtens linjer */
+  --line-strong: #bbb3a8;
+  --grey: #83857d;
+  --mark: #f3e1a0; /* gul markering för innehav, i guld */
+  --mark-ink: var(--grafit);
+
+  /* Status */
+  --red: #a8321f;
+  --green: #2a7448;
+  --amber: #8f5600;
+  --amber-fill: #bf7700;
+
+  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --read: 42rem;
+  --wide: 68rem;
+  --gutter: 16px;
+}
+/* Bredare på stor skärm: från 1 240 px växer sidan med skärmen upp till 82rem (1 312 px), med 4,5rem marginal på var
+   sida. Lässpalten (--read) står kvar – det är tabellerna, sidospalterna och rutorna som får platsen. */
+@media screen and (min-width: 1240px) {
+  :root {
+    --wide: min(82rem, calc(100vw - 9rem));
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Det som är dolt med hidden ska vara dolt, även när komponentens egen stil sätter display. */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--gron);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  color: var(--brun);
+}
+:focus-visible {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  color: var(--gron);
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(1.85rem, 1.45rem + 1.8vw, 2.6rem);
+  margin: 0 0 0.4em;
+  letter-spacing: 0.005em;
+}
+h2 {
+  font-size: 1.5rem;
+  margin: 2.2rem 0 0.6rem;
+}
+h3 {
+  font-size: 1.2rem;
+  margin: 1.6rem 0 0.4rem;
+}
+p {
+  margin: 0 0 0.9em;
+}
+
+/* ---------- Ramverk ---------- */
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: var(--gutter);
+  top: 8px;
+  background: var(--paper);
+  padding: 6px 10px;
+  z-index: 10;
+}
+
+/* Sidhuvud: sköldpaddan på traven av årsredovisningar och mottot på benvitt, versal meny under */
+.topp {
+  border-bottom: 1px solid rgba(85, 65, 42, 0.25);
+  background: var(--paper);
+}
+.topp-inner {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.topp-band .topp-inner {
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+.ordmarke {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ordmarke .logga {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.ordmarke a.hem {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  flex: none;
+  text-decoration: none;
+}
+.ordmarke .padda-trave {
+  display: block;
+  width: 100px;
+  height: 88px;
+}
+.ordmarke .motto {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.3;
+  color: var(--brun);
+}
+@media (max-width: 640px) {
+  .ordmarke .logga {
+    gap: 12px;
+  }
+  .ordmarke .padda-trave {
+    width: 72px;
+    height: 63px;
+  }
+  .ordmarke .motto {
+    font-size: 0.95rem;
+  }
+  .ordmarke .motto span {
+    display: block;
+  }
+}
+/* Terriern och traven: grafit, mässing och pergament på benvitt */
+.terrier .terrier-kropp {
+  fill: var(--grafit);
+}
+.terrier .terrier-oga {
+  fill: var(--benvit);
+}
+.terrier .terrier-nos {
+  fill: #000;
+}
+.terrier .terrier-linje {
+  fill: none;
+  stroke: #7d8077;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.terrier .terrier-mun {
+  stroke-width: 0.9;
+}
+.terrier .terrier-halsband {
+  fill: none;
+  stroke: var(--massing);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.terrier .terrier-bricka {
+  fill: var(--massing);
+}
+.terrier .terrier-glas {
+  fill: var(--benvit);
+  fill-opacity: 0.18;
+  stroke: var(--massing);
+  stroke-width: 1.1;
+}
+.terrier .terrier-skalm {
+  fill: none;
+  stroke: var(--massing);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.terrier .bok rect {
+  fill: var(--massing);
+}
+.terrier .bok text {
+  font-family: var(--serif);
+  font-size: 4.6px;
+  letter-spacing: 0.6px;
+  text-anchor: middle;
+  fill: var(--gron);
+}
+.terrier .bok-rygg {
+  fill: none;
+  stroke: var(--gron);
+  stroke-opacity: 0.55;
+  stroke-width: 0.6;
+}
+.terrier .bok-noter rect {
+  fill: #d6c7a6;
+}
+.terrier .bok-2024 rect {
+  fill: #8a6c40;
+}
+.terrier .bok-2024 text {
+  fill: var(--benvit);
+}
+.terrier .bok-2024 .bok-rygg {
+  stroke: var(--benvit);
+}
+.ordmarke .sok-lank {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  color: var(--dampat);
+  text-decoration: none;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 999px;
+  padding: 4px 14px;
+}
+.ordmarke .sok-lank:hover,
+.ordmarke .sok-lank[aria-current='page'] {
+  color: var(--gron);
+  border-color: var(--gron);
+}
+.ordmarke .genvagar {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+/* Sökfältet i sidhuvudet (bred skärm); på mobilen räcker Sök-knappen */
+.sokfalt {
+  display: none;
+  margin: 0;
+}
+.sokfalt input {
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  width: 15rem;
+  padding: 5px 12px;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.sokfalt input:focus {
+  outline: 2px solid var(--massing-text);
+  outline-offset: 0;
+  border-color: transparent;
+}
+@media (min-width: 900px) {
+  .sokfalt {
+    display: block;
+  }
+  .sok-lank {
+    display: none;
+  }
+}
+/* Skriv på mobilen (src/layouts/Base.astro): en rund knapp nere till höger, en tumme bort var man än är. Ett tryck
+   visar valen Anteckning och Dagboken. Knappen och Innehåll gömmer sig när jag rullar nedåt (body.flyt-dold). */
+.skriv-plus {
+  display: none;
+}
+@media (max-width: 640px) {
+  .skriv-plus {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    width: 52px;
+    height: 52px;
+    padding: 0 0 3px;
+    border: 0;
+    border-radius: 50%;
+    font-family: var(--sans);
+    font-size: 1.9rem;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--benvit);
+    background: var(--gron);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease;
+  }
+  .skriv-plus:hover,
+  .skriv-plus:active {
+    background: var(--gron-mork);
+  }
+  .skriv-meny {
+    position: fixed;
+    inset: auto 16px calc(80px + env(safe-area-inset-bottom, 0px)) auto;
+    margin: 0;
+    width: min(17rem, calc(100vw - 32px));
+    padding: 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    font-family: var(--sans);
+  }
+  .skriv-meny::backdrop {
+    background: rgba(20, 22, 18, 0.12);
+  }
+  .skriv-meny a {
+    display: block;
+    padding: 11px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .skriv-meny a + a {
+    border-top: 1px solid var(--line);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .skriv-meny a:active,
+  .skriv-meny a:hover {
+    background: var(--ground);
+  }
+  .skriv-meny b {
+    display: block;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .skriv-meny span {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    margin-top: 1px;
+  }
+  .pa-sidan-knapp {
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease;
+  }
+  body.flyt-dold .skriv-plus,
+  body.flyt-dold .pa-sidan-knapp {
+    transform: translateY(calc(100% + 40px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  body:has(.dform) .skriv-plus,
+  body:has(.an-ram:not([hidden])) .skriv-plus {
+    display: none;
+  }
+  main {
+    padding-bottom: 96px;
+  }
+  /* En Skriv-knapp räcker på mobilen: den runda, en tumme bort. */
+  .ordmarke .skriv-lank {
+    display: none;
+  }
+}
+@media print {
+  .skriv-plus,
+  .skriv-meny {
+    display: none !important;
+  }
+}
+/* Genvägen Anteckna i sidhuvudet på datorn (src/layouts/Base.astro): en ny anteckning – på bolagssidan om det bolaget
+   (src/lib/anteckna.ts). På mobilen står den i menyn bakom den runda knappen +. */
+.ordmarke .anteckna-lank {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  color: var(--gron);
+  text-decoration: none;
+  border: 1px solid var(--gron);
+  border-radius: 999px;
+  padding: 4px 14px;
+  white-space: nowrap;
+}
+.ordmarke .anteckna-lank:hover,
+.ordmarke .anteckna-lank[aria-current='page'] {
+  color: var(--benvit);
+  background: var(--gron);
+}
+@media (max-width: 640px) {
+  .ordmarke .anteckna-lank {
+    display: none;
+  }
+}
+@media print {
+  .anteckna-lank {
+    display: none !important;
+  }
+}
+/* Ett nytt bygge medan sidan står öppen (src/lib/nyttbygge.ts): en rad överst, ovanpå sidan, tills jag laddar om
+   eller stänger den. Överst, eftersom knapparna + och Innehåll och markeringarnas rad redan sitter nedtill. */
+.nytt-bygge {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 56;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  color: var(--benvit);
+  background: var(--grafit);
+  border-radius: 999px;
+  padding: 5px 5px 5px 16px;
+  box-shadow: 0 4px 16px rgba(20, 22, 18, 0.2);
+}
+.nytt-bygge-knapp {
+  flex: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--grafit);
+  background: var(--benvit);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 13px;
+  cursor: pointer;
+}
+.nytt-bygge-knapp:hover {
+  background: var(--ground);
+}
+.nytt-bygge-stang {
+  flex: none;
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--benvit);
+  background: transparent;
+  border: 0;
+  padding: 4px 9px 5px 2px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.nytt-bygge-stang:hover {
+  opacity: 1;
+}
+/* Genväg till dagboken – samma form som huvudsajtens knapp, i grönt */
+.ordmarke .skriv-lank {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  color: var(--benvit);
+  background: var(--gron);
+  text-decoration: none;
+  border: 1px solid var(--gron);
+  border-radius: 999px;
+  padding: 4px 14px;
+}
+.ordmarke .skriv-lank:hover {
+  background: var(--gron-mork);
+  color: var(--benvit);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  overflow: visible;
+  margin: 6px calc(-1 * var(--gutter)) 0;
+  padding: 0 var(--gutter);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.nav::-webkit-scrollbar {
+  display: none;
+}
+.nav a {
+  position: relative;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 6px 0 11px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.nav a:hover {
+  color: var(--gron);
+}
+.nav a[aria-current='page'] {
+  color: var(--gron);
+  border-bottom-color: var(--gron);
+}
+/* Mässingslinjen som ritar sig under menyvalet, som på huvudsajten */
+.nav a:not([aria-current='page'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--massing);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.28s ease;
+}
+.nav a:not([aria-current='page']):hover::after,
+.nav a:not([aria-current='page']):focus-visible::after {
+  transform: scaleX(1);
+}
+/* "⋯" – agenterna, bevakningen och handboken: maskineriet, en liten lista som fälls ut. */
+.nav-mer {
+  display: block;
+  position: relative;
+  margin-left: auto;
+}
+.nav-mer summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--dampat);
+  padding: 4px 0 11px;
+  font-size: 1.1rem;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.nav-mer summary:hover {
+  color: var(--gron);
+}
+.nav-mer summary.aktuell {
+  color: var(--gron);
+  border-bottom-color: var(--gron);
+}
+.nav-mer summary::-webkit-details-marker {
+  display: none;
+}
+.nav-mer-lista {
+  position: absolute;
+  right: 0;
+  top: calc(100% - 4px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  padding: 6px 14px;
+}
+.nav-mer-lista a {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.nav-mer-lista a:last-child {
+  border-bottom: 0;
+}
+.nav-mer-lista a[aria-current='page'] {
+  border-bottom-color: var(--line);
+}
+.nav-mer-rubrik {
+  margin-top: 10px;
+  padding: 4px 0 2px;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.nav-mer-lista {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .nav {
+    gap: 0 14px;
+    font-size: 0.74rem;
+  }
+}
+/* Undermenyn: gruppens sidor som flikar under huvudmenyn */
+.undermeny {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 7px var(--gutter) 8px;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+}
+.undermeny::-webkit-scrollbar {
+  display: none;
+}
+.undermeny a {
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 2px 0;
+  border-bottom: 1.5px solid transparent;
+}
+.undermeny a:hover {
+  color: var(--gron);
+}
+.undermeny a[aria-current='page'] {
+  color: var(--gron);
+  font-weight: 600;
+  border-bottom-color: var(--massing);
+}
+/* Undermenyn i en rad med portföljväljaren (menyn Portfölj): Båda · PA · Globalfond till höger, samma val på alla
+   portföljsidor (Base.astro). Raden går ut till skärmens kanter och undermenyn behåller sin luft inuti, så att flikarna
+   rullar ända ut till kanten som förut. På en smal skärm står väljaren på en egen rad under flikarna. */
+.undermeny-rad {
+  display: flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--gutter));
+  border-top: 1px solid var(--line);
+}
+.undermeny-rad .undermeny {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  border-top: 0;
+}
+.portfoljval {
+  flex: none;
+  margin-left: auto;
+  padding-right: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.portfoljval a {
+  padding: 1px 10px;
+  border: 1px solid rgba(85, 65, 42, 0.32);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.portfoljval a[aria-current='true'] {
+  background: var(--gron);
+  border-color: var(--gron);
+  color: var(--benvit);
+}
+/* Delarna av en flik (Base.astro, delar): sidor som hör ihop – Analyser, Rapporter, Utvärdering, Konstruktion – står
+   som en rad piller under undermenyn. Rullar i sidled på en smal skärm, som undermenyn. */
+.delrad {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter) 9px;
+}
+.delrad::-webkit-scrollbar {
+  display: none;
+}
+.delrad a {
+  padding: 1px 11px;
+  border: 1px solid rgba(85, 65, 42, 0.32);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.delrad a:hover {
+  color: var(--gron);
+  border-color: var(--gron);
+}
+.delrad a[aria-current='page'] {
+  background: var(--gron);
+  border-color: var(--gron);
+  color: var(--benvit);
+}
+@media (max-width: 760px) {
+  .undermeny-rad {
+    flex-wrap: wrap;
+  }
+  .undermeny-rad .undermeny {
+    flex-basis: 100%;
+  }
+  .portfoljval {
+    margin: 0 0 8px;
+    padding: 0 var(--gutter);
+  }
+}
+
+/* Ett rutnät för alla sidor. Breda sidor tar hela bredden och delar vänsterkant med menyn. Smala sidor – läsläget:
+   briefer, brev, förstudier, analyser, möten, teser – har lässpalten (--read) mitt i sidan och, på bred skärm,
+   innehållsförteckningen för långa sidor i marginalen till höger. Förteckningen behöver minst 17rem (3,5rem luft och
+   texten): räcker inte marginalen till det flyttar lässpalten så mycket åt vänster som behövs, i stället för att
+   förteckningen blir för smal. På papper (PDF:en) står texten över hela bredden, som förut. */
+main {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 32px var(--gutter) 72px;
+}
+.sida-text {
+  min-width: 0;
+}
+main:not(.bred) > .sida-text {
+  max-width: var(--read);
+}
+@media screen {
+  main:not(.bred) > .sida-text {
+    margin-inline: auto;
+  }
+}
+@media screen and (min-width: 1000px) {
+  main:not(.bred) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--read)) minmax(0, 1fr);
+    align-items: start;
+  }
+  /* I rutnätet fyller spalten sitt fält (auto-marginaler skulle krympa en kort sida till textens bredd). */
+  main:not(.bred) > .sida-text {
+    grid-area: 1 / 2;
+    margin-inline: 0;
+  }
+  main:not(.bred) > .pa-sidan {
+    grid-area: 1 / 3;
+    margin-left: 3.5rem;
+  }
+  body.pa-sidan-marginal main:not(.bred) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--read)) minmax(17rem, 1fr);
+  }
+}
+/* Löptext på breda sidor: tabeller och grafer tar hela bredden, men stycken och listor stannar vid ungefär 70 tecken –
+   styckena direkt i sidan och dess avsnitt, och radernas text. Stycken som är rader i en layout (knapparna i DCF:n,
+   delarna och vikten på Möjligheter) står inuti formulär och rader och rörs inte. */
+main.bred :where(.sida-text, section, .sektion, header, .prosa) > :where(p, blockquote),
+main.bred .rad-text,
+main.bred .prosa > :where(ul, ol, h3, h4, dl, .sektion-huvud) {
+  max-width: var(--read);
+}
+
+/* Innehållsförteckningen för långa sidor (Base.astro bygger den ur sidans rubriker): i marginalen på bred skärm,
+   bakom knappen Innehåll på mobilen och på breda sidor. */
+.pa-sidan {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .pa-sidan:not([hidden]) {
+    display: block;
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    margin-top: 5.2rem;
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    scrollbar-width: thin;
+  }
+  body.pa-sidan-marginal .pa-sidan-knapp {
+    display: none;
+  }
+}
+.pa-sidan-rubrik {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dampat);
+  margin: 0 0 0.4rem;
+}
+.pa-sidan ol,
+.pa-sidan-vy ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pa-sidan a {
+  display: block;
+  padding: 4px 0 4px 10px;
+  margin-left: -15px;
+  border-left: 2px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+  line-height: 1.35;
+}
+.pa-sidan a:hover {
+  color: var(--gron);
+}
+.pa-sidan a[aria-current='true'] {
+  color: var(--gron);
+  font-weight: 600;
+  border-left-color: var(--massing);
+}
+.pa-sidan-knapp {
+  position: fixed;
+  right: 16px;
+  bottom: 18px;
+  z-index: 20;
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--gron);
+  background: var(--paper);
+  border: 1px solid var(--gron);
+  border-radius: 999px;
+  padding: 11px 18px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+}
+.pa-sidan-knapp:hover {
+  background: var(--ground);
+}
+.pa-sidan-knapp-ikon {
+  display: none;
+}
+/* På en stor skärm finns marginal utanför sidan: knappen blir en liten rund knapp mitt i den högra marginalen, så att den
+   inte skymmer texten. */
+@media screen and (min-width: 1240px) {
+  .pa-sidan-knapp {
+    right: max(12px, calc((100vw - var(--wide)) / 4 - 22px));
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+  }
+  .pa-sidan-knapp-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .pa-sidan-knapp-ikon {
+    display: block;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+}
+/* På mobilen står + (Skriv) nere till höger – Innehåll tar vänster hörn. Markeringarnas statusrad står också där nere:
+   knappen flyttar upp så länge raden syns. */
+@media (max-width: 640px) {
+  .pa-sidan-knapp {
+    right: auto;
+    left: 16px;
+  }
+  body:has(.mk-status:not([hidden])) .pa-sidan-knapp {
+    bottom: 64px;
+  }
+  .pa-sidan-vy {
+    margin: auto auto 16px 16px;
+  }
+}
+.pa-sidan-vy {
+  width: min(26rem, calc(100vw - 32px));
+  max-height: min(80vh, 40rem);
+  margin: auto 16px 16px auto;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.pa-sidan-vy::backdrop {
+  background: rgba(35, 38, 32, 0.25);
+}
+.pa-sidan-vy a {
+  display: block;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pa-sidan-vy li:last-child a {
+  border-bottom: 0;
+}
+.pa-sidan-vy a[aria-current='true'] {
+  color: var(--gron);
+  font-weight: 600;
+}
+.pa-sidan-vy-fot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.pa-sidan-vy-fot button {
+  font: inherit;
+  font-size: 0.86rem;
+  color: var(--gron);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+main h2[id] {
+  scroll-margin-top: 16px;
+}
+
+/* Två spalter – startsidans mönster på fler sidor: huvudspalten (lässpalten, --read) till vänster och en sidospalt till
+   höger på bred skärm, för det som hör till sidan men inte är huvudsaken – kommande, kön, filtren, fakta. Sidan är bred
+   (Base bred) och lägger .spalter runt de två; på mobilen står de under varandra i den ordning de står i sidan, så
+   sidospalten står först i koden när den bär filtren. .spalter-sida--klistrad följer med när man rullar (bara för korta
+   spalter: faktan, veckoplanen); .spalter-sida--marginal är dessutom en smal skena i samma form som
+   innehållsförteckningen i marginalen, för filtren – Base.astro fyller en nav med data-pa-sidan i den.
+   .spalter-sida--innehall är en vanlig, lång sidospalt med innehållsförteckningen överst: spalten går hela sidans längd
+   och förteckningen står kvar överst när man rullar, medan resten av spalten rullar in under den. */
+.spalter {
+  display: grid;
+  gap: 2.2rem 3.5rem;
+  margin-top: 1.6rem;
+}
+.spalter-huvud,
+.spalter-sida {
+  min-width: 0;
+}
+/* Spalterna börjar i samma höjd: ingen marginal ovanför det första i var och en (inte heller rubriken i det första
+   avsnittet), och en rubrikrad med länk till höger har samma luft ovanför sig som en vanlig rubrik. */
+.spalter > .sektion,
+.spalter-huvud > :first-child,
+.spalter-sida > :first-child,
+.spalter > .sektion > :first-child,
+.spalter-huvud > :first-child > h2:first-child,
+.spalter-sida > :first-child > h2:first-child,
+.spalter .sektion > .sektion-huvud:first-child h2 {
+  margin-top: 0;
+}
+@media screen and (min-width: 1000px) {
+  .spalter {
+    grid-template-columns: minmax(0, var(--read)) minmax(17rem, 1fr);
+    align-items: start;
+  }
+  .spalter > .spalter-huvud {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .spalter > .spalter-sida {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .spalter-sida .tidslinje > li {
+    grid-template-columns: 3.9rem 1fr;
+    gap: 0 10px;
+  }
+  .spalter-sida--klistrad,
+  .spalter-sida--marginal {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .spalter-sida--marginal {
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+  .spalter > .spalter-sida--innehall {
+    align-self: stretch;
+  }
+  .spalter-sida > .pa-sidan[hidden] + * {
+    margin-top: 0;
+  }
+  .spalter-sida--innehall > .pa-sidan:not([hidden]) {
+    top: 0;
+    z-index: 3;
+    max-height: 60vh;
+    margin: -16px 0 2rem;
+    padding: 16px 0 12px 14px;
+    background: var(--paper);
+    background-clip: padding-box;
+  }
+  .spalter-sida--marginal .pa-sidan:not([hidden]) {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 1.6rem;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media screen and (min-width: 1000px) and (max-width: 1149px) {
+  .spalter {
+    column-gap: 2.25rem;
+  }
+}
+.spalt-etikett {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dampat);
+  margin: 0 0 0.5rem;
+}
+@media (max-width: 999px) {
+  .spalter-sida--marginal .spalt-etikett {
+    display: none;
+  }
+  .spalter-sida > .pa-sidan + * {
+    margin-top: 0;
+  }
+}
+
+/* ---------- Typografiska byggstenar ---------- */
+
+.sans {
+  font-family: var(--sans);
+}
+.meta {
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  color: var(--ink-3);
+}
+.liten {
+  font-size: 0.88rem;
+}
+.etikett {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dampat);
+}
+.ingress {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: var(--gron);
+  margin: 0.2em 0 1em;
+}
+.citat {
+  font-style: italic;
+}
+.citat::before {
+  content: '”';
+}
+.citat::after {
+  content: '”';
+}
+.innehav-namn {
+  background: var(--mark);
+  color: var(--mark-ink);
+  padding: 0 3px;
+  border-radius: 2px;
+}
+.tal {
+  font-family: var(--sans);
+}
+.dold {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Valraden: en rad runda knappar eller länkar där en är vald (aria-pressed eller aria-current) – grupperna på Alla bolag
+   och portföljväljaren under menyn Portfölj. Samma form som dagbokens filter. */
+.valrad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--sans);
+}
+.valrad button,
+.valrad a {
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 65, 42, 0.35);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-decoration: none;
+}
+.valrad button[aria-pressed='true'],
+.valrad a[aria-current='true'],
+.valrad a[aria-current='page'] {
+  background: var(--gron);
+  border-color: var(--gron);
+  color: var(--benvit);
+}
+.valrad .antal-liten {
+  opacity: 0.75;
+  margin-left: 2px;
+}
+
+/* Löptext från Markdown (teser, analyser, arkiv från Drive) */
+.prosa {
+  overflow-wrap: anywhere;
+}
+.prosa table {
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin: 1em 0;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.prosa th,
+.prosa td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 10px 4px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.prosa :is(th, td):last-child {
+  padding-right: 0;
+}
+.prosa ul,
+.prosa ol {
+  padding-left: 1.3em;
+}
+.prosa li {
+  margin: 0.25em 0;
+}
+.prosa blockquote {
+  margin: 1em 0;
+  padding-left: 1em;
+  border-left: 2px solid var(--massing);
+  color: var(--ink-2);
+}
+.prosa hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2em 0;
+}
+.prosa code {
+  font-size: 0.85em;
+}
+
+/* Briefen i sin egen nyhetsbrevslayout (arkivet före 24 oktober) – ett vitt blad på benvit botten */
+.papper {
+  background: #ffffff;
+  color: #1f2937;
+  color-scheme: light;
+  border-radius: 4px;
+  padding: 20px 16px 28px;
+  margin: 0 calc(-1 * var(--gutter));
+  overflow-wrap: anywhere;
+}
+.papper img {
+  height: auto;
+}
+.papper table {
+  max-width: 100%;
+}
+@media (min-width: 720px) {
+  .papper {
+    margin: 0;
+    padding: 28px 32px 36px;
+    border: 1px solid var(--line);
+  }
+}
+
+/* ---------- Status: sköldar ---------- */
+
+.skold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  vertical-align: 0.05em;
+}
+.skold svg {
+  width: 13px;
+  height: 15px;
+  flex: none;
+}
+.skold svg path {
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.skold--oppen {
+  color: var(--ink-3);
+}
+.skold--oppen path {
+  fill: none;
+  stroke: var(--grey);
+}
+.skold--nara {
+  color: var(--amber);
+}
+.skold--nara path {
+  fill: var(--amber-fill);
+  stroke: var(--amber-fill);
+}
+.skold--utlost {
+  color: var(--red);
+  font-weight: 600;
+}
+.skold--utlost path {
+  fill: var(--red);
+  stroke: var(--red);
+}
+.skold--bekraftad {
+  color: var(--green);
+}
+.skold--bekraftad path {
+  fill: var(--green);
+  stroke: var(--green);
+}
+.skold--stangd {
+  color: var(--ink-3);
+}
+.skold--stangd path {
+  fill: var(--line-strong);
+  stroke: var(--grey);
+}
+
+/* ---------- Listor ---------- */
+
+.rader {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.rader > li {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.rad-huvud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-family: var(--sans);
+}
+.rad-huvud .titel {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rad-huvud a.titel {
+  color: var(--gron);
+}
+.rad-text {
+  margin: 4px 0 0;
+  font-size: 0.98rem;
+  color: var(--ink-2);
+}
+
+/* Tidslinje för uppföljning: datum till vänster */
+.tidslinje {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tidslinje > li {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tidslinje .dag {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+.tidslinje .dag b {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.tidslinje .relativ {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.tidslinje li[data-lage='passerad'] .relativ {
+  color: var(--red);
+}
+.tidslinje .innehall p {
+  margin: 0.2em 0 0;
+}
+
+.sektion {
+  margin-top: 2.6rem;
+}
+.sektion > h2:first-child {
+  margin-top: 0;
+}
+.sektion-huvud {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sektion-huvud h2 {
+  margin-bottom: 0.4rem;
+}
+.antal {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--ink-3);
+}
+
+.punkt-id {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.01em;
+  color: var(--gron);
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.punkt-id:hover {
+  text-decoration: underline;
+}
+
+.tagg {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.tagg--varning {
+  border-color: var(--red);
+  color: var(--red);
+}
+.tagg--bevaka {
+  border-color: var(--amber-fill);
+  color: var(--amber);
+}
+.tagg--ljus {
+  border-color: var(--green);
+  color: var(--green);
+}
+.tagg--massing {
+  border-color: var(--massing);
+  color: var(--massing-text);
+}
+/* Knapp i en rad: "Följ upp", "Svara i dagboken". */
+.radknapp {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: var(--benvit);
+  background: var(--gron);
+  border-radius: 999px;
+  padding: 2px 12px;
+  white-space: nowrap;
+}
+.radknapp:hover {
+  background: var(--gron-mork);
+  color: var(--benvit);
+}
+/* En fylld knapp per vy – sidans viktigaste handling. Knapparna i listor och kort är konturer. */
+.radknapp--kontur {
+  background: transparent;
+  color: var(--gron);
+  box-shadow: inset 0 0 0 1px var(--gron);
+}
+.radknapp--kontur:hover {
+  background: var(--gron);
+  color: var(--benvit);
+}
+
+/* Länkar i listor, tabeller och kort: färgen räcker – understrykningen kommer vid hovring. I löptext står den kvar. */
+.rad-huvud a,
+a.titel,
+table.tabell td a,
+.rutor .ruta a {
+  text-decoration: none;
+}
+.rad-huvud a:hover,
+a.titel:hover,
+table.tabell td a:hover,
+.rutor .ruta a:hover {
+  text-decoration: underline;
+}
+/* Punkternas namn behåller sin prickade understrykning – den är det enda som visar att de går att trycka på. */
+.rad-huvud a.punkt-ref,
+table.tabell td a.punkt-ref {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+}
+
+/* Rutor med ett tal: samma form på Att göra och startsidans läge. Bara inom .rutor – klassen ruta finns också i
+   DCF:ns resultatrad, skrivsidans svarsrutor och Portföljkonstruktions teckenförklaring. */
+.rutor {
+  list-style: none;
+  padding: 0;
+  margin: 0.8rem 0 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.6rem;
+}
+.rutor .ruta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  height: 100%;
+  background: var(--ground);
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem 0.5rem;
+  font-family: var(--sans);
+  color: var(--ink);
+  text-decoration: none;
+}
+.rutor a.ruta:hover {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--gron);
+}
+.ruta-namn {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.ruta-tal {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--gron);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ruta-tal.pos {
+  color: var(--green);
+}
+.ruta-tal.neg {
+  color: var(--red);
+}
+.ruta-not {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+.rutor .ruta .framsteg {
+  display: block;
+  height: 4px;
+  margin-top: 5px;
+  background: var(--paper);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rutor .ruta .framsteg > span {
+  display: block;
+  height: 100%;
+  background: var(--gron);
+}
+/* Läget i en rad (LageRad.astro) – samma rad som överst på startsidan, på Innehav, Tes-banken och Beslutsloggen:
+   rutorna i en rad på datorn; på mobilen en rad att svepa i. */
+.rutor.lagerad {
+  margin: 0.2rem 0 1.4rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.lagerad .ruta-not {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lagerad .ruta-tal--namn {
+  font-size: 1.1rem;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lagerad .ruta-av {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .rutor.lagerad {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--gutter)) 1.2rem;
+    padding: 0 var(--gutter);
+  }
+  .rutor.lagerad::-webkit-scrollbar {
+    display: none;
+  }
+  .rutor.lagerad > li {
+    flex: 0 0 9.6rem;
+    scroll-snap-align: start;
+  }
+}
+
+/* Förklaringen till en sida (SaRaknas.astro): hopfälld bakom "ⓘ Så räknas det". */
+.sa-raknas {
+  margin: 0.2rem 0 1.2rem;
+  font-family: var(--sans);
+}
+.sa-raknas > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+.sa-raknas > summary::-webkit-details-marker {
+  display: none;
+}
+.sa-raknas > summary:hover,
+.sa-raknas[open] > summary {
+  color: var(--gron);
+}
+.sa-raknas-i {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.68rem;
+  line-height: 1;
+}
+.sa-raknas-text {
+  margin-top: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--ground);
+  border-radius: 4px;
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+.sa-raknas-text > :last-child {
+  margin-bottom: 0;
+}
+.sa-raknas-text p {
+  max-width: var(--read);
+}
+
+/* Nyckelpeerna (◆ i briefer och brev): en liten markör i mässing, inte en tung svart romb (src/lib/md.ts, markeraPeers).
+   Eget namn – arkivets HTML-briefer har en egen klass peer. */
+.peer-marke {
+  font-family: var(--sans);
+  font-size: 0.62em;
+  color: var(--massing);
+  vertical-align: 0.2em;
+  margin-right: 0.3em;
+}
+
+/* Tabeller (beslutslogg, innehav) */
+.tabell-ram {
+  /* position gör ramen till behållare för dolda etiketter (position: absolute), så att de klipps med tabellen. */
+  position: relative;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+}
+/* Tabellerna är täta: radavståndet 1,4 i stället för löptextens 1,65 och lite luft i cellerna – en rad på en rad text
+   blir drygt 30 px. Textstorleken står kvar; den sista kolumnen har ingen luft till höger. Raden man pekar på lyfts fram,
+   så att den går att följa över en bred tabell. */
+table.tabell {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+table.tabell th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line-strong);
+  padding: 5px 10px 5px 0;
+  white-space: nowrap;
+}
+table.tabell td {
+  border-bottom: 1px solid var(--line);
+  padding: 5px 10px 5px 0;
+  vertical-align: top;
+}
+table.tabell :is(th, td):last-child {
+  padding-right: 0;
+}
+@media (hover: hover) {
+  table.tabell > tbody > tr:hover > td {
+    background: rgba(31, 61, 49, 0.045);
+  }
+}
+table.tabell td.num,
+table.tabell th.num {
+  text-align: right;
+}
+/* Rubrikraden står kvar när man rullar i en lång tabell (minst tolv rader – Base.astro sätter fast-rubrik). En ram som
+   rullar i sidled håller fast rubriken i sig själv, så den släpps bara när tabellen ryms (.ryms) – då rullar ramen inte. */
+.tabell-ram.ryms {
+  overflow-x: visible;
+}
+@media screen {
+  table.tabell.fast-rubrik > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--paper);
+    box-shadow: inset 0 -1px 0 var(--line-strong);
+  }
+}
+/* Sorterbara rubriker (tabeller med data-sortera): rubriken blir en knapp med en pil som visar
+   ordningen. Pilen tar alltid plats, så raden inte hoppar när man sorterar om. */
+table.tabell th .sortknapp {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+table.tabell th.num .sortknapp {
+  flex-direction: row-reverse;
+}
+table.tabell th .sortknapp:hover {
+  color: var(--ink);
+}
+table.tabell th .sortknapp::after {
+  content: '\2195';
+  font-size: 0.78em;
+  color: var(--grey);
+  opacity: 0;
+}
+table.tabell th:hover .sortknapp::after,
+table.tabell th .sortknapp:focus-visible::after {
+  opacity: 0.55;
+}
+table.tabell th[aria-sort='ascending'],
+table.tabell th[aria-sort='descending'] {
+  color: var(--ink);
+}
+table.tabell th[aria-sort='ascending'] .sortknapp::after {
+  content: '\2191';
+  color: var(--massing-text);
+  opacity: 1;
+}
+table.tabell th[aria-sort='descending'] .sortknapp::after {
+  content: '\2193';
+  color: var(--massing-text);
+  opacity: 1;
+}
+
+/* Kort genväg: föregående/nästa */
+.blad {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  margin: 2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.lagg-till {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--ink-3);
+  margin-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+  .nav a::after {
+    transition: none !important;
+  }
+}
+
+/* Briefens eget stilblad gör briefens ram till "body"; sajtens blad står för marginalerna. */
+.papper [data-brief] {
+  padding: 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+}
+
+/* Portföljmärke: PA (mina egna investeringar) i grönt, PA-Mini (mitt andra privata konto) i grönt med streckad kant och
+   Globalfond (fonden) i mässing. */
+.pmarke {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+.pmarke--pa {
+  border-color: var(--gron);
+  color: var(--gron);
+}
+.pmarke--globalfond {
+  border-color: var(--massing);
+  color: var(--massing-text);
+}
+/* PA-Mini – mitt andra privata konto: samma gröna som PA, med streckad kant så att de går isär. */
+.pmarke--pa-mini {
+  border-color: var(--gron);
+  border-style: dashed;
+  color: var(--gron);
+}
+
+/* ---------- Briefer och brev i Markdown ----------
+   Sajten sätter huvudet (rubrik, fönster, ingress, flaggkort, fem saker) ur YAML-huvudet; texten under
+   får blocken ::: typ ur filen. Märkesfärgerna (grönt, mässing) bär formen; gul markering för innehav,
+   rött och grönt bara för riktning, bärnsten för det som ska bevakas. */
+
+.pos {
+  color: var(--green);
+  font-weight: 600;
+}
+.neg {
+  color: var(--red);
+  font-weight: 600;
+}
+/* Mötena: text som är direkt positiv eller negativ för ett av mina innehav (<g>/<r> i moten/, src/lib/loader.ts). */
+.ton-pos {
+  color: var(--green);
+}
+.ton-neg {
+  color: var(--red);
+}
+/* Mötena: analytikerns eller expertens syn på bolaget (fältet syn i moten/, src/lib/moten.ts). */
+a.syn-pos {
+  color: var(--green);
+  text-decoration-color: var(--green);
+  font-weight: 600;
+}
+a.syn-neg {
+  color: var(--red);
+  text-decoration-color: var(--red);
+  font-weight: 600;
+}
+mark.innehav {
+  background: var(--mark);
+  color: var(--mark-ink);
+  font-weight: 600;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+/* Ett bolagsnamn som länkar till bolagssidan (briefer, brev, fem saker, flaggkort): ser ut som förut, med en tunn
+   understrykning som visar att det går att trycka. */
+a.bolag-lank {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(85, 65, 42, 0.45);
+}
+a.bolag-lank:hover {
+  text-decoration-color: currentColor;
+}
+
+.brief-huvud .meta {
+  margin: 0 0 0.4rem;
+  line-height: 1.45;
+}
+.brief-huvud .ingress {
+  margin-top: 0.8rem;
+}
+
+.flaggkort {
+  list-style: none;
+  margin: 1rem 0 1.4rem;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.flaggkort > li {
+  background: var(--ground);
+  border-left: 4px solid var(--grey);
+  padding: 10px 12px 11px;
+  border-radius: 0 4px 4px 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+.flaggkort-typ {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.flaggkort-rubrik {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--ink);
+}
+.flaggkort-rubrik::after {
+  content: ' — ';
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.flaggkort--atgard {
+  border-left-color: var(--red) !important;
+}
+.flaggkort--atgard .flaggkort-typ {
+  color: var(--red);
+}
+.flaggkort--bevaka {
+  border-left-color: var(--amber-fill) !important;
+}
+.flaggkort--bevaka .flaggkort-typ {
+  color: var(--amber);
+}
+.flaggkort--ljuspunkt {
+  border-left-color: var(--green) !important;
+}
+.flaggkort--ljuspunkt .flaggkort-typ {
+  color: var(--green);
+}
+.flaggkort--kompakt .flaggkort-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.flaggkort--kompakt .flaggkort-rubrik::after {
+  content: '';
+}
+.flaggkort--kompakt .flaggkort-rubrik {
+  display: block;
+}
+
+.fem-saker h2 {
+  margin-top: 1.6rem;
+}
+ol.fem {
+  margin: 0 0 1rem;
+  padding-left: 1.4em;
+}
+ol.fem > li {
+  margin: 0.45em 0;
+  padding-left: 0.2em;
+}
+ol.fem > li::marker {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--massing-text);
+}
+/* Chrome sätter tabellsiffror på listmarkörer; normala siffror ger jämnare luft kring punkten. */
+li::marker {
+  font-variant-numeric: normal;
+}
+.pil {
+  font-family: var(--sans);
+  font-weight: 700;
+  margin-right: 0.35em;
+}
+.pil--upp {
+  color: var(--green);
+}
+.pil--ned {
+  color: var(--red);
+}
+.pil--sido {
+  color: var(--ink-3);
+}
+
+.brief-kropp {
+  overflow-wrap: break-word;
+}
+/* Avsnittsrubrik: tunn brun linje med en mässingsbit, som korten på huvudsajten */
+.brief-kropp h2 {
+  position: relative;
+  border-top: 1px solid var(--line-strong);
+  padding-top: 0.75rem;
+  margin-top: 2.6rem;
+}
+.brief-kropp h2::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 44px;
+  border-top: 3px solid var(--massing);
+}
+/* Underrubriker i mässing; innehavens rubriker (::: innehav) står i grönt */
+.brief-kropp h3 {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 400;
+  color: var(--massing-text);
+  margin: 1.8rem 0 0.45rem;
+}
+.brief-kropp h4 {
+  font-family: var(--sans);
+  font-size: 1rem;
+  margin: 1.2rem 0 0.3rem;
+}
+.brief-kropp ul,
+.brief-kropp ol {
+  padding-left: 1.3em;
+}
+.brief-kropp li {
+  margin: 0.3em 0;
+}
+.brief-kropp img {
+  display: block;
+  height: auto;
+  border-radius: 2px;
+}
+.brief-kropp blockquote {
+  margin: 1em 0;
+  padding-left: 1em;
+  border-left: 2px solid var(--massing);
+  color: var(--ink-2);
+}
+.brief-kropp hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.6rem 0;
+}
+.brief-kropp p.kalla {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+  margin-top: -0.3em;
+}
+.brief-kropp p.kalla a {
+  color: inherit;
+}
+
+.tabell-rull {
+  position: relative;
+  overflow-x: auto;
+  margin: 0.8rem calc(-1 * var(--gutter)) 1.2rem;
+  padding: 0 var(--gutter);
+  -webkit-overflow-scrolling: touch;
+}
+.brief-kropp table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.brief-kropp th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 2px solid var(--gron);
+  padding: 5px 10px 4px 0;
+  vertical-align: bottom;
+}
+.brief-kropp td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 10px 4px 0;
+  vertical-align: top;
+}
+.brief-kropp :is(th, td):last-child {
+  padding-right: 0;
+}
+.brief-kropp th,
+.brief-kropp td {
+  overflow-wrap: normal;
+  word-break: normal;
+  min-width: 4.5em;
+}
+.brief-kropp td[align='right'],
+.brief-kropp th[align='right'],
+.brief-kropp td[style*='text-align: right'],
+.brief-kropp th[style*='text-align: right'],
+.brief-kropp td[style*='text-align:right'],
+.brief-kropp th[style*='text-align:right'] {
+  text-align: right;
+  white-space: nowrap;
+}
+.brief-kropp .tabell-rull td.kort,
+.brief-kropp .tabell-rull th.kort {
+  white-space: nowrap;
+}
+
+/* Tabeller med mycket text (klassen sätts i src/lib/loader.ts): mer plats på en bred skärm,
+   och på mobilen ett kort per rad med kolumnrubriken som etikett över värdet. */
+.brief-kropp .tabell-text td {
+  min-width: 7.5em;
+}
+.brief-kropp .tabell-text td:first-child {
+  min-width: 6em;
+}
+/* Lässpalten står mitt i sidan, så tabellen växer lika mycket åt båda hållen – från sidans vänsterkant till dess
+   högerkant, centrerad på spalten. Sidor med sådana tabeller har ingen innehållsförteckning i marginalen (Base.astro) –
+   bara knappen Innehåll – så spalten står alltid mitt i. Samma sak för en siffertabell som inte ryms i lässpalten
+   (tabell-bred, satt av Base.astro på en bred skärm): den växer in i marginalerna i stället för att rullas i sidled. */
+@media screen and (min-width: 900px) {
+  .brief-kropp .tabell-text,
+  .brief-kropp .tabell-bred {
+    --tabellbredd: min(calc(var(--wide) - 2 * var(--gutter)), calc(100vw - 3 * var(--gutter)));
+    width: var(--tabellbredd);
+    margin-left: calc((100% - var(--tabellbredd)) / 2);
+    margin-right: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 640px) {
+  .brief-kropp .tabell-text {
+    overflow-x: visible;
+    margin: 0.8rem 0 1.4rem;
+    padding: 0;
+  }
+  .brief-kropp .tabell-text table,
+  .brief-kropp .tabell-text tbody,
+  .brief-kropp .tabell-text tr,
+  .brief-kropp .tabell-text td {
+    display: block;
+    width: 100%;
+  }
+  .brief-kropp .tabell-text thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .brief-kropp .tabell-text tr {
+    border-top: 1px solid var(--line-strong);
+    padding: 10px 0 8px;
+  }
+  .brief-kropp .tabell-text tr:last-child {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .brief-kropp .tabell-text td,
+  .brief-kropp .tabell-text td[align='right'],
+  .brief-kropp .tabell-text td[style*='text-align'] {
+    border: 0;
+    padding: 3px 0;
+    min-width: 0;
+    text-align: left !important;
+    white-space: normal;
+    font-size: 0.92rem;
+  }
+  .brief-kropp .tabell-text td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 1px;
+  }
+  .brief-kropp .tabell-text td:first-child {
+    font-family: var(--serif);
+    font-size: 1.08rem;
+    padding-bottom: 4px;
+  }
+  .brief-kropp .tabell-text td:first-child::before {
+    display: none;
+  }
+  .brief-kropp .tabell-text td.tom {
+    display: none;
+  }
+}
+
+/* ::: fakta – en lista med etikett och värde, i spalter på en bred skärm och under varandra på mobilen:
+   - **Kurs** 27,62 → 22,44 EUR */
+.brief-kropp .block--fakta ul,
+.block--fakta ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0.7rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.45rem 1.2rem;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.brief-kropp .block--fakta li,
+.block--fakta li {
+  margin: 0;
+}
+.block--fakta li > strong:first-child {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .brief-kropp .block--fakta ul,
+  .block--fakta ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 0.9rem;
+  }
+}
+/* Citat i ett kort (::: innehav) – mina ord under siffrorna */
+.brief-kropp .block--innehav blockquote {
+  margin: 0.5rem 0;
+  font-size: 0.97rem;
+}
+.brief-kropp .block--innehav blockquote p {
+  margin: 0.25em 0;
+}
+
+/* Block ur ::: typ */
+.block {
+  margin: 1rem 0;
+}
+.block > :last-child {
+  margin-bottom: 0;
+}
+.block--innehav {
+  border-left: 3px solid var(--line-strong);
+  padding: 2px 0 2px 14px;
+  margin: 1.4rem 0;
+}
+.block--innehav.block--pos {
+  border-left-color: var(--green);
+}
+.block--innehav.block--neg {
+  border-left-color: var(--red);
+}
+.brief-kropp .block--innehav h3,
+.brief-kropp .block--innehav h4,
+.block--innehav h3,
+.block--innehav h4 {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 400;
+  margin-top: 0.2rem;
+  color: var(--gron);
+}
+.block--rakna,
+.block--panel,
+.block--not {
+  background: var(--ground);
+  padding: 10px 12px;
+  border-radius: 3px;
+  font-size: 0.94rem;
+}
+.block--not {
+  border: 1px solid var(--line);
+}
+.block--rakna::before,
+.block--perspektiv::before,
+.block--blogg::before,
+.block--ide::before,
+.block--citat::before {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.block--rakna::before {
+  content: 'Räknat';
+  color: var(--ink-2);
+}
+.block--sedan,
+.block--bevakas {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+.block--sedan {
+  color: var(--amber);
+}
+.block--bevakas {
+  color: var(--ink-2);
+}
+.block--sedan > p:first-child::before {
+  content: 'Sedan i går: ';
+  font-weight: 700;
+}
+.block--bevakas > p:first-child::before {
+  content: 'Bevakas: ';
+  font-weight: 700;
+}
+.block--graf,
+.block--perspektiv {
+  padding: 10px 12px;
+  border-radius: 3px;
+}
+.block--graf {
+  background: var(--ground);
+}
+.block--perspektiv {
+  border: 1px solid var(--line-strong);
+}
+.block--perspektiv::before {
+  content: 'Perspektiv';
+  color: var(--massing-text);
+}
+.block--graf img,
+.block--perspektiv img,
+.block--panel img {
+  width: 100%;
+  background: #ffffff;
+}
+.block--graf p,
+.block--perspektiv p {
+  font-size: 0.9rem;
+  margin: 0.5em 0 0;
+}
+/* Dagens idé i morgonbriefen (::: ide): pitchen, graferna och knapparna Till analyslistan och Avfärda (IdeDom.astro). */
+.block--ide {
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--gron, #1f3d31);
+  padding: 12px 14px;
+  border-radius: 0 4px 4px 0;
+}
+.block--ide::before {
+  content: 'Dagens idé';
+  color: var(--massing-text);
+}
+.block--ide img {
+  width: 100%;
+  background: #ffffff;
+}
+.block--blogg {
+  border-left: 3px solid var(--massing);
+  background: var(--ground);
+  padding: 12px 14px;
+  border-radius: 0 4px 4px 0;
+}
+.block--blogg::before {
+  content: 'Bloggtext – kan kopieras som den står';
+  color: var(--massing-text);
+}
+.block--blogg p {
+  font-size: 1.04rem;
+  line-height: 1.6;
+}
+.brief-kropp .block--blogg h3,
+.brief-kropp .block--blogg h4,
+.block--blogg h3,
+.block--blogg h4 {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: var(--gron);
+  margin: 0.3rem 0 0.6rem;
+}
+.block--citat {
+  margin-top: 2.4rem;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+.block--citat::before {
+  content: 'Dagens citat';
+  color: var(--ink-3);
+}
+.block--etikett {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--massing-text);
+  font-weight: 600;
+}
+.block--meta {
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  color: var(--ink-3);
+}
+.block--ingress p {
+  font-style: italic;
+  font-size: 1.25rem;
+  line-height: 1.45;
+  color: var(--gron);
+}
+
+/* ---------- Siffror: utveckling och kursnivåer ---------- */
+
+.siffra {
+  font-family: var(--sans);
+  white-space: nowrap;
+}
+.uppskattning {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
+/* ---------- Bildvyn: en bild ur dagboken så stor som skärmen tillåter (Base.astro) ---------- */
+
+.bildvy {
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.bildvy::backdrop {
+  background: rgba(20, 22, 18, 0.84);
+}
+.bildvy:focus {
+  outline: none;
+}
+.bildvy img {
+  display: block;
+  max-width: 96vw;
+  max-height: calc(96vh - 2.6rem);
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  background: #ffffff;
+  cursor: zoom-out;
+}
+.bildvy-rad {
+  margin: 0.6rem 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--ground);
+}
+.bildvy-rad a {
+  color: var(--benvit);
+}
+/* Raden om bilden (data-bild-text) – t.ex. "Booking Holdings · Holt-screen · 31 okt" från analyslistan. */
+.bildvy-text {
+  font-weight: 600;
+  color: var(--benvit);
+}
+.bildvy-text::after {
+  content: ' · ';
+  font-weight: 400;
+  color: var(--ground);
+}
+
+/* ---------- Punkterna i Tes-banken i löptext ----------
+   Sajten skriver punktens namn i stället för ID:t (VSURE-1 → Anskaffningskostnaden); ett tryck visar bolaget,
+   läget och tröskeln i rutan nedan (Base.astro). Med Cmd/Ctrl öppnas punkten i Tes-banken direkt. */
+.punkt-ref {
+  font-family: var(--sans);
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--gron);
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+a.punkt-ref:hover {
+  color: var(--brun);
+}
+.punkt-ref--ny {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.punktvy {
+  width: min(28rem, calc(100vw - 2 * var(--gutter)));
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(20, 22, 18, 0.25);
+}
+.punktvy::backdrop {
+  background: rgba(20, 22, 18, 0.35);
+}
+.punktvy:focus {
+  outline: none;
+}
+.punktvy-inre {
+  padding: 16px 18px 14px;
+}
+.punktvy-rad {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.punktvy-namn {
+  margin: 2px 0 8px;
+  font-family: var(--sans);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.punktvy-troskel {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.punktvy-lista {
+  margin: 0 0 12px;
+  padding-left: 1.1rem;
+}
+.punktvy-fot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.86rem;
+}
+.punktvy-stang {
+  font: inherit;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* ---------- Utskrift (mötesvyn och alla andra sidor) ---------- */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+  }
+  :root {
+    --ink: #111827;
+    --ink-2: #374151;
+    --ink-3: #4b5563;
+    --gron: #1f3d31;
+    --brun: #55412a;
+    --massing: #b08d57;
+    --massing-text: #6e5229;
+    --amber: #7f4c00;
+    --amber-fill: #bf7700;
+    --red: #9a2a19;
+    --green: #1e6b35;
+    --line: #d1d5db;
+    --line-strong: #9ca3af;
+    --paper: #ffffff;
+    --ground: #f3f4f1;
+    --mark: #f6e7ab;
+    --mark-ink: #111827;
+  }
+  html,
+  body {
+    background: #ffffff;
+  }
+  body {
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+  .topp,
+  .skip,
+  .blad,
+  .ej-utskrift {
+    display: none !important;
+  }
+  main,
+  main.bred {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+  main:not(.bred) > .sida-text {
+    max-width: none;
+  }
+  .pa-sidan,
+  .pa-sidan-knapp,
+  .pa-sidan-vy,
+  .tillbaka,
+  .mk-rad,
+  .knappar,
+  .radknapp,
+  .upp,
+  .hanvisad,
+  .vantar,
+  .skriv-lank,
+  .sok-lank {
+    display: none !important;
+  }
+  .sa-raknas:not([open]) {
+    display: none;
+  }
+  img {
+    max-width: 100%;
+    max-height: 240mm;
+    break-inside: avoid;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  h1 {
+    font-size: 20pt;
+  }
+  h2 {
+    font-size: 13.5pt;
+    margin-top: 1.2rem;
+    break-after: avoid;
+  }
+  h3 {
+    break-after: avoid;
+  }
+  li,
+  tr,
+  .block,
+  .flaggkort > li {
+    break-inside: avoid;
+  }
+  .tabell-rull,
+  .tabell-ram {
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* ---------- Markeringar: överstrykningar i texten (src/lib/markera.ts, Markeringar.astro) ---------- */
+
+mark.mk {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0.05em 0;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: box-shadow 0.2s;
+}
+mark.mk--gul {
+  background: rgba(250, 204, 21, 0.45);
+}
+mark.mk--gron {
+  background: rgba(74, 167, 98, 0.32);
+}
+mark.mk--rod {
+  background: rgba(220, 74, 58, 0.28);
+}
+/* Avgörande för caset (◆, sedan 9 november 2026): en tjock mörk linje under, oberoende av färgen, och ◆ först. */
+mark.mk.mk--avgorande,
+mark.mk.mk--avgorande[data-kommentar] {
+  box-shadow: inset 0 -3px 0 #2b2a6b;
+}
+mark.mk--avgorande.mk--forst::before {
+  content: '◆ ';
+  color: #2b2a6b;
+  font-size: 0.8em;
+}
+/* Nästlade markeringar (en överstrykning i en annan): den inre syns. */
+mark.mk mark.mk {
+  padding: 0;
+}
+/* En kommentar: en linje under överstrykningen (på varje rad den går över). */
+mark.mk[data-kommentar] {
+  box-shadow: inset 0 -2px 0 var(--massing-text);
+}
+mark.mk.mk--blink {
+  box-shadow: 0 0 0 3px var(--massing);
+}
+@media print {
+  mark.mk {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* PDF:en utan markeringar (src/lib/pdf.ts): överstrykningarna syns inte. */
+  html.pdf--utan mark.mk {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ---------- PDF:en av en sida (src/lib/pdf.ts): huvudet, noterna och bilagan, bara på papper ---------- */
+
+@media print {
+  .pdf-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    margin: 0 0 14pt;
+    padding: 0 0 6pt;
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 8pt;
+    color: var(--ink-3);
+  }
+  .pdf-huvud-sajt {
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gron);
+  }
+  .pdf-huvud-sida {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .pdf-huvud-dag {
+    margin-left: auto;
+  }
+  /* Siffran i texten som pekar på noten */
+  sup.pdf-not-ref {
+    font-family: var(--sans);
+    font-size: 0.62em;
+    font-weight: 700;
+    color: var(--massing-text);
+    line-height: 0;
+    margin-left: 1px;
+  }
+  /* Noten efter stycket: färgens kant, kommentaren och när */
+  .pdf-not {
+    display: block;
+    margin: 4pt 0 8pt;
+    padding: 4pt 8pt 5pt 9pt;
+    border-left: 2.5pt solid #f5c518;
+    background: #f7f6f2;
+    font-family: var(--sans);
+    font-size: 8.5pt;
+    line-height: 1.4;
+    color: var(--ink);
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .pdf-not--gron {
+    border-left-color: #4aa762;
+  }
+  .pdf-not--rod {
+    border-left-color: #dc4a3a;
+  }
+  .pdf-not-topp {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    margin-bottom: 1pt;
+    font-size: 7pt;
+    color: var(--ink-3);
+  }
+  .pdf-not-nr {
+    font-weight: 700;
+    color: var(--massing-text);
+  }
+  .pdf-not-etikett {
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .pdf-not-nar {
+    margin-left: auto;
+  }
+  .pdf-not-text {
+    display: block;
+    white-space: pre-wrap;
+  }
+  /* Bilagan sist: alla markeringar i textens ordning */
+  .pdf-bilaga {
+    margin-top: 22pt;
+    padding-top: 10pt;
+    border-top: 1px solid var(--line-strong);
+    font-size: 8.5pt;
+    line-height: 1.4;
+    break-before: auto;
+  }
+  .pdf-bilaga-rubrik {
+    margin: 0 0 2pt;
+    font-family: var(--sans);
+    font-size: 11pt;
+    font-weight: 700;
+  }
+  .pdf-bilaga-ingress {
+    margin: 0 0 8pt;
+    color: var(--ink-3);
+    font-size: 8pt;
+  }
+  .pdf-bilaga-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .pdf-bilaga-post {
+    margin: 0;
+    padding: 5pt 0 5pt 9pt;
+    border-top: 1px solid var(--line);
+    border-left: 2.5pt solid #f5c518;
+    break-inside: avoid;
+  }
+  .pdf-bilaga-post--gron {
+    border-left-color: #4aa762;
+  }
+  .pdf-bilaga-post--rod {
+    border-left-color: #dc4a3a;
+  }
+  .pdf-bilaga-post p {
+    margin: 0;
+  }
+  .pdf-bilaga-topp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    align-items: baseline;
+    font-size: 7pt;
+    color: var(--ink-3);
+  }
+  .pdf-prick {
+    display: inline-block;
+    width: 6pt;
+    height: 6pt;
+    border-radius: 50%;
+    background: #f5c518;
+    align-self: center;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .pdf-prick--gron {
+    background: #4aa762;
+  }
+  .pdf-prick--rod {
+    background: #dc4a3a;
+  }
+  .pdf-bilaga-farg,
+  .pdf-bilaga-nr {
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .pdf-bilaga-bolag {
+    font-weight: 700;
+    color: var(--gron);
+  }
+  .pdf-bilaga-nr {
+    color: var(--massing-text);
+  }
+  .pdf-bilaga-saknas {
+    color: var(--amber);
+  }
+  .pdf-bilaga-nar {
+    margin-left: auto;
+  }
+  .pdf-bilaga-citat {
+    margin-top: 1pt !important;
+    font-family: var(--serif);
+    font-size: 9.5pt;
+    color: var(--ink-2);
+  }
+  .pdf-bilaga-kommentar {
+    margin-top: 2pt !important;
+    white-space: pre-wrap;
+    color: var(--ink);
+  }
+  .pdf-bilaga-svar {
+    margin-top: 2pt !important;
+    font-size: 7.5pt;
+    color: var(--ink-3);
+  }
+  .pdf-bilaga-svar a {
+    color: inherit;
+  }
+}
+
+/* Verktygsraden under en markering och rutan för en överstrykning */
+.mk-verktyg,
+.mk-ruta {
+  position: absolute;
+  z-index: 60;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(20, 22, 18, 0.18);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mk-verktyg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+.mk-verktyg[hidden],
+.mk-ruta[hidden] {
+  display: none;
+}
+.mk-farg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--line-strong);
+  cursor: pointer;
+  padding: 0;
+}
+.mk-farg--gul {
+  background: #f5c518;
+}
+.mk-farg--gron {
+  background: #4aa762;
+}
+.mk-farg--rod {
+  background: #dc4a3a;
+}
+.mk-farg[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--grafit);
+}
+.mk-farg:focus-visible {
+  outline-offset: 2px;
+}
+.mk-verktyg-kommentera {
+  font: inherit;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  margin-left: 2px;
+  background: transparent;
+  color: var(--gron);
+  cursor: pointer;
+}
+/* Pekskärmen: systemets egen meny (Kopiera, Sök …) ritas ovanpå sidan och lägger sig över en rad vid markeringen.
+   Raden sitter därför stilla vid skärmens nederkant – och högst upp när markeringen står lågt på skärmen. */
+.mk-verktyg--fast {
+  position: fixed;
+  left: 50%;
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  transform: translateX(-50%);
+  gap: 10px;
+  padding: 8px 10px;
+  box-shadow: 0 8px 30px rgba(20, 22, 18, 0.28);
+}
+.mk-verktyg--fast.mk-verktyg--topp {
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  bottom: auto;
+}
+.mk-verktyg--fast .mk-farg {
+  width: 38px;
+  height: 38px;
+}
+.mk-verktyg--fast .mk-verktyg-kommentera {
+  height: 38px;
+  padding: 0 14px;
+}
+.mk-verktyg-etikett {
+  display: none;
+}
+.mk-verktyg--fast .mk-verktyg-etikett {
+  display: inline;
+  padding: 0 2px 0 6px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.mk-ruta {
+  width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px 10px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.mk-ruta-farger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mk-ruta-farger .mk-farg {
+  width: 26px;
+  height: 26px;
+}
+.mk-avgorande {
+  font: inherit;
+  font-size: 0.82rem;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.mk-avgorande--pa {
+  border-color: #2b2a6b;
+  background: #2b2a6b;
+  color: #fff;
+}
+.mk-ruta-stang {
+  margin-left: auto;
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.mk-ruta-kommentar {
+  margin: 0.6rem 0 0;
+  white-space: pre-wrap;
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+.mk-ruta-text {
+  display: block;
+  width: 100%;
+  margin-top: 0.6rem;
+  font: inherit;
+  font-size: 16px; /* mobilen zoomar inte in */
+  line-height: 1.4;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  resize: vertical;
+}
+.mk-ruta-knappar {
+  display: flex;
+  gap: 8px;
+  margin-top: 0.6rem;
+  flex-wrap: wrap;
+}
+.mk-ruta-fraga {
+  margin: 0.6rem 0 0;
+}
+.mk-ruta-nar {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+/* Bolaget markeringen hör till – gissat ur rubriken, valbart i kommentarrutan */
+.mk-ruta-bolag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+.mk-ruta-bolag-val {
+  font: inherit;
+  font-size: 0.86rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--ink);
+}
+.mk-post-bolag {
+  font-weight: 600;
+  color: var(--gron);
+}
+.mk-knapp {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mk-knapp--fylld {
+  background: var(--gron);
+  border-color: var(--gron);
+  color: var(--benvit);
+}
+.mk-knapp--fara {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+.mk-knapp--tyst {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+/* Statusraden: ändringar som väntar på att skickas, och fel */
+.mk-status {
+  position: fixed;
+  left: 12px;
+  bottom: 14px;
+  z-index: 55;
+  max-width: calc(100vw - 150px);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  background: var(--grafit);
+  color: var(--benvit);
+  border-radius: 999px;
+  padding: 7px 14px;
+  box-shadow: 0 4px 16px rgba(20, 22, 18, 0.2);
+}
+.mk-status[hidden] {
+  display: none;
+}
+.mk-status--fel {
+  background: var(--red);
+}
+.mk-status-knapp {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Raden ovanför texten: listan "Mina markeringar" och knappen PDF (Markeringar.astro) */
+.mk-rad {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+.mk-rad .mk-lista {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Listan "Mina markeringar" på sidan */
+.mk-lista {
+  margin: 0 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+}
+
+/* Spara (sidan Sparat, src/lib/spara.ts): knappen för hela sidan bredvid PDF, ★ Sparat i mässing när sidan är sparad */
+.sv-sidknapp {
+  flex: none;
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gron);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sv-sidknapp:hover {
+  border-color: var(--line-strong);
+  background: #ffffff;
+}
+.sv-sidknapp[aria-pressed='true'] {
+  background: #f3ead9;
+  border-color: var(--massing);
+  color: var(--massing-text);
+}
+/* Rutan Spara – samma ruta som för en överstrykning (.mk-ruta), med varför, tema och Att skriva om */
+.sv-ruta-topp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-ruta-rubrik {
+  margin: 0;
+  font-weight: 700;
+  color: var(--gron);
+}
+.sv-ruta-vad {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.sv-ruta-tema .mk-ruta-bolag-val {
+  font-size: 16px; /* mobilen zoomar inte in */
+}
+.sv-ruta-brev {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.sv-ruta-brev input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gron);
+}
+.sv-ruta-status {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+.sv-ruta-status:empty {
+  display: none;
+}
+.sv-ruta-status--fel {
+  color: var(--red);
+}
+/* ☆ Spara i verktygsraden vid en markering, och ★ Sparat i listan Mina markeringar */
+.mk-verktyg-spara {
+  color: var(--massing-text);
+  white-space: nowrap;
+}
+.mk-verktyg--fast .mk-verktyg-spara {
+  height: 38px;
+  padding: 0 14px;
+}
+.mk-post-avgorande {
+  color: #2b2a6b;
+  font-weight: 700;
+}
+.mk-post-sparad {
+  color: var(--massing-text);
+  font-weight: 600;
+}
+/* En smal telefon: raden vid skärmens nederkant får plats med Spara – etiketten Markera utgår. */
+@media (max-width: 420px) {
+  .mk-verktyg--fast {
+    gap: 6px;
+  }
+  .mk-verktyg--fast .mk-verktyg-etikett {
+    display: none;
+  }
+  .mk-verktyg--fast .mk-verktyg-kommentera {
+    padding: 0 10px;
+  }
+}
+
+/* Knappen PDF och dess två val (src/lib/pdf.ts) */
+.pdf-meny {
+  position: relative;
+  flex: none;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+}
+.pdf-meny > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--gron);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pdf-meny > summary::-webkit-details-marker {
+  display: none;
+}
+.pdf-meny > summary::after {
+  content: '▾';
+  font-size: 0.8em;
+  color: var(--ink-3);
+}
+.pdf-meny > summary:hover,
+.pdf-meny[open] > summary {
+  border-color: var(--line-strong);
+  background: #ffffff;
+}
+.pdf-meny-val {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  width: min(23rem, calc(100vw - 32px));
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(20, 22, 18, 0.18);
+  display: grid;
+  gap: 6px;
+}
+.pdf-meny-rubrik {
+  margin: 0 2px 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.pdf-meny-val button {
+  font: inherit;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.pdf-meny-val button:hover:not(:disabled) {
+  border-color: var(--gron);
+  background: #ffffff;
+}
+.pdf-meny-val button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+.pdf-meny-fot {
+  margin: 2px 2px 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+/* Det PDF:en lägger till i sidan (huvudet, noterna, bilagan) finns bara i filen och på papperet. */
+@media screen {
+  .pdf-tillagg {
+    display: none !important;
+  }
+}
+body:has(.mk-status:not([hidden]):not(.pdf-status)) .pdf-status {
+  bottom: 58px;
+}
+.mk-lista summary {
+  cursor: pointer;
+  color: var(--gron);
+}
+.mk-lista-rubrik {
+  font-weight: 600;
+}
+.mk-lista-antal {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ground);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.mk-lista-tom {
+  margin: 0.6rem 0 0;
+}
+.mk-lista-poster {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+.mk-post {
+  padding: 8px 0 8px 12px;
+  border-top: 1px solid var(--line);
+  border-left: 4px solid transparent;
+  display: grid;
+  gap: 3px;
+}
+.mk-post--gul {
+  border-left-color: #f5c518;
+}
+.mk-post--gron {
+  border-left-color: #4aa762;
+}
+.mk-post--rod {
+  border-left-color: #dc4a3a;
+}
+.mk-post-topp {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.mk-prick {
+  display: none;
+}
+.mk-post-saknas {
+  color: var(--amber);
+}
+.mk-post-lokal {
+  color: var(--massing-text);
+}
+.mk-post-citat {
+  font: inherit;
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mk-post-citat:hover {
+  color: var(--gron);
+}
+.mk-post-kommentar {
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+.mk-post-nar {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+/* Sparringpartnerns svar på markeringen: en rad i listan och en ruta under kommentaren (src/lib/sparring.ts). */
+.mk-post-svar {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+  border-left: 3px solid var(--line-strong);
+  padding-left: 8px;
+}
+.mk-post-svar:hover {
+  text-decoration: underline;
+}
+.mk-post-svar--haller {
+  border-color: var(--green);
+}
+.mk-post-svar--haller-inte {
+  border-color: var(--red);
+}
+.mk-post-svar--oavgjort,
+.mk-post-svar--utmanad {
+  border-color: var(--amber);
+}
+.mk-ruta-svar {
+  margin: 0.6rem 0 0;
+  padding: 8px 10px;
+  background: var(--ground);
+  border-left: 3px solid var(--line-strong);
+  font-family: var(--sans);
+}
+.mk-ruta-svar--haller {
+  border-color: var(--green);
+}
+.mk-ruta-svar--haller-inte {
+  border-color: var(--red);
+}
+.mk-ruta-svar--oavgjort,
+.mk-ruta-svar--utmanad {
+  border-color: var(--amber);
+}
+.mk-ruta-svar-topp {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.mk-ruta-svar-text {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-size: 0.92rem;
+  line-height: 1.42;
+  color: var(--ink);
+}
+.mk-ruta-svar-lank {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+.mk-lista-fot {
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+}
+
+/* ---------- Originalet som PDF på rapportsidan (src/lib/originalet.ts, /rapportlasning/<id>/) ---------- */
+/* Varje sida i PDF:en är en bild (canvas) med PDF.js textlager ovanpå: genomskinlig text på samma plats som i
+   PDF:en, som går att markera. Textlagrets regler är PDF.js egna (pdfjs-dist/web/pdf_viewer.css, .textLayer) – bara
+   det som behövs, med sajtens typsnittsinställningar nollställda så att texten ligger exakt över bilden. Överstryk-
+   ningarna är markeringarnas egna (mark.mk, genomskinliga färger) och syns över sidbilden. */
+.rl-dok-topp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.rl-vaxla {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--gron);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rl-vaxla:hover {
+  border-color: var(--gron);
+}
+.rl-vy-fel {
+  color: var(--amber);
+}
+.rl-pdf {
+  margin: 1rem 0 0;
+}
+.rl-pdf-status {
+  margin: 1.2rem 0;
+}
+.rl-pdf-status p {
+  margin: 0 0 6px;
+}
+.rl-pdf-status progress {
+  display: block;
+  width: min(100%, 20rem);
+  height: 6px;
+  accent-color: var(--gron);
+}
+.rl-pdf-sida {
+  --scale-factor: 1;
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  width: 100%;
+  margin: 0 0 16px;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 8px rgba(35, 38, 32, 0.08);
+  direction: ltr;
+  /* Sidorna långt från skärmen ritas inte – ett par tusen textrader per rapport. */
+  content-visibility: auto;
+}
+.rl-pdf-bild,
+.rl-pdf-bild canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* På en bred skärm är PDF-sidorna bredare än lässpalten – som i en PDF-läsare – så att texten går att läsa utan att
+   zooma. De växer lika mycket åt båda hållen, som briefernas breda tabeller; texten (Visa som text) stannar i spalten,
+   och sidan har ingen innehållsförteckning i marginalen (Base.astro). */
+@media screen and (min-width: 900px) {
+  .rl-dok[data-rl-visas='pdf'] .rl-vy {
+    --pdfbredd: min(calc(100vw - 3 * var(--gutter)), 64rem);
+    width: var(--pdfbredd);
+    margin-left: calc((100% - var(--pdfbredd)) / 2);
+  }
+}
+:is(.rl-pdf, .kallbild) .textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  font-variant: normal;
+  font-feature-settings: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+:is(.rl-pdf, .kallbild) .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  -webkit-user-select: text;
+  user-select: text;
+}
+:is(.rl-pdf, .kallbild) .textLayer > :not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+:is(.rl-pdf, .kallbild) .textLayer ::selection {
+  background: rgba(0, 0, 255, 0.25);
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+:is(.rl-pdf, .kallbild) .textLayer br::selection {
+  background: transparent;
+}
+:is(.rl-pdf, .kallbild) .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:is(.rl-pdf, .kallbild) .textLayer.selecting .endOfContent {
+  top: 0;
+}
+:is(.rl-pdf, .kallbild) .textLayer mark.mk {
+  color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+:is(.rl-pdf, .kallbild) [data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+:is(.rl-pdf, .kallbild) [data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+:is(.rl-pdf, .kallbild) [data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+/* ---------- Bilderna ur källorna i förstudierna (src/lib/kallbilder.ts) ---------- */
+/* En sida ur bolagets material som originalet: bilden längst ned (den syns tills sidan ritats, och i PDF:en och
+   utskriften), sidan ritad med PDF.js ovanpå (canvas) och textlagret överst – samma regler som rapportsidans original
+   ovan – så att texten i bilden går att markera och kommentera. Ramen bär kanten som bilden annars har. */
+.kallbild {
+  --scale-factor: 1;
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  display: block;
+  margin: 0 0 0.5rem;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  direction: ltr;
+}
+.kallbild > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: fill;
+}
+.kallbild-bild,
+.kallbild-bild canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Knappen ⤢: bilden större (Base.astro, data-bild). Syns när musen är över sidan, och alltid på en pekskärm. */
+.kallbild-stor {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--gron);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1;
+  cursor: zoom-in;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.kallbild:hover .kallbild-stor,
+.kallbild-stor:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kallbild-stor {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- Noterna (src/lib/noter.ts) ---------- */
+/* Källhänvisningarna som fotnoter: på skärmen en liten asterisk i texten som visar noten i en ruta (musen över den,
+   eller ett tryck); i PDF:en av sidan och utskriften numret. Noterna står också samlade sist i texten. */
+sup.not {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+sup.not a {
+  font-family: var(--sans);
+  color: var(--ink-3);
+  text-decoration: none;
+  border-radius: 3px;
+}
+sup.not a:hover,
+sup.not a[aria-expanded='true'] {
+  color: var(--gron);
+  background: var(--ground);
+}
+@media screen {
+  sup.not a {
+    padding: 0 3px;
+    cursor: pointer;
+  }
+  sup.not a::before {
+    content: '*';
+    font-weight: 700;
+  }
+  sup.not .not-nr {
+    display: none;
+  }
+}
+.notruta {
+  position: absolute;
+  z-index: 60;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(35, 38, 32, 0.16);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.notruta[hidden] {
+  display: none;
+}
+.notruta p {
+  margin: 0;
+}
+.notruta p + p {
+  margin-top: 0.4em;
+}
+.notruta--last {
+  border-color: var(--gron);
+}
+section.footnotes {
+  margin-top: 2.4rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+section.footnotes h2 {
+  font-size: 1rem;
+}
+section.footnotes ol {
+  padding-left: 2.2em;
+}
+section.footnotes li {
+  margin: 0 0 0.2em;
+}
+section.footnotes li p {
+  margin: 0;
+}
+section.footnotes li:target {
+  background: var(--mark);
+}
+.data-footnote-backref {
+  text-decoration: none;
+}
+
+/* One-pagern: PDF-märket vid ett bolag som har caset på en sida (src/lib/onepager.ts) – Innehav och bolagssidan. */
+a.onepager {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.32em;
+  border: 1px solid var(--red);
+  border-radius: 3px;
+  color: var(--red);
+  font-family: var(--sans);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-decoration: none;
+  vertical-align: middle;
+}
+a.onepager:hover {
+  background: var(--red);
+  color: #fff;
+}
+/* Märket Dela: delningslänken till one-pagern (onepager/delat.yaml) – bara på bolagssidan. */
+a.onepager.dela {
+  border-color: var(--grey);
+  color: var(--grey);
+}
+a.onepager.dela:hover {
+  background: var(--grey);
+  color: #fff;
+}

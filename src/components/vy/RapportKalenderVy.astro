@@ -1,0 +1,647 @@
+---
+// Rapportkalendern som ett veckorutnät – en vecka per rad, måndag till fredag i kolumner (som dagsbrieferna), bara
+// veckor med rapporter – med klockslag när bolaget angett ett. På mobilen dag för dag. Varje rapport kan läggas i Google
+// Kalender med ett klick (Googles mallänk – inget lösenord, ingen koppling), och de bockade kan laddas ned som en
+// .ics-fil för Google Kalender, Apple Kalender eller Outlook. Datumen kommer ur bevakning/rapporter.yaml.
+// Kapitalmarknadsdagarna (också investerar- och analytikerdagar, src/lib/kalenderrad.ts) står med, märkta CMD.
+// De indextunga bolagen på bevakningslistan (rollen index, src/lib/bevakningsrapporter.ts) står med sedan 17 november
+// 2026, märkta indextung, med dagen ur Börsdatas rapportkalender (bevakning/data/bevakningsrapporter.yaml) och utan klockslag.
+import Base from '../../layouts/Base.astro';
+import { SAJT, VARD } from '../../lib/sajt';
+import SaRaknas from '../SaRaknas.astro';
+import PortfoljMarke from '../PortfoljMarke.astro';
+import { getCollection } from 'astro:content';
+import { data, bolagen, idag, plusDagar, dagStart, iso, kort, isoVecka, veckoId, veckansMandag } from '../../lib/data';
+import { arKapitalmarknadsdag } from '../../lib/kalenderrad';
+import CallTagg from '../CallTagg.astro';
+import { callAv, callLankText, type Call } from '../../lib/call';
+import { indextungaRader } from '../../lib/bevakningsrapporter';
+import { bevakningslista } from '../../lib/bevakningslista';
+
+await data();
+const nu = idag();
+const bolag = await bolagen();
+// Bevakningslistans bolag har inget eget bolagsnamn i portföljerna – namnet ur listan (mallen, 6 december 2026).
+const bevNamn = new Map((await bevakningslista()).alla.map((b) => [b.id, b.namn]));
+// Snabbvalen – en knapp per portfölj som inte är avslutad.
+const aktivaPf = (await data()).portfoljer.filter((p) => !p.data.avslutad).map((p) => ({ id: p.id, namn: p.data.namn }));
+const fran = plusDagar(nu, -7);
+const till = plusDagar(nu, 180);
+
+const bolagLank = (id: string) => (`${SAJT}/bolag/${id}/`);
+
+type Rad = {
+  id: string;
+  bolagId: string;
+  namn: string;
+  portfoljer: string[];
+  datum: string;
+  tid: string | null;
+  rapport: string;
+  bekraftad: boolean;
+  /** En kapitalmarknadsdag (också investerar- och analytikerdag), inte en rapport. */
+  cmd: boolean;
+  /** Ett indextungt bolag på bevakningslistan: indexen det pekar på ("MSCI ACWI"); null för innehaven. */
+  indextung: string | null;
+  kalla: string;
+  passerad: boolean;
+  /** Rapportcallet (klockslag och länk) och samma som text i kalenderhändelsen. */
+  call: Call | null;
+  callText: string;
+  /** Raden är rapportcallet – en egen händelse, när klockslaget är känt – inte rapporten. */
+  arCall: boolean;
+  /** Rapporten har en egen rad för callet (då står luren där). */
+  harCallrad: boolean;
+  callLankar: string;
+  callPlats: string;
+  google: string;
+};
+
+// Google Kalenders mallänk: en timme från klockslaget (svensk tid omräknad till UTC), annars en heldag.
+function utcStampel(dag: string, tid: string): string {
+  const [h, m] = tid.split('.').map(Number);
+  // Sommartid: sista söndagen i mars till sista söndagen i oktober.
+  const ar = Number(dag.slice(0, 4));
+  const sistaSondag = (man: number) => {
+    const d0 = new Date(Date.UTC(ar, man + 1, 0));
+    return new Date(Date.UTC(ar, man, d0.getUTCDate() - d0.getUTCDay()));
+  };
+  const lokal = new Date(`${dag}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+  const sommar = lokal >= sistaSondag(2) && lokal < sistaSondag(9);
+  const utc = new Date(lokal.getTime() - (sommar ? 2 : 1) * 3600000);
+  return utc.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+}
+// Rapportcallet som text i rapportens kalenderhändelse: "Call kl 23.00 svensk tid. Webcast: … · Quartr: …. "
+function callText(c: Call | null): string {
+  if (!c) return '';
+  const nar = [c.datum ?? '', c.tid ? `kl ${c.tid} svensk tid` : ''].filter(Boolean).join(' ');
+  return [nar ? `Call ${nar}.` : '', callLankText(c)].filter(Boolean).join(' ').replace(/\.?$/, '. ');
+}
+// En stund efter ett klockslag, också över midnatt (ett call 23.00 slutar 00.00 dagen efter): rapporten får en
+// kvart i kalendern – den är en tidpunkt – och callet en timme.
+function efter(stampel: string, minuter: number): string {
+  const d = new Date(`${stampel.slice(0, 4)}-${stampel.slice(4, 6)}-${stampel.slice(6, 8)}T${stampel.slice(9, 11)}:${stampel.slice(11, 13)}:00Z`);
+  return new Date(d.getTime() + minuter * 60000).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+}
+// Rapportcallet som egen händelse i Google Kalender: en timme från callets klockslag, med länkarna i beskrivningen
+// och webcasten (annars Quartr) som plats, så att den går att trycka på direkt i kalendern.
+function googleCall(r: { namn: string; datum: string; rapport: string; bolagId: string }, c: Call | null): string | null {
+  if (!c?.tid) return null;
+  const start = utcStampel(c.datum ?? r.datum, c.tid);
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: `${r.namn}: rapportcall ${r.rapport}`, dates: `${start}/${efter(start, 60)}`, details: `${callLankText(c)}. ${bolagLank(r.bolagId)}`, location: c.lank ?? c.quartr ?? c.ir ?? '', ctz: 'Europe/Stockholm' });
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+function googleLank(r: { namn: string; datum: string; tid: string | null; rapport: string; bolagId: string; bekraftad: boolean; callText: string }): string {
+  const text = `${r.namn}: ${r.rapport}${r.bekraftad ? '' : ' (obekräftat datum)'}`;
+  const dates = r.tid ? `${utcStampel(r.datum, r.tid)}/${efter(utcStampel(r.datum, r.tid), 15)}` : `${r.datum.replace(/-/g, '')}/${iso(plusDagar(new Date(r.datum + 'T00:00:00Z'), 1)).replace(/-/g, '')}`;
+  const details = `${r.rapport}${r.tid ? ` kl ${r.tid}` : ''}. ${r.callText}${bolagLank(r.bolagId)}`;
+  const p = new URLSearchParams({ action: 'TEMPLATE', text, dates, details, ctz: 'Europe/Stockholm' });
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+
+const rapporter = await getCollection('rapporter');
+const visas = (id: string) => true;
+const rader: Rad[] = rapporter
+  .filter((r) => {
+    const dag = dagStart(r.data.datum);
+    return dag >= fran && dag <= till && visas(r.data.bolag);
+  })
+  .flatMap((r) => {
+    const b = bolag.get(r.data.bolag);
+    const call = callAv(r.data.bolag, r.data);
+    const grund = {
+      bolagId: r.data.bolag,
+      namn: b?.namn ?? bevNamn.get(r.data.bolag) ?? r.data.bolag,
+      datum: iso(r.data.datum),
+      tid: r.data.tid ?? null,
+      rapport: r.data.rapport,
+      bekraftad: r.data.bekraftad,
+      callText: callText(call),
+    };
+    const gemensamt = {
+      call,
+      callLankar: callLankText(call),
+      callPlats: call?.lank ?? call?.ir ?? call?.quartr ?? '',
+      portfoljer: b ? [...new Set(b.innehav.filter((i) => !i.data.salt).map((i) => i.data.portfolj))] : [],
+      kalla: r.data.kalla ?? '',
+    };
+    const rapporten: Rad = {
+      id: r.id,
+      ...grund,
+      ...gemensamt,
+      arCall: false,
+      harCallrad: Boolean(call?.tid),
+      cmd: arKapitalmarknadsdag(r.data.rapport),
+      indextung: null,
+      passerad: dagStart(r.data.datum) < nu,
+      google: googleLank(grund),
+    };
+    if (!call?.tid) return [rapporten];
+    // Rapportcallet som egen rad och egen händelse: callets dag och klockslag, en timme i kalendern.
+    const callDag = call.datum ?? grund.datum;
+    const callet: Rad = {
+      id: `${r.id}-call`,
+      ...grund,
+      ...gemensamt,
+      datum: callDag,
+      tid: call.tid,
+      arCall: true,
+      harCallrad: false,
+      cmd: false,
+      indextung: null,
+      passerad: callDag < iso(nu),
+      google: googleCall(grund, call)!,
+    };
+    return [rapporten, callet];
+  })
+  .concat(
+    // De indextunga på bevakningslistan: dagen ur Börsdatas rapportkalender, utan klockslag – callet som länk på raden.
+    (await indextungaRader())
+      .filter((b) => b.datum >= fran && b.datum <= till && visas(b.bolag))
+      .map((b): Rad => {
+        const call = callAv(b.bolag);
+        const grund = { bolagId: b.bolag, namn: b.namn, datum: iso(b.datum), tid: null, rapport: b.period, bekraftad: true, callText: callText(call) };
+        return {
+          id: b.id,
+          ...grund,
+          call,
+          callLankar: callLankText(call),
+          callPlats: call?.lank ?? call?.ir ?? call?.quartr ?? '',
+          portfoljer: [],
+          kalla: 'Börsdatas rapportkalender',
+          arCall: false,
+          harCallrad: false,
+          cmd: false,
+          indextung: b.indextung,
+          passerad: b.datum < nu,
+          google: googleLank(grund),
+        };
+      }),
+  )
+  .sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '99').localeCompare(b.tid ?? '99') || a.namn.localeCompare(b.namn, 'sv'));
+
+// Per dag, och dagarna i veckor: måndag till fredag – lördag och söndag bara om någon rapport faller på en helg.
+const dagar = new Map<string, Rad[]>();
+for (const r of rader) (dagar.get(r.datum) ?? dagar.set(r.datum, []).get(r.datum)!).push(r);
+const idagIso = iso(nu);
+const VD = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+const helg = rader.some((r) => [0, 6].includes(new Date(r.datum + 'T00:00:00Z').getUTCDay()));
+const veckaNu = (() => {
+  const { ar, vecka } = isoVecka(nu);
+  return veckoId(ar, vecka);
+})();
+const naraGrans = iso(plusDagar(nu, 13));
+// "2–6 nov", och "30 nov–4 dec" över ett månadsskifte.
+const spann = (a: Date, b: Date) => (a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${kort(b)}` : `${kort(a)}–${kort(b)}`);
+const veckor = [...new Set(rader.map((r) => {
+  const { ar, vecka } = isoVecka(new Date(r.datum + 'T00:00:00Z'));
+  return veckoId(ar, vecka);
+}))].map((id) => {
+  const mandag = veckansMandag(id);
+  const dagLista = Array.from({ length: helg ? 7 : 5 }, (_, i) => {
+    const dag = iso(plusDagar(mandag, i));
+    return { dag, datum: plusDagar(mandag, i), lista: dagar.get(dag) ?? [] };
+  });
+  const alla = dagLista.flatMap((x) => x.lista);
+  return { id, nr: Number(id.split('-V')[1]), mandag, sista: plusDagar(mandag, helg ? 6 : 4), dagar: dagLista, antal: alla.filter((r) => !r.cmd && !r.arCall).length, cmd: alla.filter((r) => r.cmd).length };
+});
+const utanTid = rader.filter((r) => !r.tid && !r.passerad).length;
+const harCall = rader.some((r) => r.arCall && !r.passerad);
+const harCmd = rader.some((r) => r.cmd && !r.passerad);
+const harIndextung = rader.some((r) => r.indextung && !r.passerad);
+const antalText = (n: number, cmd: number) =>
+  [n > 0 || cmd === 0 ? (n === 1 ? '1 rapport' : `${n} rapporter`) : '', cmd === 1 ? '1 kapitalmarknadsdag' : cmd > 1 ? `${cmd} kapitalmarknadsdagar` : ''].filter(Boolean).join(' · ');
+const json = JSON.stringify(rader.map((r) => ({ id: r.id, namn: r.namn, datum: r.datum, tid: r.tid, rapport: r.rapport, bolagId: r.bolagId, bekraftad: r.bekraftad, cmd: r.cmd, indextung: Boolean(r.indextung), portfoljer: r.portfoljer, callText: r.callText, arCall: r.arCall, callLankar: r.callLankar, callPlats: r.callPlats }))).replace(/</g, '\\u003c');
+---
+<Base titel="Rapportkalendern" aktiv={'rapporter'} bred>
+  {null}
+  <h1>Rapportkalendern</h1>
+  {null}
+  {<SaRaknas rubrik="Om sidan">
+    <p>
+    Innehavens rapporter och kapitalmarknadsdagar de kommande sex månaderna, och de indextunga bolagens rapporter (märkta
+    <span class="tagg tagg--idx">indextung</span> – de största i MSCI ACWI som jag inte äger, dagen ur Börsdatas rapportkalender och utan
+    klockslag), dag för dag, med klockslag (svensk tid) när bolaget angett ett. En
+    kapitalmarknadsdag – också investerar-, analytiker- och strategidagar – är märkt <span class="tagg tagg--cmd">CMD</span>; agenten Rapportkalendern för in
+    dem varje måndag. <strong>Rapportcallet</strong> står som en egen rad (<span class="tagg tagg--call">Call</span>) på sitt eget klockslag när bolaget angett det, så att rapporten och callet kan
+    läggas in var för sig – rapporten som en kvart från sitt klockslag, callet som en timme med länkarna till webcasten och Quartr.
+    <strong>Google Kalender</strong> på raden lägger in den direkt; bocka i flera och <strong>Ladda ner .ics</strong> ger en fil att importera i
+    Google Kalender, Apple Kalender eller Outlook.
+    {utanTid > 0 && ` ${utanTid} kommande datum saknar klockslag – morgonbriefen och agenten Rapportkalendern fyller i dem när bolagen angett dem.`}
+  </p>
+  </SaRaknas>}
+
+  <div class="verktyg sans" id="verktyg">
+    <button type="button" class="radknapp radknapp--kontur" data-valj="alla">Bocka i alla</button>
+    {aktivaPf.map((p) => <button type="button" class="radknapp radknapp--kontur" data-valj={p.id}>Bara {p.namn}</button>)}
+    {harCmd && <button type="button" class="radknapp radknapp--kontur" data-valj="cmd">Bara kapitalmarknadsdagar</button>}
+    {harCall && <button type="button" class="radknapp radknapp--kontur" data-valj="call">Bara rapportcallen</button>}
+    {harIndextung && <button type="button" class="radknapp radknapp--kontur" data-valj="indextung">Bara indextunga</button>}
+    <button type="button" class="radknapp radknapp--kontur" data-valj="ingen">Töm</button>
+    <span class="meta" id="valda-antal">0 valda</span>
+    <button type="button" class="knapp" id="ladda-ics" disabled>Ladda ner .ics för valda</button>
+  </div>
+
+  {
+    veckor.map((v) => (
+      <section class:list={['rk-vecka', { 'rk-vecka--nu': v.id === veckaNu }]} id={`vecka-${v.nr}`}>
+        <div class="rk-huvud">
+          <h2>
+            Vecka {v.nr} <span class="rk-span">{spann(v.mandag, v.sista)}</span>
+          </h2>
+          {v.id === veckaNu && <span class="tagg tagg--massing">den här veckan</span>}
+          <span class="antal">{antalText(v.antal, v.cmd)}</span>
+        </div>
+        <div class:list={['rk-dagar', { 'rk-dagar--helg': helg }]}>
+          {v.dagar.map(({ dag, datum, lista }) => (
+            <div
+              class:list={['rk-dag', { idag: dag === idagIso, passerad: dag < idagIso, tom: lista.length === 0, 'rk-helg': [0, 6].includes(datum.getUTCDay()) }]}
+              data-datum={dag >= idagIso && dag <= naraGrans ? dag : undefined}
+            >
+              <p class="rk-datum">
+                <span class="rk-vd">{VD[datum.getUTCDay()]}</span> <b>{datum.getUTCDate()}</b> <span class="rk-man">{kort(datum).split(' ')[1]}</span>
+                {dag === idagIso ? <span class="tagg tagg--massing">i dag</span> : dag > idagIso && dag <= naraGrans && <span class="relativ" />}
+              </p>
+              {lista.length > 0 && (
+                <ul class="rk-poster">
+                  {lista.map((r) => (
+                    <li class:list={['rk-post', { 'rk-post--cmd': r.cmd, 'rk-post--call': r.arCall }]} data-id={r.id}>
+                      <label class="valj">
+                        <input type="checkbox" data-id={r.id} aria-label={`Välj ${r.namn}, ${r.arCall ? 'rapportcallet ' : ''}${r.rapport}`} />
+                      </label>
+                      <span class="rk-text">
+                        <span class="rk-rad1">
+                          {r.tid && <span class="tid">{r.tid}</span>} <a class="rk-namn" href={`/bolag/${r.bolagId}/`}>{r.namn}</a>
+                          {r.portfoljer.map((p) => (
+                            <>
+                              {' '}
+                              <PortfoljMarke portfolj={p} />
+                            </>
+                          ))}
+                          {r.indextung && (
+                            <>
+                              {' '}
+                              <span class="tagg tagg--idx" title={`Bevakningslistan – indextung i ${r.indextung}; dagen ur Börsdatas rapportkalender`}>
+                                indextung
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        <span class="rk-rad2">
+                          {r.cmd && (
+                            <>
+                              <span class="tagg tagg--cmd" title="Kapitalmarknadsdag – också investerar-, analytiker- och strategidagar">
+                                CMD
+                              </span>{' '}
+                            </>
+                          )}
+                          {r.arCall && <span class="tagg tagg--call">Call</span>}{' '}
+                          {r.cmd ? r.rapport.replace(/^Kapitalmarknadsdag\s*\(([^)]*)\)$/, '$1') : r.rapport}
+                          {!r.bekraftad && <span class="tagg tagg--varning">obekräftat</span>}
+                          {r.call && !r.harCallrad && (
+                            <>
+                              {' · '}
+                              <CallTagg call={r.call} visaTid={false} quartr />
+                            </>
+                          )}
+                          {' · '}
+                          <a
+                            class="gkal"
+                            href={r.google}
+                            target="_blank"
+                            rel="noopener"
+                            title={r.arCall ? 'Lägg in rapportcallet i Google Kalender – en timme från klockslaget, med länkarna till webcasten och Quartr' : r.cmd ? 'Lägg in kapitalmarknadsdagen i Google Kalender' : 'Lägg in rapporten i Google Kalender'}
+                          >
+                            Google Kalender
+                          </a>
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+  {rader.length === 0 && <p class="meta">Inga rapporter i kalendern de kommande sex månaderna.</p>}
+
+  {<p class="meta sans">
+    Hela kalendern (Tes-bankens datum, de privata portföljernas rapporter, kapitalmarknadsdagar och ex-dagar) finns också som <a href="/kalender.ics">kalender.ics</a> – den laddas ned och importeras, eftersom
+    sajten ligger bakom inloggning och kalendertjänster inte kan prenumerera på den. Datumen står i <code>bevakning/rapporter.yaml</code>.
+  </p>}
+  <script type="application/json" id="rapporter-data" set:html={json} data-lank={''} />
+</Base>
+
+<script>
+  type R = { id: string; namn: string; datum: string; tid: string | null; rapport: string; bolagId: string; bekraftad: boolean; cmd: boolean; indextung: boolean; portfoljer: string[]; callText?: string; arCall: boolean; callLankar: string; callPlats: string };
+  const R = JSON.parse(document.getElementById('rapporter-data')!.textContent!) as R[];
+  const LANK = document.getElementById('rapporter-data')!.dataset.lank ?? '';
+  const rutor = () => [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-id]')];
+  const antal = document.getElementById('valda-antal')!;
+  const knapp = document.getElementById('ladda-ics') as HTMLButtonElement;
+  const NYCKEL = 'noterat-rapporter-valda';
+  const uppdatera = () => {
+    const n = rutor().filter((r) => r.checked).length;
+    antal.textContent = `${n} ${n === 1 ? 'vald' : 'valda'}`;
+    knapp.disabled = n === 0;
+    try {
+      localStorage.setItem(NYCKEL, JSON.stringify(rutor().filter((r) => r.checked).map((r) => r.dataset.id)));
+    } catch {
+      /* privat läge */
+    }
+  };
+  try {
+    const sparade = new Set(JSON.parse(localStorage.getItem(NYCKEL) ?? '[]') as string[]);
+    for (const r of rutor()) r.checked = sparade.has(r.dataset.id!);
+  } catch {
+    /* inga sparade val */
+  }
+  uppdatera();
+  document.addEventListener('change', (e) => {
+    if ((e.target as HTMLElement).matches('input[type=checkbox][data-id]')) uppdatera();
+  });
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-valj]'))
+    b.addEventListener('click', () => {
+      const v = b.dataset.valj!;
+      for (const r of rutor()) {
+        const post = R.find((x) => x.id === r.dataset.id)!;
+        const kommande = post.datum >= new Date().toISOString().slice(0, 10);
+        r.checked = v === 'ingen' ? false : v === 'alla' ? kommande : v === 'cmd' ? kommande && post.cmd : v === 'call' ? kommande && post.arCall : v === 'indextung' ? kommande && post.indextung : kommande && post.portfoljer.includes(v);
+      }
+      uppdatera();
+    });
+
+  // .ics: en händelse per vald rad – rapporten och rapportcallet var för sig.
+  const text = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,');
+  const stampel = (d: Date) => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const sommartid = (dag: string) => {
+    const ar = Number(dag.slice(0, 4));
+    const sista = (man: number) => {
+      const d0 = new Date(Date.UTC(ar, man + 1, 0));
+      return new Date(Date.UTC(ar, man, d0.getUTCDate() - d0.getUTCDay()));
+    };
+    const t = new Date(dag + 'T12:00:00Z');
+    return t >= sista(2) && t < sista(9);
+  };
+  knapp.addEventListener('click', () => {
+    const valda = rutor().filter((r) => r.checked).map((r) => R.find((x) => x.id === r.dataset.id)!);
+    const nu = stampel(new Date());
+    const rader = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Noterat//Rapportkalendern//SV', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    for (const p of valda) {
+      // Rapporten och rapportcallet är var sin händelse: rapporten en kvart från klockslaget (eller en heldag utan
+      // klockslag), callet en timme, med länkarna till webcasten och Quartr och webcasten som plats.
+      const rubrik = p.arCall ? `${p.namn}: rapportcall ${p.rapport}` : `${p.namn}: ${p.rapport}${p.bekraftad ? '' : ' (obekräftat datum)'}`;
+      rader.push('BEGIN:VEVENT', `UID:${p.arCall ? 'call' : 'rapport'}-${p.id}@${VARD}`, `DTSTAMP:${nu}`);
+      if (p.tid) {
+        const [h, m] = p.tid.split('.').map(Number);
+        const start = new Date(`${p.datum}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+        start.setUTCHours(start.getUTCHours() - (sommartid(p.datum) ? 2 : 1));
+        const slut = new Date(start.getTime() + (p.arCall ? 60 : 15) * 60000);
+        rader.push(`DTSTART:${stampel(start)}`, `DTEND:${stampel(slut)}`);
+      } else {
+        const d0 = p.datum.replace(/-/g, '');
+        const n = new Date(p.datum + 'T00:00:00Z');
+        n.setUTCDate(n.getUTCDate() + 1);
+        rader.push(`DTSTART;VALUE=DATE:${d0}`, `DTEND;VALUE=DATE:${n.toISOString().slice(0, 10).replace(/-/g, '')}`);
+      }
+      const sida = LANK || `${SAJT}/bolag/${p.bolagId}/`;
+      if (p.arCall) {
+        rader.push(`SUMMARY:${text(rubrik)}`, `DESCRIPTION:${text(`Rapportcall ${p.rapport} kl ${p.tid} svensk tid. ${p.callLankar}. ${sida}`)}`);
+        if (p.callPlats) rader.push(`LOCATION:${text(p.callPlats)}`);
+        rader.push(`URL:${p.callPlats || sida}`, 'END:VEVENT');
+      } else {
+        rader.push(`SUMMARY:${text(rubrik)}`, `DESCRIPTION:${text(`${p.rapport}${p.tid ? ` kl ${p.tid} svensk tid` : ''}. ${p.callText ?? ''}${sida}`)}`, `URL:${sida}`, 'END:VEVENT');
+      }
+    }
+    rader.push('END:VCALENDAR');
+    const blob = new Blob([rader.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rapporter-${new Date().toISOString().slice(0, 10)}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+</script>
+
+<style>
+  .verktyg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: center;
+    margin: 1rem 0 1.6rem;
+  }
+  .verktyg .knapp {
+    margin-left: auto;
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    padding: 7px 14px;
+    border-radius: 4px;
+    border: 1px solid var(--gron);
+    background: var(--gron);
+    color: var(--benvit);
+    cursor: pointer;
+  }
+  .verktyg .knapp:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .verktyg button.radknapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    cursor: pointer;
+    border: 1px solid var(--gron);
+    background: #ffffff;
+    color: var(--gron);
+  }
+  .verktyg button.radknapp:hover {
+    background: var(--gron);
+    color: var(--benvit);
+  }
+  .rk-vecka {
+    margin: 0 0 1.6rem;
+  }
+  .rk-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0 0 0.5rem;
+  }
+  .rk-huvud h2 {
+    font-size: 1.1rem;
+    margin: 0;
+  }
+  .rk-span {
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    color: var(--ink-3);
+    margin-left: 4px;
+  }
+  .rk-huvud .antal {
+    margin-left: auto;
+    font-size: 0.82rem;
+  }
+  .rk-vecka--nu h2 {
+    color: var(--gron);
+  }
+  .rk-dagar {
+    display: grid;
+    gap: 6px;
+  }
+  .rk-dag {
+    min-width: 0;
+    font-family: var(--sans);
+  }
+  .rk-datum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 5px;
+    margin: 0 0 4px;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+  .rk-datum b {
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .rk-datum .relativ {
+    margin-left: auto;
+    font-size: 0.72rem;
+  }
+  .rk-dag.idag .rk-datum b,
+  .rk-dag.idag .rk-vd {
+    color: var(--gron);
+  }
+  .rk-poster {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 7px;
+  }
+  .rk-post {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 7px;
+    align-items: start;
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+  .rk-post .valj input {
+    accent-color: var(--gron);
+    margin: 2px 0 0;
+  }
+  .rk-text {
+    min-width: 0;
+  }
+  .rk-rad1 {
+    display: block;
+  }
+  .rk-rad1 .tid {
+    font-variant-numeric: tabular-nums;
+    color: var(--gron);
+    font-weight: 600;
+    margin-right: 2px;
+  }
+  .rk-namn {
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .rk-namn:hover {
+    text-decoration: underline;
+  }
+  .rk-rad2 {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  /* Kapitalmarknadsdagarna: märket CMD och en mässingsfärgad kant, så att de syns bland rapporterna. */
+  .tagg--call {
+    color: var(--green);
+    border-color: currentColor;
+  }
+  .tagg--cmd {
+    border-color: var(--massing);
+    background: var(--massing);
+    color: var(--benvit);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  /* De indextunga på bevakningslistan: ett dämpat märke, som bevakning i tabellen Rapporter. */
+  .tagg--idx {
+    color: var(--massing-text);
+    border-color: currentColor;
+    font-size: 0.7rem;
+  }
+  .rk-post--cmd {
+    margin-left: -7px;
+    padding-left: 7px;
+    box-shadow: inset 2px 0 0 var(--massing);
+  }
+  .rk-rad2 .tagg {
+    margin-left: 4px;
+    font-size: 0.7rem;
+    padding: 0 5px;
+  }
+  .gkal {
+    white-space: nowrap;
+    color: var(--ink-3);
+  }
+  .gkal:hover {
+    color: var(--gron);
+  }
+  /* Rutnätet från 900 px: fem kolumner (sju med helg), varje dag en ruta – tomma dagar streckade, passerade bleka. */
+  @media screen and (min-width: 900px) {
+    .rk-dagar {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .rk-dagar--helg {
+      grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.55fr));
+    }
+    .rk-dag {
+      background: var(--ground);
+      border-radius: 6px;
+      padding: 6px 9px 9px;
+      min-height: 3.6rem;
+    }
+    .rk-dag.tom {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .rk-dag.rk-helg.tom {
+      box-shadow: none;
+    }
+    .rk-dag.idag {
+      box-shadow: inset 0 0 0 1.5px var(--gron);
+    }
+    .rk-dag.passerad {
+      opacity: 0.55;
+    }
+  }
+  /* Mobilen och smala skärmar: dag för dag, tomma dagar dolda. */
+  @media (max-width: 899px) {
+    .rk-dag.tom {
+      display: none;
+    }
+    .rk-dag {
+      padding: 6px 0 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rk-dag.passerad {
+      opacity: 0.6;
+    }
+  }
+  @media (max-width: 640px) {
+    .verktyg .knapp {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+</style>

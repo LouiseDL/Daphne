@@ -1,0 +1,284 @@
+---
+// De åtta spridningsgraferna över en grupp bolag: Analyslistan visar listans
+// bolag, sidan Innehav (Portfölj → Innehav) innehaven i varje portfölj, under tabellen. Talen är Bloombergs ur screenfilen
+// (src/lib/bloomberg.ts, bbg(id)); en vägd referenspunkt (vagd – en portfölj, viktad med innehavens vikter) och index
+// ritas som romber där båda talen finns. Detaljerna: bevakning/data/bloomberg/_om-bloomberg.md, Var talen visas.
+import Spridning from './Spridning.astro';
+import type { Punkt, Referens } from './Spridning.astro';
+import { bbg, poang, type BbgTal } from '../lib/bloomberg';
+
+interface Props {
+  /** Bolagen som ritas: id, namn, gruppen (färgen) och vart ett tryck på punkten leder (annars bolagssidan). */
+  bolag: { id: string; namn: string; grupp: string; href?: string; finans?: boolean }[];
+  /** finans: bank, kredit, försäkring, fastighet eller investmentbolag – ritas inte i graferna med FCF-yield och EV. */
+  /** Portföljen som ritas som en enda vägd punkt: namnet och innehavens vikter. */
+  vagd?: { namn: string; innehav: { id: string; vikt: number; finans?: boolean }[] };
+  /** Gruppernas namn i förklaringen under grafen. */
+  gruppnamn?: Record<string, string>;
+  /** Sidan har en tabell där ojusterad FCF-yield är märkt °. */
+  tabell?: boolean;
+  /** Portföljstilen: cirklarna i storlek efter vikten och färgade efter avståndet till linjen (Spridning.astro). */
+  portfolj?: boolean;
+}
+const { bolag, vagd, gruppnamn, tabell = false, portfolj = false } = Astro.props;
+const viktAv = new Map((vagd?.innehav ?? []).map((i) => [i.id, i.vikt]));
+type B = BbgTal;
+const vagdNamn = vagd?.namn ?? '';
+const rader = bolag.map((x) => ({ ...x, b: bbg(x.id) }));
+const plott = (fx: (b: B) => number | null, fy: (b: B) => number | null, utanFinans = false): Punkt[] =>
+  rader.filter((r) => !utanFinans || !r.finans).flatMap((r) => {
+    const x = r.b ? fx(r.b) : null;
+    const y = r.b ? fy(r.b) : null;
+    return x != null && y != null ? [{ id: r.id, namn: r.namn, x, y, grupp: r.grupp, href: r.href, vikt: viktAv.get(r.id) ?? null }] : [];
+  });
+const antalFinans = rader.filter((r) => r.finans && r.b).length;
+const finansNot = antalFinans ? ` Banker, fastighetsbolag och investmentbolag är inte med (${antalFinans} bolag).` : '';
+const utanSbc = rader.filter((r) => !r.finans && r.b?.fcfYield != null && r.b.salesTillv != null && !r.b.fcfSbc).length;
+// Referenspunkterna: index ur screenfilen (MSCI World när det lästs in, MSCI ACWI – fondens
+// jämförelseindex) och fonden som en enda punkt, viktad med innehavens vikter. Multiplarna vägs harmoniskt
+// (vikten delad med multipeln, som för en portfölj), övriga tal som vägda medelvärden; varje tal räknas över
+// innehaven som har det, och punkten ritas bara när de täcker minst 60 % av aktiernas vikt.
+const INDEX: [string, string][] = [['msci-world-netto-usd', 'MSCI World'], ['msci-acwi-netto-usd', 'MSCI ACWI']];
+const fondInnehav = (vagd?.innehav ?? []).filter((i) => i.vikt > 0).map((i) => ({ data: { bolag_id: i.id, vikt: i.vikt, finans: !!i.finans } }));
+const fondViktAlla = fondInnehav.reduce((a, i) => a + (i.data.vikt as number), 0);
+const fondViktUtan = fondInnehav.filter((i) => !i.data.finans).reduce((a, i) => a + (i.data.vikt as number), 0);
+const HARMONISK = new Set(['pe', 'evebit', 'peMedian']);
+const fondTal = (nyckel: keyof B, f: (b: B) => number | null, utanFinans = false): { v: number; andel: number } | null => {
+  let w = 0, sum = 0, delare = 0;
+  const fondVikt = utanFinans ? fondViktUtan : fondViktAlla;
+  for (const i of fondInnehav) {
+    if (utanFinans && i.data.finans) continue;
+    const b = bbg(i.data.bolag_id);
+    const v = b ? f(b) : null;
+    // En multipel under 2 är inte en vinstmultipel (nettokassa, kundmedel i EV) och skulle ta över det harmoniska medlet.
+    if (v == null || (HARMONISK.has(nyckel as string) && v < 2)) continue;
+    // Vinsttillväxten vägs med innehavets andel av portföljens vinst (vikten delad med P/E), så att ett bolag med liten
+    // vinst och stor procentuell ökning inte drar hela portföljens tal.
+    const vikt = nyckel === 'epsTillv' ? (b!.pe != null && b!.pe >= 2 ? (i.data.vikt as number) / b!.pe : 0) : (i.data.vikt as number);
+    if (!vikt) continue;
+    w += i.data.vikt as number;
+    delare += vikt;
+    sum += HARMONISK.has(nyckel as string) ? vikt / v : vikt * v;
+  }
+  if (!fondVikt || w / fondVikt < 0.6 || !sum) return null;
+  return { v: HARMONISK.has(nyckel as string) ? delare / sum : sum / delare, andel: w / fondVikt };
+};
+const referenser = (kx: keyof B, ky: keyof B, utanFinans = false): Referens[] => {
+  const fx = (b: B) => b[kx] as number | null, fy = (b: B) => b[ky] as number | null;
+  const ut: Referens[] = [];
+  for (const [id, namn] of INDEX) {
+    const b = bbg(id);
+    const x = b ? fx(b) : null, y = b ? fy(b) : null;
+    if (x != null && y != null) ut.push({ namn, x, y, typ: 'index' });
+  }
+  const x = fondTal(kx, fx, utanFinans), y = fondTal(ky, fy, utanFinans);
+  if (x && y) ut.push({ namn: vagdNamn, x: x.v, y: y.v, typ: 'fond', not: `viktat med innehavens vikter, ${Math.round(Math.min(x.andel, y.andel) * 100)} % av aktierna har båda talen` });
+  return ut;
+};
+// Sambandet i en graf: Spearmans rangkorrelation mellan de två talen för de ritade bolagen.
+const rang = (l: number[]) => {
+  const ordn = l.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
+  const r = new Array<number>(l.length);
+  for (let i = 0; i < ordn.length; ) {
+    let j = i;
+    while (j + 1 < ordn.length && ordn[j + 1][0] === ordn[i][0]) j++;
+    for (let k = i; k <= j; k++) r[ordn[k][1]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return r;
+};
+const samband = (p: Punkt[]): string => {
+  if (p.length < 8) return '';
+  const a = rang(p.map((q) => q.x)), b = rang(p.map((q) => q.y));
+  const ma = a.reduce((s, v) => s + v, 0) / a.length, mb = b.reduce((s, v) => s + v, 0) / b.length;
+  const t = a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0);
+  const n = Math.sqrt(a.reduce((s, v) => s + (v - ma) ** 2, 0) * b.reduce((s, v) => s + (v - mb) ** 2, 0));
+  return n ? ` Sambandet här: ρ ${(t / n).toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace('-', '−')} (rangkorrelation, ${p.length} bolag).` : '';
+};
+// P/E i dag mot bolagets egen median över tio år – sambandet som förklarade värderingen bäst
+// utan att vara ren aritmetik, när Louise bad Claude prova.
+const pHist = plott((b) => b.peMedian, (b) => b.pe);
+// Sammansatta mått. Kvalitet + tillväxt: ROIC i snitt plus den väntade försäljningstillväxten,
+// i procentenheter. Poängen: som screenfilens Kvalitet, Värdering och Tillväxt, men platsen bland bolagen här och
+// fondens innehav (src/lib/bloomberg.ts, poang()).
+const kvTillv = (b: B) => (b.roicSnitt != null && b.salesTillv != null ? Math.min(60, Math.max(0, b.roicSnitt)) + Math.min(40, Math.max(-10, b.salesTillv)) : null);
+const pKvTillv = plott(kvTillv, (b) => b.pe);
+const po = poang([...rader.filter((r) => !r.finans).map((r) => r.id), ...fondInnehav.filter((i) => !i.data.finans).map((i) => i.data.bolag_id)]);
+const pPoang: Punkt[] = rader.flatMap((r) => {
+  const s = po.get(r.id);
+  return s?.vardering != null && s.kvalitet != null ? [{ id: r.id, namn: r.namn, x: s.vardering, y: s.kvalitet, grupp: r.grupp, href: r.href, vikt: viktAv.get(r.id) ?? null }] : [];
+});
+const fondSnitt = (f: (id: string) => number | null | undefined, utanFinans = false): { v: number; andel: number } | null => {
+  let w = 0, sum = 0;
+  const fondVikt = utanFinans ? fondViktUtan : fondViktAlla;
+  for (const i of fondInnehav) {
+    if (utanFinans && i.data.finans) continue;
+    const v = f(i.data.bolag_id);
+    if (v == null) continue;
+    w += i.data.vikt as number;
+    sum += (i.data.vikt as number) * v;
+  }
+  return fondVikt && w / fondVikt >= 0.6 ? { v: sum / w, andel: w / fondVikt } : null;
+};
+const fondRef = (x: { v: number; andel: number } | null, y: { v: number; andel: number } | null): Referens[] =>
+  x && y ? [{ namn: vagdNamn, x: x.v, y: y.v, typ: 'fond', not: `viktat med innehavens vikter, ${Math.round(Math.min(x.andel, y.andel) * 100)} % av aktierna har båda talen` }] : [];
+const refKvTillv: Referens[] = [
+  ...fondRef(fondSnitt((id) => { const b = bbg(id); return b ? kvTillv(b) : null; }), fondTal('pe', (b) => b.pe)),
+];
+const refPoang = fondRef(fondSnitt((id) => po.get(id)?.vardering, true), fondSnitt((id) => po.get(id)?.kvalitet, true));
+const pRikt = plott((b) => b.tr3m, (b) => b.uppsida);
+---
+<div class="plottar">
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="FCF-yield mot tillväxt"
+    farg={{ mot: 'trend', godUnder: false }}
+    las={`Hög yield och hög tillväxt samtidigt är ovanligt – bolagen uppe till höger ger kassaflöde i dag och växer. Kassaflödet är efter aktiebaserad ersättning, som räknas som en kostnad${utanSbc ? `; ${utanSbc} bolag är ojusterade eftersom ersättningen saknas i Bloomberg${tabell ? ' (° i tabellen)' : ''}` : ''}.${finansNot}`}
+    xNamn="Väntad försäljningstillväxt"
+    yNamn="FCF-yield efter aktieersättning"
+    xEnhet=" %"
+    yEnhet=" %"
+    xGrans={[-10, 40]}
+    yGrans={[-2, 12]}
+    hornet="oh"
+    punkter={plott((b) => b.salesTillv, (b) => b.fcfYield, true)}
+    referenser={referenser('salesTillv', 'fcfYield', true)}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="P/E mot vinsttillväxt"
+    farg={{ mot: 'trend', godUnder: true }}
+    las={portfolj ? 'Under linjen: lägre multipel än innehavens vinsttillväxt brukar ge. Linjen är sambandet mellan P/E och tillväxt bland innehaven.' : 'Nere till höger: låg multipel på en vinst som väntas växa. Den prickade linjen är PEG 1 – P/E lika med tillväxten i procent.'}
+    xNamn="Väntad tillväxt i vinst per aktie"
+    yNamn="P/E, 12 m fram"
+    xEnhet=" %"
+    xGrans={[-10, 50]}
+    yGrans={[0, 50]}
+    hornet="nh"
+    linje={portfolj ? undefined : { k: 1, text: 'PEG 1' }}
+    punkter={plott((b) => b.epsTillv, (b) => b.pe)}
+    referenser={referenser('epsTillv', 'pe')}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="Kvalitet mot pris"
+    farg={{ mot: 'trend', godUnder: false }}
+    las={`Uppe till vänster: hög avkastning på kapitalet till en låg multipel – kvalitet som marknaden inte betalar för.${finansNot}`}
+    xNamn="EV/EBIT, 12 m fram"
+    yNamn="ROIC, snitt"
+    yEnhet=" %"
+    xGrans={[0, 40]}
+    yGrans={[0, 40]}
+    hornet="ov"
+    punkter={plott((b) => b.evebit, (b) => b.roicSnitt, true)}
+    referenser={referenser('evebit', 'roicSnitt', true)}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="Estimaten mot priset"
+    farg={{ mot: 'trend', godUnder: false }}
+    las="Uppe till vänster: analytikerna har höjt vinstestimaten de senaste tre månaderna, och multipeln är ändå låg."
+    xNamn="P/E, 12 m fram"
+    yNamn="Revidering av vinst per aktie, 3 mån"
+    yEnhet=" %"
+    xGrans={[0, 50]}
+    yGrans={[-20, 20]}
+    hornet="ov"
+    punkter={plott((b) => b.pe, (b) => b.rev3m)}
+    referenser={referenser('pe', 'rev3m')}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="P/E i dag mot bolagets egen historik"
+    farg={{ mot: 'linje', godUnder: true }}
+    las={`Det starkaste sambandet som inte är ren aritmetik: ett bolags multipel förklaras bäst av dess egen historik. Under den prickade linjen handlas bolaget lägre än sin egen median över tio år – frågan att läsa på är om något har försämrats eller om det bara är priset.${samband(pHist)}`}
+    xNamn="P/E, median 10 år (estimat 12 m fram)"
+    yNamn="P/E, 12 m fram i dag"
+    xGrans={[0, 50]}
+    yGrans={[0, 50]}
+    hornet="nh"
+    hornText="lägre än sin historik"
+    linje={{ k: 1, text: 'som historiken' }}
+    punkter={pHist}
+    referenser={referenser('peMedian', 'pe')}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="Kvalitet + tillväxt mot P/E"
+    farg={{ mot: 'trend', godUnder: true }}
+    las={`Ett sammansatt mått: ROIC i snitt plus väntad försäljningstillväxt, i procentenheter. Nere till höger: mycket kvalitet och tillväxt per P/E-enhet. Sambandet är svagt – marknaden betalar inte konsekvent för summan, och det är avvikelserna som är intressanta.${samband(pKvTillv)}`}
+    xNamn="ROIC i snitt + väntad försäljningstillväxt"
+    yNamn="P/E, 12 m fram"
+    xGrans={[0, 70]}
+    yGrans={[0, 50]}
+    hornet="nh"
+    punkter={pKvTillv}
+    referenser={refKvTillv}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="Poäng: kvalitet mot värdering"
+    farg={{ mot: 'trend', godUnder: false }}
+    las={`Screenfilens poäng räknade för de här bolagen (0–100, platsen bland de här bolagen, 100 är bäst): Kvalitet är kassaflöde mot tillgångar, ROIC i snitt och lägsta ROIC; Värdering är rörelseresultat/EV och FCF-yield efter aktieersättning. Uppe till höger: bättre än de flesta på båda.${finansNot}${samband(pPoang)}`}
+    xNamn="Värdering, poäng (100 = billigast)"
+    yNamn="Kvalitet, poäng"
+    xGrans={[0, 100]}
+    yGrans={[0, 100]}
+    hornet="oh"
+    punkter={pPoang}
+    referenser={refPoang}
+  />
+  <Spridning
+    portfolj={portfolj}
+    vagdNamn={vagdNamn}
+    gruppnamn={gruppnamn}
+    rubrik="Riktkursens uppsida speglar kursfallet"
+    las={`En varning snarare än en signal: analytikernas uppsida är störst där kursen fallit mest, eftersom riktkurserna inte följer med. Hög uppsida mot riktkurs säger alltså mest att aktien gått ned.${samband(pRikt)}`}
+    xNamn="Kursutveckling 3 mån"
+    yNamn="Uppsida mot analytikernas riktkurs"
+    xEnhet=" %"
+    yEnhet=" %"
+    xGrans={[-40, 40]}
+    yGrans={[-20, 80]}
+    hornet="ov"
+    hornText="fallit, hög uppsida"
+    punkter={pRikt}
+    referenser={referenser('tr3m', 'uppsida').filter((r) => r.typ === 'fond')}
+  />
+</div>
+<style>
+  .plottar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1.6rem;
+  }
+  /* Graferna i samma rad står i höjd med varandra: varje graf tar tre rader i rutnätet –
+     rubriken med texten, grafen och förklaringen – som delas med grannen (subgrid), så att en längre text bredvid
+     inte skjuter ned den ena grafen. */
+  .plottar > :global(.spridning) {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-content: start;
+    padding-bottom: 1.4rem;
+  }
+  @media (max-width: 760px) {
+    .plottar {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

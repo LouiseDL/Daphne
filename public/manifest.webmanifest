@@ -1,0 +1,41 @@
+{
+  "name": "Daphne",
+  "short_name": "Daphne",
+  "description": "Mitt privata arkiv för noterade aktier",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f1ec",
+  "theme_color": "#1f3d31",
+  "lang": "sv",
+  "icons": [
+    {
+      "src": "/ikon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/ikon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/ikon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Skriv i dagboken",
+      "url": "/dagbok/skriv/"
+    },
+    {
+      "name": "Att göra",
+      "url": "/folj-upp/"
+    },
+    {
+      "name": "Analyslistan",
+      "url": "/analyslista/"
+    }
+  ]
+}

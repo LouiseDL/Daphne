@@ -1,0 +1,868 @@
+---
+// Sedan sist – det jag gjort, kort och bolag för bolag (src/lib/sedansist.ts). Överst raderna I korthet, sedan det
+// som hänt per bolag och läget per bolag. Perioden – 7, 14 eller 30 dagar – väljs i webbläsaren; utan skript visas
+// alla 30. Kommer från Erics sajt (sedan 6 december 2026), där sidan också finns i en delad vy för hans medförvaltare;
+// den delen är tom i mallen (src/lib/sedansist-lens.ts).
+import Base from '../layouts/Base.astro';
+// Anteckningsbokens stilar – sidan ur fliken Portföljsimulering (LENS) visas som i anteckningsboken (.an-text).
+import '../styles/anteckningar.css';
+import { sedanSist, PERIODER, UTAN_BOLAG, type SsHandelse, type SsBolag } from '../lib/sedansist';
+import { kort, kortAr, kortArStockholm } from '../lib/data';
+import { lasrumUrl, LENS_SIMULERING } from '../lib/sedansist-lens';
+const SEDAN_SIST_I_LENS = false;
+const SEDAN_SIST_UTKAST = '';
+// Fondförslaget finns bara på Erics sajt.
+const senasteFondforslag = async (): Promise<any> => null;
+
+interface Props {
+  lage?: 'eric' | 'dgglobal';
+  utkast?: boolean;
+}
+const { lage = 'eric', utkast = false } = Astro.props;
+const dg = lage === 'dgglobal';
+const Ram = Base;
+const s = await sedanSist(dg ? 'dgglobal' : 'eric');
+// Orden: LENS talar om Eric, min sida om mig.
+const W = dg
+  ? {
+      intro: 'Det Eric gjort, i korthet: en rad per bolag med det viktigaste i hans egna ord. Tryck på bolaget eller ett märke för mer.',
+      portfoljen: 'Portföljen',
+      affarer: 'Fonden',
+      ingaAffarer: 'inga affärer, riktkurser eller bedömningar',
+      ny: 'ny riktkurs',
+      laget: 'Vad Eric tror om bolaget just nu, de öppna frågorna och det som skulle ändra bilden – Claudes sammanställning ur det han skrivit och markerat, för fondens innehav och bolagen på analyslistan. Tryck på ett bolag.',
+    }
+  : {
+      intro: 'Det jag gjort, i korthet: en rad per bolag med det viktigaste i mina ord, i alla fonderna. Tryck på bolaget eller ett märke för mer.',
+      portfoljen: 'Portföljen',
+      affarer: 'Portföljerna',
+      ingaAffarer: 'inga affärer, målkurser eller bedömningar',
+      ny: 'ny målkurs',
+      laget: 'Läget i mitt huvud – Claudes sammanställning ur det jag skrivit och markerat, för innehaven i alla fonderna och bolagen på analyslistan. Tryck på ett bolag.',
+    };
+const FARG = { gron: 'gröna', rod: 'röda', gul: 'gula' } as const;
+const FARG_EN = { gron: 'grön', rod: 'röd', gul: 'gul' } as const;
+const dagText = (dag: string) => kort(new Date(`${dag}T00:00:00Z`));
+// Händelser med bara en dag (analyser, affärer, möten) räknas som nya hela den dagen.
+const narText = (h: SsHandelse) => (/T00:00:00\.000Z$/.test(h.nar.toISOString()) ? `${h.dag}T23:59:59Z` : h.nar.toISOString());
+const pct = (x: number) => `${x.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+const stycken = (t: string) => t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+const LANGT = 420;
+const borjan = (t: string) => `${t.replace(/\s+/g, ' ').slice(0, LANGT - 60).replace(/\s+\S*$/, '')} …`;
+
+// Raderna I korthet, en uppsättning per period.
+const alla = s.bolag.flatMap((b) => b.handelser.map((h) => ({ h, b })));
+const unika = (x: string[]) => [...new Set(x)];
+const korthet = PERIODER.map((n) => {
+  const x = alla.filter(({ h }) => h.dag >= s.fran[n]);
+  const namn = (f: (h: SsHandelse) => boolean) => unika(x.filter(({ h }) => f(h)).map(({ b }) => b.namn));
+  const mk = x.filter(({ h }) => h.slag === 'markering');
+  const summa = (k: 'gron' | 'rod' | 'gul') => mk.reduce((a, { h }) => a + (h.antal?.[k] ?? 0), 0);
+  return {
+    n,
+    bolag: new Set(x.map(({ b }) => b.id)).size,
+    lista: [
+      { vad: 'nya', bolag: namn((h) => h.slag === 'lista' && h.del === 'ny') },
+      { vad: 'till Djupanalys', bolag: namn((h) => h.slag === 'lista' && h.del === 'djup') },
+      { vad: 'går vidare', bolag: namn((h) => h.slag === 'lista' && h.del === 'vidare') },
+      { vad: 'avfärdade', bolag: namn((h) => h.slag === 'lista' && h.del === 'avfardad') },
+      { vad: 'investerade', bolag: namn((h) => h.slag === 'lista' && h.del === 'investerad') },
+    ].filter((r) => r.bolag.length),
+    analyser: x.filter(({ h }) => h.slag === 'analys').map(({ h, b }) => ({ namn: b.namn, vad: h.del ?? '', href: h.href })),
+    rapporter: x.filter(({ h }) => h.slag === 'rapport').length,
+    rapportBolag: namn((h) => h.slag === 'rapport'),
+    mk: { gron: summa('gron'), rod: summa('rod'), gul: summa('gul'), texter: mk.length, kommentarer: mk.reduce((a, { h }) => a + h.markeringar.filter((m) => m.kommentar).length, 0) },
+    affarer: x
+      .filter(({ h }) => h.slag === 'affar')
+      .map(({ h, b }) => ({ namn: b.namn, vad: `${h.rubrik.replace(/^(Köp|Sälj) i [^:]+:\s*/, '').split(' – ')[0]}${dg ? '' : ` (${h.del})`}`, href: h.href })),
+    riktkurser: namn((h) => h.slag === 'riktkurs'),
+    bedomningar: namn((h) => h.slag === 'bedomning'),
+    moten: namn((h) => h.slag === 'mote'),
+    ideer: namn((h) => h.slag === 'ide'),
+  };
+});
+const lista = (x: string[], max = 8) => (x.length > max ? `${x.slice(0, max).join(', ')} och ${x.length - max} till` : x.join(', '));
+// Märkena vid namnet: innehaven med vikt (i LENS bara fonden), steget på analyslistan och – bara hos mig – Inte i LENS.
+const marken = (b: Pick<SsBolag, 'innehav' | 'steg' | 'delas' | 'id'>) => [
+  ...b.innehav.map((i) => ({ text: `${i.namn}${i.vikt != null ? ` ${pct(i.vikt)}` : ''}`, klass: 'ss-marke--fond', title: undefined as string | undefined })),
+  ...(b.steg ? [{ text: b.steg, klass: '', title: undefined }] : []),
+  ...(!b.delas && b.id !== UTAN_BOLAG ? [{ text: 'Inte i LENS', klass: 'ss-marke--privat', title: 'Märkt PA – Lars ser inget om bolaget' }] : []),
+];
+// Kortfattat (Eric 6 december 2026: "betydligt mer kortfattat och endast ta med det viktigaste. om man verkligen vill gå
+// in på speficika grejer så är det bätre om kan kan klicka på länker till exempelvis specifika bolag"): en rad per bolag
+// med det som hänt som korta märken och det viktigaste i mina ord – en mening –, och länken till bolaget eller analysen
+// för resten. Bolag där bara en analys skrivits står på en rad sist. En uppsättning per period.
+type Mark = { text: string; href?: string | null; klass?: string; prickar?: { f: 'gron' | 'rod' | 'gul'; n: number }[] };
+type KortRad = { id: string; namn: string; href: string | null; marken: ReturnType<typeof marken>; mark: Mark[]; ord: string | null; lang: string | null; nar: string; vikt: number };
+const LISTSTEG: Record<string, string> = { ny: 'Ny på listan', djup: 'Till Djupanalys', vidare: 'Går vidare', avfardad: 'Avfärdad', investerad: 'Investerad' };
+const MAX_ORD = 170;
+/** Så många rader syns direkt; resten under Fler. */
+const SYNS = 12;
+const enMening = (t: string) => {
+  const r = t.replace(/\s+/g, ' ').trim();
+  return r.length > MAX_ORD ? `${r.slice(0, MAX_ORD - 2).replace(/\s+\S*$/, '')} …` : r;
+};
+const kompakt = PERIODER.map((n) => {
+  const rader: KortRad[] = [];
+  const baraAnalys: { namn: string; href: string | null; vad: string }[] = [];
+  const utanOrd: { namn: string; href: string | null; prickar: { f: 'gron' | 'rod' | 'gul'; n: number }[] }[] = [];
+  for (const b of s.bolag) {
+    const h = b.handelser.filter((x) => x.dag >= s.fran[n]);
+    if (!h.length) continue;
+    if (!h.some((x) => x.slag !== 'analys')) {
+      for (const a of h) baraAnalys.push({ namn: b.namn, href: a.href, vad: a.del ?? '' });
+      continue;
+    }
+    const mark: Mark[] = [];
+    const sett = new Set<string>();
+    const lagg = (m: Mark) => {
+      if (sett.has(m.text)) return;
+      sett.add(m.text);
+      mark.push(m);
+    };
+    const kron = [...h].sort((a, c) => a.nar.getTime() - c.nar.getTime());
+    for (const x of kron) {
+      if (x.slag === 'lista' && x.del && LISTSTEG[x.del]) lagg({ text: LISTSTEG[x.del], href: x.href, klass: x.del === 'avfardad' ? 'ss-m--rod' : 'ss-m--gron' });
+      else if (x.slag === 'ide') lagg({ text: 'Nej till idén', href: x.href, klass: 'ss-m--rod' });
+      else if (x.slag === 'analys') lagg({ text: x.del ?? 'analys', href: x.href });
+      else if (x.slag === 'rapport') lagg({ text: 'Läst rapport', href: x.href });
+      else if (x.slag === 'riktkurs') lagg({ text: x.rubrik.replace(/\s*\(förut[^)]*\)/, '').replace(/^Ny (riktkurs|målkurs): /, `${dg ? 'Riktkurs' : 'Målkurs'} `), href: x.href });
+      else if (x.slag === 'bedomning') lagg({ text: 'Ny bedömning', href: x.href });
+      else if (x.slag === 'affar') lagg({ text: x.rubrik.split(':')[0], href: x.href, klass: x.rubrik.startsWith('Köp') ? 'ss-m--gron' : 'ss-m--rod' });
+      else if (x.slag === 'mote') lagg({ text: 'Möte', href: x.href });
+    }
+    const mk = h.filter((x) => x.slag === 'markering');
+    const summa = { gron: 0, rod: 0, gul: 0 };
+    for (const x of mk) for (const f of ['gron', 'rod', 'gul'] as const) summa[f] += x.antal?.[f] ?? 0;
+    const prickar = (['gron', 'rod', 'gul'] as const).filter((f) => summa[f] > 0).map((f) => ({ f, n: summa[f] }));
+    if (prickar.length) mark.push({ text: 'Markerat', href: mk[0].href, prickar });
+    // Det viktigaste i mina ord: skälet vid det senaste steget, annars en kommentar, annars motiveringen till affären.
+    const senast = [...h].sort((a, c) => c.nar.getTime() - a.nar.getTime());
+    const kalla =
+      senast.find((x) => (x.slag === 'lista' || x.slag === 'ide') && (x.ord || x.falt.length)) ??
+      null;
+    const kommentar = senast.flatMap((x) => x.markeringar).find((m) => m.kommentar && m.avgorande) ?? senast.flatMap((x) => x.markeringar).find((m) => m.kommentar);
+    const affar = senast.find((x) => x.slag === 'affar' && x.ord);
+    const hela = kalla ? (kalla.ord ?? kalla.falt.map((f) => `${f.namn}: ${f.text}`).join(' · ')) : (kommentar?.kommentar ?? affar?.ord ?? null);
+    const ord = hela ? enMening(hela) : null;
+    const antalKommentarer = mk.reduce((a, x) => a + x.markeringar.filter((m) => m.kommentar).length, 0);
+    // Utan egna ord och utan något i portföljen: en rad sist med de andra jag bara läst eller markerat.
+    if (!ord && !h.some((x) => ['affar', 'riktkurs', 'bedomning'].includes(x.slag))) {
+      utanOrd.push({ namn: b.namn, href: b.href ?? mark.find((m) => m.href)?.href ?? null, prickar });
+      continue;
+    }
+    const harSteg = mark.some((m) => m.klass);
+    rader.push({
+      id: b.id,
+      namn: b.namn,
+      href: b.href ?? mark.find((m) => m.href)?.href ?? null,
+      marken: marken(b).filter((m) => !(harSteg && m.text === b.steg)),
+      mark,
+      ord,
+      lang: hela && ord !== hela.replace(/\s+/g, ' ').trim() ? hela : null,
+      nar: senast[0].nar.toISOString(),
+      vikt: (kalla ? 50 : 0) + (h.some((x) => x.slag === 'affar') ? 40 : 0) + antalKommentarer * 8 + summa.gron + summa.rod + mark.length * 3 + b.innehav.length * 5,
+    });
+  }
+  rader.sort((a, c) => c.vikt - a.vikt || a.namn.localeCompare(c.namn, 'sv'));
+  // Samma ord om flera bolag (ett skäl för tre avfärdade): en rad med bolagen.
+  const ihop: (KortRad & { fler: { namn: string; href: string | null }[] })[] = [];
+  for (const r of rader) {
+    const lik = r.ord ? ihop.find((x) => x.ord === r.ord) : undefined;
+    if (lik) lik.fler.push({ namn: r.namn, href: r.href });
+    else ihop.push({ ...r, fler: [] });
+  }
+  return { n, rader: ihop, utanOrd, baraAnalys };
+});
+const ffAntal = (await senasteFondforslag())?.data.forslag ?? [];
+const sim = s.simulering[0] ?? null;
+const ff = await senasteFondforslag();
+const tidigare = s.simulering.slice(1, 6);
+const undanPer = new Map<string, number>();
+for (const u of s.undan) undanPer.set(u.skal, (undanPer.get(u.skal) ?? 0) + 1);
+---
+<Ram titel="Sedan sist" aktiv="sedansist" sokbar={false} innehall={false}>
+  {utkast && (
+    <aside class="ss-utkast sans">
+      <strong>Förhandsvisning – bara du når den här adressen.</strong>{' '}
+      {SEDAN_SIST_I_LENS ? <>Lars ser samma sida under <a href={lasrumUrl.sedansist}>I dag → Sedan sist</a>.</> : 'Lars ser sidan först när du sagt ja; då hamnar den under I dag i LENS meny.'} Allt nedanför strecket är det han får se. Sist på sidan står vad som hålls undan och varför.
+    </aside>
+  )}
+  <div class="ss-topp">
+    <h1>Sedan sist</h1>
+    <div class="ss-period sans" role="group" aria-label="Perioden" data-ss-period data-ss-minne={dg ? 'lens-sedan-sist' : 'sedan-sist'} hidden>
+      {PERIODER.map((n, i) => (
+        <button type="button" data-period={n} data-fran={s.fran[n]} aria-pressed={i === 0 ? 'true' : 'false'}>
+          {n} dagar
+        </button>
+      ))}
+    </div>
+  </div>
+  <p class="meta">{W.intro}</p>
+
+  {(sim || ff) && (
+    <section class="ss-del ss-sim" id="portfoljen">
+      <header class="ss-rubrik"><h2>{W.portfoljen}</h2></header>
+      <dl class="ss-rader">
+        {ff && (
+          <>
+            <dt>Fondförslaget</dt>
+            <dd>
+              <a href={dg ? lasrumUrl.fondforslag : '/fondforslag/'}>{kortAr(ff.data.datum)}</a>
+              <span class="meta">
+                {' '}–{' '}
+                {[
+                  ['ny', 'nya'],
+                  ['oka', 'öka'],
+                  ['minska', 'minska'],
+                  ['salj', 'sälja'],
+                ]
+                  .map(([id, ord]) => [ffAntal.filter((x) => x.riktning === id).length, ord] as const)
+                  .filter(([k]) => k > 0)
+                  .map(([k, ord]) => `${k} ${ord}`)
+                  .join(' · ')}
+              </span>
+            </dd>
+          </>
+        )}
+        {sim && (
+          <>
+            <dt>{dg ? 'Erics anteckning' : 'Min anteckning'}</dt>
+            <dd>
+              <details class="ss-tidigare">
+                <summary class="sans">{sim.titel} <span class="meta">· ändrad {kortArStockholm(sim.andrad)}</span></summary>
+                <div class="an-text ss-sim-text" set:html={sim.html} />
+              </details>
+            </dd>
+          </>
+        )}
+      </dl>
+    </section>
+  )}
+
+  <section class="ss-del" id="korthet">
+    <header class="ss-rubrik"><h2>I korthet</h2></header>
+    {korthet.map((k, i) => (
+      <p class="ss-korthet sans" data-ss-korthet={k.n} hidden={i !== 0}>
+        <b>{k.bolag}</b> bolag ·{' '}
+        {k.lista.length === 0 ? 'inga steg på analyslistan' : k.lista.map((r) => `${r.bolag.length} ${r.vad}`).join(', ')} ·{' '}
+        <a href={dg ? lasrumUrl.analyser : '/analyser/'}>{k.analyser.length} analyser</a> · {k.rapporter} lästa rapporter ·{' '}
+        <span class="ss-prick ss-prick--gron" aria-hidden="true"></span>{k.mk.gron} <span class="ss-prick ss-prick--rod" aria-hidden="true"></span>{k.mk.rod} markeringar, {k.mk.kommentarer} med kommentar
+        {k.affarer.length > 0 && ` · ${k.affarer.length} ${k.affarer.length === 1 ? 'affär' : 'affärer'}`}
+        {k.riktkurser.length > 0 && ` · ${k.riktkurser.length} ${k.riktkurser.length === 1 ? W.ny : W.ny.replace(/^ny (\w+)kurs$/, 'nya $1kurser')}`}
+        {k.moten.length > 0 && ` · ${k.moten.length} ${k.moten.length === 1 ? 'möte' : 'möten'}`}
+      </p>
+    ))}
+  </section>
+
+  <section class="ss-del" id="hant">
+    <header class="ss-rubrik"><h2>Bolagen</h2><span class="meta sans">tryck på ett bolag för mer</span></header>
+    {kompakt.map((k, i) => (
+      <div data-ss-tabell={k.n} hidden={i !== 0}>
+        {k.rader.length === 0 ? <p class="meta">Inget i den valda perioden.</p> : (
+          <ul class="ss-tabell">
+            {k.rader.map((r, j) => (
+              <li class="ss-trad" data-nar={r.nar} data-ss-extra={j >= SYNS ? '' : undefined} hidden={j >= SYNS}>
+                <span class="ss-tnamn">
+                  {r.href ? <a href={r.href}>{r.namn}</a> : r.namn}
+                  {r.fler.map((f) => <>, {f.href ? <a href={f.href}>{f.namn}</a> : f.namn}</>)}
+                  {r.marken.map((m) => <span class:list={['ss-marke', 'sans', m.klass]} title={m.title}>{m.text}</span>)}
+                </span>
+                <span class="ss-tmark sans">
+                  {r.mark.map((m) => {
+                    const inre = (
+                      <>
+                        {m.text}
+                        {m.prickar?.map((p) => <span class="ss-pa"><span class:list={['ss-prick', `ss-prick--${p.f}`]} aria-hidden="true"></span>{p.n}</span>)}
+                      </>
+                    );
+                    return m.href ? <a class:list={['ss-m', m.klass]} href={m.href}>{inre}</a> : <span class:list={['ss-m', m.klass]}>{inre}</span>;
+                  })}
+                </span>
+                <span class="ss-tord" title={r.lang ?? undefined}>{r.ord ?? ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {k.rader.length > SYNS && (
+          <p class="sans ss-fler"><button type="button" class="radknapp radknapp--ljus" data-ss-fler>{k.rader.length - SYNS} bolag till</button></p>
+        )}
+        {k.utanOrd.length > 0 && (
+          <p class="ss-bara sans">
+            <span class="meta">Läst eller markerat, utan egna ord: </span>
+            {k.utanOrd.map((a, j) => <>{j > 0 && <span class="ss-skilj">·</span>}{a.href ? <a href={a.href}>{a.namn}</a> : a.namn}{a.prickar.map((p) => <span class="ss-pa"><span class:list={['ss-prick', `ss-prick--${p.f}`]} aria-hidden="true"></span>{p.n}</span>)}</>)}
+          </p>
+        )}
+        {k.baraAnalys.length > 0 && (
+          <p class="ss-bara sans">
+            <span class="meta">Nya analyser, ännu inte lästa: </span>
+            {k.baraAnalys.map((a, j) => <>{j > 0 && <span class="ss-skilj">·</span>}{a.href ? <a href={a.href}>{a.namn}</a> : a.namn}<span class="meta"> {a.vad}</span></>)}
+          </p>
+        )}
+      </div>
+    ))}
+  </section>
+
+  {utkast && (
+    <section class="ss-del ss-undan" id="undan">
+      <header class="ss-rubrik">
+        <h2>Det här hålls undan</h2>
+        <span class="meta sans">{s.undan.length} rader · syns bara här</span>
+      </header>
+      <details class="meta"><summary class="sans">Vad som hålls undan och varför</summary><p>
+        Dina ord står som du skrev dem eller inte alls. Det som nämner något privat – PA, PA-Mini, dagboken, ett bolag märkt PA, en punkt i en tes som inte delas – eller som du märkt <code>#privat</code> tas inte med; inte heller ord om att äga eller handla i ett bolag du också äger privat. Dagbokens inlägg (tankar, översyner, beslut), sparringen, privata affärer, steget Investerat och markeringar på sidor som inte finns i LENS läses aldrig in som händelser och står därför inte ens här. Läget per bolag är Claudes sammanställning och kan citera en mening du skrivit om bolaget, också i dagboken; ur den tas raderna Senaste beslut och Claudes iakttagelse bort, och resten rensas mening för mening.
+      </p></details>
+      {s.undan.length === 0 ? <p class="meta">Inget hölls undan den här gången.</p> : (
+        <>
+          <p class="sans ss-undan-summa">{[...undanPer].map(([skal, n], i) => <>{i > 0 && ' · '}{n} {skal}</>)}</p>
+          <details>
+            <summary class="sans">Visa raderna</summary>
+            <ul class="ss-undan-lista">
+              {s.undan.map((u) => (
+                <li>
+                  <span class="meta sans">{u.vad}{u.bolag && ` · ${u.bolag}`} – {u.skal}</span>
+                  <span>{u.text}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </section>
+  )}
+
+  <script is:inline>
+    // Perioden väljs här: händelser före periodens första dag döljs, bolag utan synliga händelser likaså, och raderna
+    // I korthet byts. Valet sparas i webbläsaren. Det som kommit till sedan förra besöket får en prick.
+    (function () {
+      var rad = document.querySelector('[data-ss-period]');
+      if (!rad) return;
+      rad.hidden = false;
+      var knappar = [].slice.call(rad.querySelectorAll('button'));
+      // Min sida och LENS-sidan minns var för sig (samma webbplats, olika nycklar).
+      var NYCKEL = rad.dataset.ssMinne || 'lens-sedan-sist';
+      function lasMinne() {
+        try { return JSON.parse(localStorage.getItem(NYCKEL) || '{}') || {}; } catch (e) { return {}; }
+      }
+      function sparaMinne(m) {
+        try { localStorage.setItem(NYCKEL, JSON.stringify(m)); } catch (e) {}
+      }
+      function valj(n) {
+        var knapp = knappar.filter(function (k) { return k.dataset.period === String(n); })[0] || knappar[0];
+        knappar.forEach(function (k) { k.setAttribute('aria-pressed', k === knapp ? 'true' : 'false'); });
+        document.querySelectorAll('[data-ss-korthet]').forEach(function (d) { d.hidden = d.dataset.ssKorthet !== knapp.dataset.period; });
+        document.querySelectorAll('[data-ss-tabell]').forEach(function (d) { d.hidden = d.dataset.ssTabell !== knapp.dataset.period; });
+      }
+      document.querySelectorAll('[data-ss-fler]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.closest('[data-ss-tabell]').querySelectorAll('[data-ss-extra]').forEach(function (li) { li.hidden = false; });
+          b.closest('p').remove();
+        });
+      });
+      var minne = lasMinne();
+      valj(minne.period || knappar[0].dataset.period);
+      knappar.forEach(function (k) {
+        k.addEventListener('click', function () {
+          valj(k.dataset.period);
+          var m = lasMinne();
+          m.period = k.dataset.period;
+          sparaMinne(m);
+        });
+      });
+      // Nytt sedan förra besöket: ett besök räknas som nytt när det gått två timmar sedan det förra.
+      var nu = new Date().toISOString();
+      if (!minne.senast || Date.parse(nu) - Date.parse(minne.senast) > 2 * 3600 * 1000) minne.fore = minne.senast || null;
+      minne.senast = nu;
+      sparaMinne(minne);
+      if (minne.fore) {
+        document.querySelectorAll('[data-nar]').forEach(function (li) {
+          if (li.dataset.nar > minne.fore) li.classList.add('ss-ny');
+        });
+      }
+    })();
+  </script>
+</Ram>
+
+<style>
+  .ss-korthet {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
+  .ss-korthet[hidden],
+  [data-ss-tabell][hidden] {
+    display: none;
+  }
+  .ss-tabell {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+  }
+  .ss-trad {
+    display: grid;
+    grid-template-columns: 13rem 18rem 1fr;
+    gap: 0.15rem 1rem;
+    align-items: baseline;
+    padding: 0.35rem 0 0.35rem 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .ss-trad[hidden] {
+    display: none;
+  }
+  .ss-fler {
+    margin: 0.4rem 0 0;
+  }
+  .ss-trad.ss-ny {
+    box-shadow: inset 3px 0 0 var(--massing);
+  }
+  .ss-tnamn a {
+    font-weight: 600;
+  }
+  .ss-tnamn .ss-marke {
+    margin-left: 0.3rem;
+  }
+  .ss-tmark {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.3rem;
+    font-size: 0.74rem;
+  }
+  .ss-m {
+    padding: 0 0.35rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    color: var(--ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a.ss-m:hover {
+    border-color: var(--green);
+  }
+  .ss-m--gron {
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .ss-m--rod {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .ss-pa {
+    margin-left: 0.3rem;
+  }
+  .ss-tord {
+    color: var(--ink-2);
+  }
+  .ss-tord[title] {
+    cursor: help;
+  }
+  .ss-bara {
+    margin: 0.6rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 760px) {
+    .ss-trad {
+      grid-template-columns: 1fr;
+    }
+  }
+  .ss-utkast {
+    margin: 0 0 1.2rem;
+    padding: 0.6rem 0.9rem;
+    background: #fbf3dc;
+    border: 1px solid #e6d39a;
+    border-bottom: 3px solid var(--massing);
+    border-radius: 6px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  .ss-topp {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .ss-topp h1 {
+    margin-bottom: 0.2rem;
+  }
+  .ss-period {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .ss-period[hidden],
+  .ss-rader[hidden] {
+    display: none;
+  }
+  .ss-period button {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .ss-period button + button {
+    border-left: 1px solid var(--line-strong);
+  }
+  .ss-period button[aria-pressed='true'] {
+    background: var(--gron);
+    color: #fff;
+  }
+  .ss-del {
+    border-top: 2px solid var(--gron);
+    padding: 0.5rem 0 0.9rem;
+    margin-top: 1.1rem;
+  }
+  .ss-rubrik {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .ss-rubrik h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.4rem;
+  }
+  .ss-rubrik .meta {
+    font-size: 0.8rem;
+  }
+  .ss-sim {
+    border-top-color: var(--massing);
+  }
+  .ss-sim-titel {
+    font-size: 1rem;
+    margin: 0.2rem 0 0.3rem;
+  }
+  .ss-sim-text :global(img) {
+    max-width: 100%;
+    height: auto;
+  }
+  .ss-tidigare {
+    margin-top: 0.6rem;
+  }
+  .ss-tidigare summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+  }
+  .ss-tidigare article {
+    margin-top: 0.7rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .ss-tom {
+    margin: 0.2rem 0 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: 6px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .ss-rader {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 0.4rem 0.8rem;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .ss-rader dt {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    padding-top: 0.12rem;
+  }
+  .ss-rader dd {
+    margin: 0;
+  }
+  .ss-skilj {
+    margin: 0 0.4rem;
+    color: var(--line-strong);
+  }
+  .ss-prick {
+    display: inline-block;
+    width: 0.62em;
+    height: 0.62em;
+    border-radius: 50%;
+    margin: 0 0.3em 0 0.1em;
+    vertical-align: 0.02em;
+    background: var(--line-strong);
+  }
+  .ss-prick--gron {
+    background: var(--green);
+  }
+  .ss-prick--rod {
+    background: var(--red);
+  }
+  .ss-prick--gul {
+    background: #d9b23a;
+  }
+  .ss-bolag {
+    border-top: 1px solid var(--line);
+    padding: 0.7rem 0 0.5rem;
+  }
+  .ss-bolag[hidden] {
+    display: none;
+  }
+  .ss-bolag > header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.3rem;
+  }
+  .ss-bolag h3 {
+    font-size: 1.05rem;
+    margin: 0;
+  }
+  .ss-marke {
+    font-size: 0.68rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 3px;
+    background: var(--ground);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .ss-marke--fond {
+    background: rgba(31, 61, 49, 0.1);
+    color: var(--gron);
+  }
+  .ss-marke--privat {
+    background: transparent;
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-3);
+  }
+  .ss-lars {
+    margin: -0.3rem 0 0.4rem;
+    font-size: 0.85rem;
+  }
+  .ss-citat a {
+    color: inherit;
+    text-decoration-color: var(--line-strong);
+  }
+  .ss-handelser {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ss-handelser > li {
+    display: grid;
+    grid-template-columns: 3.6rem 1fr;
+    gap: 0.6rem;
+    padding: 0.28rem 0;
+    position: relative;
+  }
+  .ss-handelser > li[hidden] {
+    display: none;
+  }
+  .ss-handelser > li.ss-ny::before {
+    content: '';
+    position: absolute;
+    left: -0.8rem;
+    top: 0.75rem;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--massing);
+  }
+  .ss-dag {
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    padding-top: 0.15rem;
+    white-space: nowrap;
+  }
+  .ss-vad {
+    min-width: 0;
+  }
+  .ss-vad-rubrik {
+    margin: 0;
+    font-size: 0.93rem;
+    line-height: 1.4;
+  }
+  .ss-tagg {
+    margin-left: 0.4rem;
+    font-size: 0.68rem;
+  }
+  .ss-farger {
+    margin-left: 0.5rem;
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .ss-farger > span + span {
+    margin-left: 0.5rem;
+  }
+  .ss-text {
+    margin: 0.15rem 0 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .ss-ord {
+    margin: 0.3rem 0 0.1rem;
+    padding: 0.05rem 0 0.05rem 0.7rem;
+    border-left: 3px solid var(--massing);
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+  .ss-ord p {
+    margin: 0 0 0.35rem;
+  }
+  .ss-ord p:last-child {
+    margin-bottom: 0;
+  }
+  .ss-ord--lang summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .ss-ord--lang summary::-webkit-details-marker {
+    display: none;
+  }
+  .ss-ord--lang[open] summary .ss-ord-kort {
+    display: none;
+  }
+  .ss-mer {
+    font-size: 0.76rem;
+    color: var(--massing-text);
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+  .ss-ord--lang[open] .ss-mer {
+    display: none;
+  }
+  .ss-falt {
+    display: grid;
+    grid-template-columns: 5.2rem 1fr;
+    gap: 0.15rem 0.6rem;
+    margin: 0.3rem 0 0;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  .ss-falt dt {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    padding-top: 0.14rem;
+  }
+  .ss-falt dd {
+    margin: 0;
+  }
+  .ss-falt--lage {
+    grid-template-columns: 9.5rem 1fr;
+    margin-bottom: 0.5rem;
+  }
+  .ss-kommentarer {
+    list-style: none;
+    margin: 0.35rem 0 0;
+    padding: 0;
+  }
+  .ss-mk {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0 0 0.4rem;
+    padding-left: 0.7rem;
+    border-left: 3px solid #d9b23a;
+  }
+  .ss-mk--gron {
+    border-left-color: var(--green);
+  }
+  .ss-mk--rod {
+    border-left-color: var(--red);
+  }
+  .ss-citat {
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  .ss-avgorande {
+    color: var(--massing-text);
+  }
+  .ss-kommentar {
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+  .ss-lage {
+    border-top: 1px solid var(--line);
+  }
+  .ss-lage summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.4rem 0;
+    cursor: pointer;
+  }
+  .ss-lage-namn {
+    font-weight: 600;
+  }
+  .ss-lage-datum {
+    margin-left: auto;
+    font-size: 0.76rem;
+  }
+  .ss-lage-kropp {
+    padding: 0.1rem 0 0.6rem 1rem;
+  }
+  .ss-lage-kropp :global(em) {
+    font-style: italic;
+  }
+  .ss-undan {
+    border-top-color: var(--massing);
+    background: #fbf8ee;
+    padding: 0.6rem 0.8rem 0.9rem;
+    border-radius: 0 0 6px 6px;
+  }
+  .ss-undan-summa {
+    font-size: 0.86rem;
+  }
+  .ss-undan summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+  }
+  .ss-undan-lista {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    font-size: 0.86rem;
+  }
+  .ss-undan-lista li {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .ss-undan-lista .meta {
+    font-size: 0.74rem;
+  }
+  @media (max-width: 640px) {
+    .ss-rader,
+    .ss-falt--lage {
+      grid-template-columns: 1fr;
+      gap: 0.05rem 0;
+    }
+    .ss-rader dd,
+    .ss-falt--lage dd {
+      margin-bottom: 0.45rem;
+    }
+    .ss-handelser > li {
+      grid-template-columns: 3rem 1fr;
+      gap: 0.4rem;
+    }
+    .ss-lage-kropp {
+      padding-left: 0;
+    }
+  }
+  .ss-ff {
+    margin-bottom: 1.2rem;
+  }
+  .ss-ff-lank {
+    font-size: 0.8rem;
+    font-weight: 400;
+    margin-left: 0.5rem;
+  }
+</style>

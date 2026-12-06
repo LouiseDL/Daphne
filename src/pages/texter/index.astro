@@ -1,0 +1,245 @@
+---
+// Texter: mail till kollegorna och blogginlägg – Claudes utkast (prompter/text.md, texter/ÅÅÅÅ/…) ur det jag sparat på ett
+// tema, besluten och breven – med mitt besked i dagboken (typ text): Skickat eller Publicerat, med den slutliga versionen
+// när jag ändrat något, Skickas inte, eller tillbaka till utkast. Senast först; filter på läget och slaget. Utkasten är
+// kön Texter på Att göra (src/lib/koer.ts). Det jag sparat på en texts sida efter bygget gäller i den här webbläsaren
+// tills sajten byggts om (noterat-texter).
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import { texter, STATUS_NAMN, SLAG_NAMN, type Status } from '../../lib/texter';
+import { temaUrl } from '../../lib/sparat';
+import { data, kortAr, kortArStockholm } from '../../lib/data';
+import { bolagskandidater } from '../../lib/markeringar';
+import { bolagsidor } from '../../lib/bolagsbild';
+
+const alla = await texter();
+const kandidater = await bolagskandidater();
+const namnFor = new Map(kandidater.map((k) => [k.id, k.namn]));
+const bolagNamn = (id: string) => namnFor.get(id) ?? id;
+const sidor = new Set(await bolagsidor());
+const PORTFOLJ: Record<string, string> = Object.fromEntries((await data()).portfoljer.map((p) => [p.id, p.data.namn]));
+const perStatus = (['utkast', 'skickad', 'publicerad', 'struken'] as Status[]).map((s) => [s, alla.filter((t) => t.status === s).length] as const).filter(([, n]) => n > 0);
+const perSlag = (['mail', 'blogg'] as const).map((s) => [s, alla.filter((t) => t.slag === s).length] as const).filter(([, n]) => n > 0);
+const statusKlass = (s: Status) => (s === 'utkast' ? 'tagg--massing' : s === 'struken' ? '' : 'tagg--ljus');
+---
+<Base titel="Texter" aktiv="texter">
+  <h1>Texter</h1>
+  <p class="meta tx-ingress">
+    Mail till kollegorna och blogginlägg – Claudes utkast ur det jag sparat på ett tema, besluten och breven. Jag skickar eller publicerar själv och
+    trycker <strong>Skickat</strong> eller <strong>Publicerat</strong> på textens sida, gärna med den version jag skickade.
+  </p>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+      Be om en text i chatten: <em>”skriv ett mail till kollegorna om …”</em> eller <em>”skriv ett blogginlägg om …”</em> – ett tema
+      på <a href="/sparat/">Sparat</a>, en period eller ett par affärer. Claude läser temats tråd, besluten och motiveringarna ur Beslutsloggen och
+      dagboken och briefen för marknaden (<a href="/prompter/text/">prompten</a>), skriver utkastet och sparar det här med underlaget – det sparade,
+      besluten och inläggen texten bygger på –, så att kortet på Sparat visar var materialet använts. Ett blogginlägg är anonymt och handlar bara om
+      mina egna investeringar; fondens affärer står bara i mail till kollegorna.
+    </p>
+    <p>
+      På textens sida kopierar jag texten (med rubriker och fetstil, för mailet), och när den gått iväg trycker jag <strong>Skickat</strong> eller <strong>Publicerat</strong> – med den
+      slutliga versionen inklistrad om jag ändrat något, så att arkivet har det som faktiskt gick ut (mina ord). <strong>Skickas inte</strong> stryker ett utkast, med
+      skälet om jag vill. Beskeden sparas i dagboken (<code>typ: text</code>); det senaste gäller och kan ångras.
+    </p>
+  </SaRaknas>
+
+  {
+    alla.length === 0 ? (
+      <p class="tom">
+        Inga texter än. Be om en i chatten – <em>”skriv ett mail till kollegorna om AI-investeringarna”</em> – eller öppna ett tema
+        på <a href="/sparat/">Sparat</a>, där frågan står färdig att kopiera.
+      </p>
+    ) : (
+      <>
+        <p class="tx-filter sans ej-utskrift" role="group" aria-label="Visa">
+          <button type="button" data-filter="alla" aria-pressed="true">
+            Alla <span class="antal-liten">{alla.length}</span>
+          </button>
+          {perStatus.map(([s, n]) => (
+            <button type="button" data-filter={`status:${s}`} aria-pressed="false">
+              {STATUS_NAMN[s]} <span class="antal-liten">{n}</span>
+            </button>
+          ))}
+          {perSlag.length > 1 &&
+            perSlag.map(([s, n]) => (
+              <button type="button" data-filter={`slag:${s}`} aria-pressed="false">
+                {SLAG_NAMN[s]} <span class="antal-liten">{n}</span>
+              </button>
+            ))}
+        </p>
+        <p class="tx-tomt sans" data-tx-tomt hidden>
+          Inga texter med det här filtret.
+        </p>
+        <ul class="tx-lista">
+          {alla.map((t) => (
+            <li class="tx-post" id={t.id} data-text={t.id} data-status={t.status} data-slag={t.slag}>
+              <p class="tx-topp sans">
+                <span class="tagg">{SLAG_NAMN[t.slag]}</span>
+                <span class:list={['tagg', statusKlass(t.status)]} data-tx-status>
+                  {STATUS_NAMN[t.status]}
+                  {t.nar && t.status !== 'utkast' && ` ${kortArStockholm(t.nar)}`}
+                </span>
+                {t.tema && (
+                  <a class="tagg tagg--ljus tx-tema" href={temaUrl(t.tema)}>
+                    {t.tema}
+                  </a>
+                )}
+                <span class="meta">
+                  {kortAr(t.datum)}
+                  {t.till && ` · till ${t.till}`}
+                  {t.portfoljer.length > 0 && ` · ${t.portfoljer.map((p) => PORTFOLJ[p] ?? p).join(' och ')}`}
+                </span>
+              </p>
+              <h2 class="tx-titel">
+                <a href={t.href}>{t.titel}</a>
+              </h2>
+              {t.ingress && <p class="tx-text">{t.ingress}</p>}
+              {t.bolag.length > 0 && (
+                <p class="tx-bolag sans">
+                  {t.bolag.map((b, i) => (
+                    <>
+                      {i > 0 && ' · '}
+                      {sidor.has(b) ? <a href={`/bolag/${b}/`}>{bolagNamn(b)}</a> : <span>{bolagNamn(b)}</span>}
+                    </>
+                  ))}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</Base>
+
+<script>
+  // Filtret (?visa=status:utkast, ?visa=slag:mail) och beskeden jag sparat efter bygget (noterat-texter, sparade på
+  // textens sida) – de gäller i den här webbläsaren tills sajten byggts om.
+  const NAMN: Record<string, string> = { utkast: 'Utkast', skickad: 'Skickat', publicerad: 'Publicerat', struken: 'Skickas inte' };
+  const KLASS: Record<string, string> = { utkast: 'tagg--massing', skickad: 'tagg--ljus', publicerad: 'tagg--ljus', struken: '' };
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  let lokalt: Record<string, { besked: string; tid: string; nar?: string }> = {};
+  try {
+    lokalt = JSON.parse(localStorage.getItem('noterat-texter') ?? '{}');
+  } catch {
+    /* privat läge */
+  }
+  for (const li of document.querySelectorAll<HTMLElement>('[data-text]')) {
+    const l = lokalt[li.dataset.text!];
+    if (!l || (Date.parse(l.tid) || 0) <= byggd) continue;
+    li.dataset.status = l.besked;
+    const t = li.querySelector<HTMLElement>('[data-tx-status]');
+    if (t) {
+      t.className = `tagg ${KLASS[l.besked] ?? ''}`.trim();
+      t.textContent = `${NAMN[l.besked] ?? l.besked}${l.besked !== 'utkast' && l.nar ? ` ${l.nar}` : ''}`;
+    }
+  }
+  const knappar = document.querySelectorAll<HTMLButtonElement>('.tx-filter button[data-filter]');
+  const tomt = document.querySelector<HTMLElement>('[data-tx-tomt]');
+  let filter = new URLSearchParams(location.search).get('visa') ?? 'alla';
+  if (![...knappar].some((k) => k.dataset.filter === filter)) filter = 'alla';
+  const visa = () => {
+    const [typ, varde] = filter.split(':');
+    let synliga = 0;
+    for (const li of document.querySelectorAll<HTMLElement>('[data-text]')) {
+      const ok = filter === 'alla' || (typ === 'status' ? li.dataset.status === varde : li.dataset.slag === varde);
+      li.hidden = !ok;
+      if (ok) synliga++;
+    }
+    if (tomt) tomt.hidden = synliga > 0;
+    for (const k of knappar) k.setAttribute('aria-pressed', String(k.dataset.filter === filter));
+    const u = new URL(location.href);
+    if (filter === 'alla') u.searchParams.delete('visa');
+    else u.searchParams.set('visa', filter);
+    history.replaceState(null, '', u);
+  };
+  for (const k of knappar)
+    k.addEventListener('click', () => {
+      filter = k.dataset.filter ?? 'alla';
+      visa();
+    });
+  if (knappar.length) visa();
+</script>
+
+<style>
+  .tx-ingress {
+    max-width: 46rem;
+  }
+  .tx-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0.4rem 0 1rem;
+  }
+  .tx-filter button {
+    font: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .tx-filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    font-size: 0.78rem;
+    opacity: 0.75;
+  }
+  .tx-tomt {
+    padding: 12px 16px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 4px;
+    color: var(--ink-2);
+    font-size: 0.9rem;
+  }
+  .tx-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 46rem;
+  }
+  .tx-post {
+    padding: 12px 0 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tx-topp {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    font-size: 0.8rem;
+  }
+  a.tx-tema {
+    text-decoration: none;
+  }
+  .tx-titel {
+    margin: 6px 0 4px;
+    font-size: 1.12rem;
+    line-height: 1.35;
+  }
+  .tx-titel a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .tx-titel a:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .tx-text {
+    margin: 0 0 4px;
+    color: var(--ink-2);
+  }
+  .tx-bolag {
+    margin: 0;
+    font-size: 0.82rem;
+  }
+</style>

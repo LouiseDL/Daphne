@@ -1,0 +1,121 @@
+# Kursjobbet: data ur Börsdata – eller, utan nyckel, kurserna gratis ur Yahoo Finance och ECB (scripts/kurser_gratis.py) – till repot – stängningskurserna för innehaven i portföljerna i
+# scripts/kurser_borsdata.yaml och OMXSPI (valutorna ur ECB) i kurser/, rapportdatumen i bevakning/rapporter.yaml,
+# utdelningarna i bevakning/utdelningar.yaml och ägarflödet (insynshandel, blankning, återköp) i
+# bevakning/data/agarflode.yaml, årsrapporterna för DCF:n i bevakning/data/arsrapporter.yaml och likviditeten för
+# Portföljsimulering (dagsvolym, börsvärde, veckokurser) i bevakning/data/likviditet.yaml. Första körningen
+# efter ett kvartal sparar också kvartalets vikter för förvaltarbokslutet (bokslut/ÅÅÅÅ-Qn.yaml, scripts/bokslut_vikter.py).
+# Körs vardagar 16.35 (före Kvällsbevakningen), 22.50 för dagens stängning och 05.40 morgonen efter som uppsamling,
+# före morgonbriefen – svensk vintertid; på sommartid en timme senare. Börsdatas nyckel ligger som hemlighet
+# BORSDATA_API_KEY i repots inställningar på GitHub (Settings → Secrets and variables → Actions) – aldrig i repot.
+# Starta för hand under Actions → Kurser → Run workflow: välj handelsdag, kryssa i provkörning för att bara jämföra
+# utan att spara, eller ange ett startdatum för kurshistorik (befintliga kursfiler lämnas orörda).
+name: Kurser
+
+on:
+  schedule:
+    - cron: '35 15 * * 1-5'   # eftermiddagen: ägarflödet före Kvällsbevakningen
+    - cron: '50 21 * * 1-5'   # kvällen: dagens stängning
+    - cron: '40 4 * * 2-6'    # morgonen efter: uppsamling för föregående handelsdag
+  workflow_dispatch:
+    inputs:
+      datum:
+        description: 'Handelsdag (ÅÅÅÅ-MM-DD). Tomt = senaste handelsdagen.'
+        required: false
+        default: ''
+      provkorning:
+        description: 'Provkörning: hämta och jämför med kursfilen, men spara inget.'
+        type: boolean
+        default: false
+      historik_fran:
+        description: 'Kurshistorik från detta datum (ÅÅÅÅ-MM-DD) till handelsdagen. Tomt = ingen historik.'
+        required: false
+        default: ''
+      delar:
+        description: 'Delar: kurser, kalender, agarflode, nyckeltal, arsrapporter, likviditet, bevakningslista, avfardade, ideer (kommaseparerat). Tomt = alla.'
+        required: false
+        default: ''
+      diagnos:
+        description: 'Diagnos (för Claude): sökvägar i Börsdatas API, avdelade med semikolon. Inget sparas.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kurser
+  cancel-in-progress: false
+
+jobs:
+  kurser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyYAML
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pyyaml
+
+      # Börsdata först (hemligheten BORSDATA_API_KEY). Utan nyckeln hämtas kurserna gratis ur Yahoo Finance och ECB
+      # (scripts/kurser_gratis.py, sedan 6 december 2026).
+      - name: Hämta kurser
+        id: kurser
+        working-directory: repo
+        env:
+          BORSDATA_API_KEY: ${{ secrets.BORSDATA_API_KEY }}
+          DATUM: ${{ inputs.datum }}
+          PROVKORNING: ${{ inputs.provkorning }}
+          HISTORIK_FRAN: ${{ inputs.historik_fran }}
+          DELAR: ${{ inputs.delar }}
+          DIAGNOS: ${{ inputs.diagnos }}
+        run: |
+          if [ -n "$BORSDATA_API_KEY" ]; then
+            python3 scripts/kurser_borsdata.py
+          else
+            echo "Ingen Börsdata-nyckel – kurserna hämtas gratis ur Yahoo Finance och ECB."
+            FRAN="${HISTORIK_FRAN}" TILL="${DATUM}" python3 scripts/kurser_gratis.py
+          fi
+
+      # Det Börsdata saknar (Tokyo, Taiwan, Sydkorea, MSCI ACWI) fylls i ur Yahoo Finance – bara poster som saknas,
+      # inget skrivs över. Ett fel här stoppar inte kursjobbet.
+      - name: Komplettera ur Yahoo Finance
+        if: ${{ inputs.provkorning != true && !inputs.diagnos }}
+        continue-on-error: true
+        working-directory: repo
+        env:
+          BORSDATA_API_KEY: ${{ secrets.BORSDATA_API_KEY }}
+        run: |
+          [ -n "$BORSDATA_API_KEY" ] && python3 scripts/kurser_gratis.py || echo "Redan hämtat ur Yahoo Finance."
+
+      # Förvaltarbokslutet: vikterna vid kvartalets slut sparas en gång, första körningen efter kvartalet
+      # (bokslut/ÅÅÅÅ-Qn.yaml) – annars händer inget.
+      - name: Bokslutets vikter
+        if: ${{ inputs.provkorning != true && !inputs.diagnos }}
+        working-directory: repo
+        run: python3 scripts/bokslut_vikter.py
+
+      - name: Kontroll, commit och push
+        if: ${{ inputs.provkorning != true && !inputs.diagnos }}
+        working-directory: repo
+        env:
+          MEDDELANDE: ${{ steps.kurser.outputs.meddelande }}
+        run: |
+          FILER="kurser scripts/kurser_borsdata.yaml bevakning/rapporter.yaml bevakning/utdelningar.yaml bevakning/data bokslut"
+          if [ -z "$(git status --porcelain -- $FILER)" ]; then
+            echo "Inget nytt att spara."
+            exit 0
+          fi
+          python3 scripts/kontroll.py
+          git config user.name "Kursjobbet"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in $FILER; do [ -e "$f" ] && git add -- "$f"; done
+          git commit --quiet -m "${MEDDELANDE:-Kurser}"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 10
+          done
+          echo "::error::Push till main misslyckades."
+          exit 1

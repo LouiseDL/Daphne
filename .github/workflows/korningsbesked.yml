@@ -1,0 +1,55 @@
+# Körningsbesked: för in knapparna på sidan Agenter (Pausa, Starta och modellvalet) i bevakning/korningar.yaml.
+# Workern sparar varje klick som en ny fil i bevakning/besked/ÅÅÅÅ/ (worker/index.js, /api/korning) – den skapar bara
+# nya filer och ändrar aldrig något. Det här arbetsflödet startar när en sådan fil kommit till main och kör
+# scripts/korningsbesked.py, som sätter aktiv, arbetsmodell och modell på körningens rad. De schemalagda uppgifterna
+# läser raden när de startar, så beskedet gäller från nästa körning. Startas också för hand under Actions →
+# Körningsbesked → Run workflow (för in besked som av någon anledning inte förts in).
+name: Körningsbesked
+
+on:
+  push:
+    branches: [main]
+    paths: ['bevakning/besked/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Ett i taget: två klick i rad förs in i ordning.
+concurrency:
+  group: korningsbesked
+  cancel-in-progress: false
+
+jobs:
+  besked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyYAML
+        run: python3 -m pip install --quiet --break-system-packages pyyaml
+
+      - name: För in beskeden, kontroll, commit och push
+        working-directory: repo
+        run: |
+          for i in 1 2 3; do
+            git pull --quiet --rebase origin main
+            git checkout --quiet -- bevakning/korningar.yaml
+            INFORT="$(python3 scripts/korningsbesked.py)"
+            if [ -z "$INFORT" ]; then echo "Alla besked är redan införda."; exit 0; fi
+            echo "$INFORT"
+            python3 scripts/kontroll.py
+            git config user.name "Körningsbesked"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bevakning/korningar.yaml
+            git commit --quiet -m "Körningsbesked: $(echo "$INFORT" | paste -sd ',' - | sed 's/,/, /g') (från sajten)"
+            git push --quiet origin HEAD:main && exit 0
+            git reset --quiet --hard origin/main
+            sleep 5
+          done
+          echo "::error::Push till main misslyckades."
+          exit 1

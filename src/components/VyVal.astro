@@ -1,0 +1,42 @@
+---
+// Raden Totalt · PA · PA-Mini · Globalfond överst på Facit och Skicklighet: varje portfölj är en egen sida
+// (/facit/pa/, /skicklighet/pa-mini/ …) och Totalt räknar alla portföljer med bolaget som en enhet. En portfölj utan
+// affärer i Beslutsloggen än står med, men utan länk. Samma utseende som portföljväljaren under menyn Portfölj.
+interface Props {
+  lankar: { href: string | null; namn: string; aktiv: boolean }[];
+}
+const { lankar } = Astro.props;
+---
+
+<nav class="portfoljval vyval sans" aria-label="Portfölj">
+  {
+    lankar.map((l) =>
+      l.href ? (
+        <a href={l.href} aria-current={l.aktiv ? 'true' : 'false'}>
+          {l.namn}
+        </a>
+      ) : (
+        <span class="tom" title="Inga affärer i Beslutsloggen än">
+          {l.namn}
+        </span>
+      ),
+    )
+  }
+</nav>
+
+<style>
+  .vyval {
+    margin: 0 0 1rem;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  .tom {
+    padding: 1px 10px;
+    border: 1px dashed rgba(85, 65, 42, 0.32);
+    border-radius: 999px;
+    font-size: 0.78rem;
+    color: var(--ink-3, var(--ink-2));
+    opacity: 0.7;
+    white-space: nowrap;
+  }
+</style>

@@ -1,0 +1,13 @@
+---
+// Statusmarkör: en sköld (hexagon) – fylld efter status, alltid med ordet bredvid.
+import { STATUS_NAMN, type Status } from '../lib/data';
+interface Props {
+  status: Status;
+  utanText?: boolean;
+}
+const { status, utanText = false } = Astro.props;
+---
+<span class={`skold skold--${status}`} title={STATUS_NAMN[status]}>
+  <svg viewBox="0 0 16 18" aria-hidden="true"><path d="M8 1.2 14.8 5.1v7.8L8 16.8 1.2 12.9V5.1Z" /></svg>
+  {utanText ? <span class="dold">{STATUS_NAMN[status]}</span> : <span>{STATUS_NAMN[status]}</span>}
+</span>

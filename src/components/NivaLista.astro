@@ -1,0 +1,66 @@
+---
+// Kursnivåerna ur analyserna mot senaste stängningskurs: hur långt kursen har kvar, eller att nivån passerats.
+import { url, kort } from '../lib/data';
+import PunktRef from './PunktRef.astro';
+import { procent, kursText, nivaText, nivaMarke, type NivaLage } from '../lib/kurser';
+interface Props {
+  nivaer: NivaLage[];
+  /** Visa bolagets namn (på Följ upp); på bolagets och tesens sida behövs det inte. */
+  bolagNamn?: (id: string) => string;
+}
+const { nivaer, bolagNamn } = Astro.props;
+---
+{
+  nivaer.length > 0 && (
+    <div class="tabell-ram">
+      <table class="tabell nivatabell">
+        <thead>
+          <tr>
+            {bolagNamn && <th>Bolag</th>}
+            <th>Nivå</th>
+            <th class="num">Nivån</th>
+            <th class="num">Senast</th>
+            <th class="num">Kvar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {nivaer.map((n) => (
+            <tr>
+              {bolagNamn && (
+                <td>
+                  <a href={n.niva.data.tes ? url.tes(n.niva.data.tes) : url.bolag(n.niva.data.bolag)}>{bolagNamn(n.niva.data.bolag)}</a>
+                </td>
+              )}
+              <td>
+                {n.niva.data.namn}
+                {n.niva.data.punkt && n.niva.data.tes && (
+                  <>
+                    {' · '}
+                    <PunktRef id={n.niva.data.punkt} />
+                  </>
+                )}
+                <span class="meta niva-typ">{n.niva.data.typ === 'handling' ? ' · min plan säger vad jag gör' : ' · värdeankare'}</span>
+              </td>
+              <td class="num siffra">{nivaText(n.niva)}</td>
+              <td class="num siffra">
+                {kursText(n.kurs)} <span class="meta">{kort(n.fil.data.datum)}</span>
+              </td>
+              <td class="num siffra">
+                {nivaMarke(n) ? <span class={`tagg ${nivaMarke(n)!.klass}`}>{nivaMarke(n)!.text}</span> : procent(n.kvar)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+<style>
+  .nivatabell td:nth-child(1) {
+    min-width: 9rem;
+  }
+  .niva-typ {
+    font-size: 0.78rem;
+  }
+</style>

@@ -1,0 +1,11 @@
+---
+// Alla analyser (sedan 13 november 2026): en lista över allt som skrivits om ett bolag inför ett beslut – förstudierna,
+// djupdykningarna, mina analyser i Analysdatabanken, mina egna analyser ur Drive och AI-analyserna – senaste först, med
+// filter på typ och en sökruta på bolag. Sidan bara visar: varje typ har kvar sin egen sida (delarna i raden under
+// menyn) med kön, slutsatserna, banken, nejen och tratten, och inget räknas här som inte räknas där.
+import Base from '../layouts/Base.astro';
+import AllaAnalyser from '../components/AllaAnalyser.astro';
+---
+<Base titel="Analyser" aktiv="allaanalyser" bred innehall={false}>
+  <AllaAnalyser lage="eric" />
+</Base>

@@ -1,0 +1,32 @@
+# Reglerna för sidan Möjligheter (/mojligheter/) – Möjlighetstavlan.
+#
+# Tavlan rangordnar innehaven (och bolag på analyslistan och sålda innehav som har en kurs och en målkurs) efter
+# omvärderingen, och visar förväntad avkastning per år de kommande åren som två delar (sedan 19 november 2026):
+#   avkastningskravet – kravet på eget kapital ur WACC: det värdet växer med när kursen redan står på värdet;
+#   omvärdering       – att kursen går mot värdet per aktie i dag (målkursen), utslaget på horisonten.
+# Förväntad avkastning per år = (1 + kravet) × (värdet / kursen)^(1 / horisont) − 1; omvärderingen = den minus kravet.
+# Samma uppdelning som risk/reward-grafen i förstudierna och djupdykningarna. Inga sannolikheter: siffrorna är mina
+# basfall. Allt räknas vid bygget ur målkurserna, kurserna, nyckeltalen och Portföljkonstruktion.
+# "ändra reglerna för möjlighetstavlan: …" → ändra här, kontrollen, commit och push.
+
+# Horisonten i år som omvärderingen slås ut på.
+horisont: 5
+
+# WACC i procent. Kravet på eget kapital = (WACC − D/V × låneräntan × (1 − skatten)) / (1 − D/V), där
+# D/V = nettoskulden / (börsvärdet + nettoskulden) ur nyckeltalen (bevakning/data/nyckeltal.yaml) – samma formel som DCF:n.
+# En nettokassa ger ett krav under WACC, en nettoskuld ett över.
+wacc: 8
+laneranta: 5
+skatt: 22
+
+# Kravet på eget kapital när D/V saknas (bolag utan nyckeltal, t.ex. på analyslistan) eller ligger utanför gränserna –
+# banker, fastighets- och investmentbolag, där skulden är rörelsen och WACC inte säger något.
+krav_direkt: 8
+dv_granser: [-0.5, 0.6]
+
+# Kravet satt för ett visst bolag, i procent: t.ex. balder: 9.
+krav_bolag: {}
+
+# Vad målkursen betyder: idag = värdet per aktie i dag (som mina DCF-värden), om-ett-ar = värdet om ett år
+# (som en vanlig riktkurs – då räknas den tillbaka ett år med kravet).
+malkursen: idag

@@ -1,0 +1,697 @@
+---
+// Rutan Sätt målkurs: en knapp som öppnar en liten ruta där jag skriver målkursen (riktkursen) för ett bolag – utan
+// översyn och utan DCF – och frivilligt hur jag satt den (multipel, konsensus, summan av delarna, eget omdöme), ett
+// spann (ett lågt och ett högt fall) och en kommentar. Spara skickar den till dagboken som ett inlägg av typen malkurs
+// (Workern, POST /api/dagbok); den blir bolagets målkurs överallt där målkursen räknas (src/lib/oversyn.ts,
+// allaMalkurser) när sajten byggts om, några minuter senare.
+//
+// Tills dess visar sidan den nya målkursen direkt: det jag sparat efter bygget står i webbläsaren (noterat-malkurs) och
+// ritas in i elementen som visar målkursen för bolaget – på alla sidor, tills sajten byggts om:
+//   data-mk-visa="mal"    data-mk-bolag="<id>"  målkursen ("165 kr")
+//   data-mk-visa="upp"    data-mk-bolag="<id>"  uppsidan mot kursen i data-mk-kurs och data-mk-kursvaluta
+//                                               (data-mk-form="lang" skriver "+16,0 % uppsida")
+//   data-mk-visa="spann"  data-mk-bolag="<id>"  spannet ("spann 140–190 kr")
+//   data-mk-visa="kalla"  data-mk-bolag="<id>"  var den kommer ifrån ("satt i dag, multipel")
+//   data-mk-visa="visa"   data-mk-bolag="<id>"  dold tills en målkurs finns (raden med målkursen, när den saknades)
+//   data-mk-visa="dold"   data-mk-bolag="<id>"  döljs när en målkurs sparats ("Ingen målkurs ännu.")
+//   data-mk-rad="<id>"                          raden får klassen mk-rad--satt (listan Målkurser på Att göra)
+// och kvittensen malkurs:<id> i noterat-klart döljer raden i listan Målkurser vid nästa sidladdning (Base.astro).
+// Knappen finns på bolagssidan, Innehav, Att göra (översynerna och listan Målkurser), Möjligheter och Alla bolag.
+interface Props {
+  /** Bolagets id. */
+  bolag: string;
+  namn: string;
+  /** Senaste kursen – uppsidan medan jag skriver, och valutan rutan föreslår. */
+  kurs?: { kurs: number; valuta: string } | null;
+  /** Målkursen som gäller nu (förifylls), med spannet och sättet när den satts direkt. */
+  malkurs?: { kurs: number; valuta: string; lag?: number | null; hog?: number | null; metod?: string | null } | null;
+  /** Knappens utseende: ikon (en penna efter talet, i tabeller), lank (text som en länk) eller knapp (radknapp). */
+  stil?: 'ikon' | 'lank' | 'knapp';
+  /** Texten på en lank eller knapp; standard "Sätt målkurs", eller "Ändra" när det finns en. */
+  text?: string;
+  /** Skrivsidans översyn för bolaget – rutan länkar dit för den som vill skriva en hel översyn i stället. */
+  oversyn?: string;
+}
+const { bolag, namn, kurs = null, malkurs = null, stil = 'ikon', text, oversyn } = Astro.props;
+const knapptext = text ?? (malkurs ? 'Ändra målkurs' : 'Sätt målkurs');
+const tal = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? undefined : String(x));
+---
+<button
+  type="button"
+  class:list={['mk-knapp', `mk-knapp--${stil}`, 'ej-utskrift', { 'radknapp radknapp--kontur': stil === 'knapp' }]}
+  data-mk-satt={bolag}
+  data-mk-namn={namn}
+  data-mk-kurs={tal(kurs?.kurs)}
+  data-mk-kursvaluta={kurs?.valuta}
+  data-mk-mal={tal(malkurs?.kurs)}
+  data-mk-malvaluta={malkurs?.valuta}
+  data-mk-lag={tal(malkurs?.lag)}
+  data-mk-hog={tal(malkurs?.hog)}
+  data-mk-metod={malkurs?.metod ?? undefined}
+  data-mk-oversyn={oversyn}
+  data-mk-text={stil === 'ikon' ? undefined : text ? undefined : 'auto'}
+  data-ej-markera
+  aria-label={`${malkurs ? 'Ändra' : 'Sätt'} målkursen för ${namn}`}
+  title={`${malkurs ? 'Ändra' : 'Sätt'} målkursen för ${namn} – utan översyn och utan DCF`}
+>
+  {stil === 'ikon' ? <span aria-hidden="true">✎</span> : knapptext}
+</button>
+
+
+<script>
+  // ---------- Talen som på sajten (kurser.ts: tal, kursText, procent) ----------
+  const VALUTA_NAMN: Record<string, string> = { SEK: 'kr', EUR: 'euro', USD: 'dollar', GBP: 'pund', GBX: 'pence', JPY: 'yen', CHF: 'CHF', CAD: 'CAD', BRL: 'real', DKK: 'DKK', NOK: 'NOK' };
+  const VALUTOR = ['SEK', 'EUR', 'USD', 'GBP', 'GBX', 'NOK', 'DKK', 'CHF', 'JPY', 'CAD', 'BRL', 'AUD', 'HKD'];
+  const LAGRING = 'noterat-malkurs';
+  type Mal = { kurs: number; valuta: string; lag?: number; hog?: number; metod?: string; tid: string; dag: string };
+
+  // Samma ord som MALKURS_METOD i src/lib/data.ts (och METOD i Workern).
+  const METODER: Record<string, string> = { multipel: 'Multipel', konsensus: 'Analytikernas konsensus', delar: 'Summan av delarna', omdome: 'Eget omdöme' };
+  const metoder = () => METODER;
+  const tal = (x: number) => {
+    const heltal = Number.isInteger(x);
+    const stort = Math.abs(x) >= 1000;
+    const min = stort || heltal ? 0 : 2;
+    const max = stort || heltal ? 0 : 3;
+    return new Intl.NumberFormat('sv-SE', { minimumFractionDigits: min, maximumFractionDigits: max }).format(x).replace('-', '−');
+  };
+  const kursText = (kurs: number, valuta: string) => `${tal(kurs)} ${VALUTA_NAMN[valuta] ?? valuta}`;
+  const procent = (x: number, dec = 1) => {
+    const v = Math.round(x * 100 * 10 ** dec) / 10 ** dec;
+    const s = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Math.abs(v));
+    return `${v > 0 ? '+' : v < 0 ? '−' : ''}${s} %`;
+  };
+  const tecken = (x: number) => (Math.abs(x) < 0.0005 ? '' : x > 0 ? 'pos' : 'neg');
+  /** "1 210,5", "182.50", "182,50" → tal; tomt → null; annat → NaN. */
+  const lasTal = (s: string): number | null => {
+    const t = s.replace(/[\s ]/g, '').replace(',', '.').replace('−', '-');
+    if (!t) return null;
+    return Number(t);
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const las = (nyckel: string): Record<string, any> => {
+    try {
+      return JSON.parse(localStorage.getItem(nyckel) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const spara = (nyckel: string, k: Record<string, any>, tid: (v: any) => string) => {
+    try {
+      const poster = Object.entries(k)
+        .sort((a, b) => tid(b[1]).localeCompare(tid(a[1])))
+        .slice(0, 400);
+      localStorage.setItem(nyckel, JSON.stringify(Object.fromEntries(poster)));
+    } catch {
+      /* privat läge: målkursen syns ändå när sajten byggts om */
+    }
+  };
+  const spannText = (m: { lag?: number; hog?: number; valuta: string }) =>
+    m.lag != null && m.hog != null
+      ? `spann ${tal(m.lag)}–${kursText(m.hog, m.valuta)}`
+      : m.lag != null
+        ? `lågt fall ${kursText(m.lag, m.valuta)}`
+        : m.hog != null
+          ? `högt fall ${kursText(m.hog, m.valuta)}`
+          : '';
+  const alla = (sel: string, id: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => (el.dataset.mkBolag ?? el.dataset.mkSatt ?? el.dataset.mkRad) === id);
+
+  // ---------- Den nya målkursen på sidan ----------
+  function rita(id: string, m: Mal) {
+    const metod = m.metod ? (metoder()[m.metod] ?? m.metod).toLowerCase() : '';
+    for (const el of alla('[data-mk-visa]', id)) {
+      const vad = el.dataset.mkVisa;
+      if (vad === 'visa') {
+        el.hidden = false;
+        continue;
+      }
+      if (vad === 'dold') {
+        el.hidden = true;
+        continue;
+      }
+      el.classList.add('mk-ny');
+      el.title = 'Satt i dag – syns överallt när sajten byggts om, om några minuter';
+      if (vad === 'mal') {
+        el.textContent = kursText(m.kurs, m.valuta);
+        el.classList.remove('meta');
+        el.classList.add('siffra');
+      } else if (vad === 'upp') {
+        const k = Number(el.dataset.mkKurs);
+        const kv = el.dataset.mkKursvaluta;
+        const s = document.createElement('span');
+        if (k > 0 && kv === m.valuta) {
+          const x = m.kurs / k - 1;
+          s.className = `siffra ${tecken(x)}`.trim();
+          s.textContent = el.dataset.mkForm === 'lang' ? `${procent(x)} ${x < 0 ? 'nedsida' : 'uppsida'}` : procent(x);
+        } else {
+          s.className = 'meta';
+          s.textContent = kv && kv !== m.valuta ? 'i annan valuta' : '–';
+        }
+        el.replaceChildren(s);
+      } else if (vad === 'spann') {
+        el.textContent = spannText(m);
+        el.hidden = !el.textContent;
+      } else if (vad === 'kalla') {
+        el.textContent = `satt i dag${metod ? `, ${metod}` : ''}`;
+      }
+    }
+    for (const el of alla('[data-mk-satt]', id)) {
+      el.dataset.mkMal = String(m.kurs);
+      el.dataset.mkMalvaluta = m.valuta;
+      el.dataset.mkLag = m.lag != null ? String(m.lag) : '';
+      el.dataset.mkHog = m.hog != null ? String(m.hog) : '';
+      el.dataset.mkMetod = m.metod ?? '';
+      if (el.dataset.mkText === 'auto') el.textContent = 'Ändra målkurs';
+      el.setAttribute('aria-label', `Ändra målkursen för ${el.dataset.mkNamn}`);
+    }
+    for (const el of alla('[data-mk-rad]', id)) el.classList.add('mk-rad--satt');
+  }
+
+  // Det jag sparat efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+  const lokalt = las(LAGRING) as Record<string, Mal>;
+  for (const [id, m] of Object.entries(lokalt)) if ((Date.parse(m.tid) || 0) > byggd) rita(id, m);
+
+  // ---------- Rutan ----------
+  let vy: HTMLDialogElement | null = null;
+  let aktuell: HTMLElement | null = null;
+
+  function bygg(): HTMLDialogElement {
+    const d = document.createElement('dialog');
+    d.className = 'mk-vy';
+    d.setAttribute('aria-labelledby', 'mk-rubrik');
+    const knappar = Object.entries(metoder())
+      .map(([k, v]) => `<label class="mk-chip"><input type="radio" name="metod" value="${k}"><span>${v}</span></label>`)
+      .join('');
+    d.innerHTML = `
+      <form class="mk-form" method="dialog" novalidate>
+        <p class="mk-rad1"><span class="mk-etikett">Målkurs</span> <span id="mk-rubrik" class="mk-namn"></span></p>
+        <p class="mk-nu meta"></p>
+        <div class="mk-huvudrad">
+          <label class="mk-falt mk-falt--stor"><span>Målkurs</span><input name="malkurs" inputmode="decimal" autocomplete="off" required></label>
+          <label class="mk-falt mk-falt--valuta"><span>Valuta</span><select name="valuta"></select></label>
+          <output class="mk-upp" name="upp" aria-live="polite"></output>
+        </div>
+        <fieldset class="mk-metoder">
+          <legend>Hur den är satt <span class="meta">– frivilligt</span></legend>
+          ${knappar}
+        </fieldset>
+        <fieldset class="mk-spann">
+          <legend>Spann <span class="meta">– frivilligt, i samma valuta</span></legend>
+          <label class="mk-falt"><span>Lågt fall</span><input name="malkurs_lag" inputmode="decimal" autocomplete="off"></label>
+          <label class="mk-falt"><span>Högt fall</span><input name="malkurs_hog" inputmode="decimal" autocomplete="off"></label>
+          <output class="mk-spannupp" name="spannupp" aria-live="polite"></output>
+        </fieldset>
+        <label class="mk-falt mk-kommentar"><span>Kommentar <span class="meta">– frivilligt, mina ord i dagboken</span></span><input name="text" autocomplete="off" maxlength="600" placeholder="t.ex. 18 × vinsten 2027"></label>
+        <p class="mk-fel" role="alert" hidden></p>
+        <div class="mk-fot">
+          <a class="mk-oversyn" href="#">Skriv en hel översyn i stället</a>
+          <span class="mk-knappar">
+            <button type="button" class="mk-avbryt">Avbryt</button>
+            <button type="submit" class="mk-spara">Spara</button>
+          </span>
+        </div>
+      </form>`;
+    document.body.append(d);
+    const form = d.querySelector('form')!;
+    form.addEventListener('input', () => rakna());
+    form.addEventListener('change', () => rakna());
+    // Ett tryck på en vald metod tar bort valet – den är frivillig.
+    for (const r of form.querySelectorAll<HTMLInputElement>('input[name="metod"]')) {
+      r.addEventListener('click', () => {
+        if (r.dataset.vald === '1') {
+          r.checked = false;
+          r.dataset.vald = '';
+        } else {
+          for (const x of form.querySelectorAll<HTMLInputElement>('input[name="metod"]')) x.dataset.vald = '';
+          r.dataset.vald = '1';
+        }
+      });
+    }
+    d.querySelector('.mk-avbryt')!.addEventListener('click', () => d.close());
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      skicka();
+    });
+    return d;
+  }
+
+  function falt(namn: string) {
+    return vy!.querySelector<HTMLInputElement>(`[name="${namn}"]`)!;
+  }
+
+  /** Uppsidan till målkursen och spannet medan jag skriver. */
+  function rakna() {
+    const knapp = aktuell!;
+    const k = Number(knapp.dataset.mkKurs);
+    const kv = knapp.dataset.mkKursvaluta ?? '';
+    const valuta = (vy!.querySelector<HTMLSelectElement>('[name="valuta"]')!).value;
+    const sammaValuta = k > 0 && kv === valuta;
+    const mal = lasTal(falt('malkurs').value);
+    const upp = vy!.querySelector<HTMLOutputElement>('.mk-upp')!;
+    if (mal != null && Number.isFinite(mal) && mal > 0 && sammaValuta) {
+      const x = mal / k - 1;
+      upp.className = `mk-upp siffra ${tecken(x)}`;
+      upp.textContent = `${procent(x)} ${x < 0 ? 'nedsida' : 'uppsida'}`;
+    } else {
+      upp.className = 'mk-upp meta';
+      upp.textContent = k > 0 && kv && kv !== valuta ? `kursen är i ${kv}` : '';
+    }
+    const lag = lasTal(falt('malkurs_lag').value);
+    const hog = lasTal(falt('malkurs_hog').value);
+    const su = vy!.querySelector<HTMLOutputElement>('.mk-spannupp')!;
+    const delar: string[] = [];
+    if (sammaValuta && lag != null && lag > 0) delar.push(`lågt ${procent(lag / k - 1, 0)}`);
+    if (sammaValuta && hog != null && hog > 0) delar.push(`högt ${procent(hog / k - 1, 0)}`);
+    // Hur mycket det finns uppåt mot nedåt, när kursen ligger mellan fallen.
+    if (sammaValuta && lag != null && hog != null && lag > 0 && hog > k && lag < k) {
+      const kvot = (hog - k) / (k - lag);
+      delar.push(`${kvot.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} gånger så mycket upp som ned`);
+    }
+    su.textContent = delar.join(' · ');
+  }
+
+  function oppna(knapp: HTMLElement) {
+    aktuell = knapp;
+    vy ??= bygg();
+    const namn = knapp.dataset.mkNamn ?? knapp.dataset.mkSatt!;
+    vy.querySelector('.mk-namn')!.textContent = namn;
+    const k = Number(knapp.dataset.mkKurs);
+    const kv = knapp.dataset.mkKursvaluta ?? '';
+    const mal = Number(knapp.dataset.mkMal);
+    const mv = knapp.dataset.mkMalvaluta ?? '';
+    const nu: string[] = [];
+    if (k > 0 && kv) nu.push(`Kursen ${kursText(k, kv)}`);
+    nu.push(mal > 0 && mv ? `målkursen nu ${kursText(mal, mv)}${k > 0 && kv === mv ? ` (${procent(mal / k - 1)})` : ''}` : 'ingen målkurs ännu');
+    vy.querySelector('.mk-nu')!.textContent = `${nu.join(' · ')}.`;
+    // Valutan: målkursens, annars kursens, annars kronor – och de vanliga.
+    const sel = vy.querySelector<HTMLSelectElement>('[name="valuta"]')!;
+    const val = mv || kv || 'SEK';
+    sel.replaceChildren(
+      ...[...new Set([val, kv, ...VALUTOR].filter(Boolean))].map((v) => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = v === 'GBX' ? 'GBX (pence)' : v;
+        return o;
+      }),
+    );
+    sel.value = val;
+    const sv = (x: string | undefined) => (x && Number(x) > 0 ? tal(Number(x)).replace(/\s/g, '') : '');
+    falt('malkurs').value = sv(knapp.dataset.mkMal);
+    falt('malkurs_lag').value = sv(knapp.dataset.mkLag);
+    falt('malkurs_hog').value = sv(knapp.dataset.mkHog);
+    falt('text').value = '';
+    for (const r of vy.querySelectorAll<HTMLInputElement>('input[name="metod"]')) {
+      r.checked = r.value === knapp.dataset.mkMetod;
+      r.dataset.vald = r.checked ? '1' : '';
+    }
+    const ov = vy.querySelector<HTMLAnchorElement>('.mk-oversyn')!;
+    ov.hidden = !knapp.dataset.mkOversyn;
+    if (knapp.dataset.mkOversyn) ov.href = knapp.dataset.mkOversyn;
+    const fel = vy.querySelector<HTMLElement>('.mk-fel')!;
+    fel.hidden = true;
+    const spar = vy.querySelector<HTMLButtonElement>('.mk-spara')!;
+    spar.disabled = false;
+    spar.textContent = 'Spara';
+    rakna();
+    vy.showModal();
+    const f = falt('malkurs');
+    f.focus();
+    f.select();
+  }
+
+  async function skicka() {
+    const knapp = aktuell!;
+    const id = knapp.dataset.mkSatt!;
+    const fel = vy!.querySelector<HTMLElement>('.mk-fel')!;
+    const visaFel = (t: string) => {
+      fel.textContent = t;
+      fel.hidden = false;
+    };
+    const mal = lasTal(falt('malkurs').value);
+    const lag = lasTal(falt('malkurs_lag').value);
+    const hog = lasTal(falt('malkurs_hog').value);
+    const valuta = vy!.querySelector<HTMLSelectElement>('[name="valuta"]')!.value;
+    if (mal == null) return visaFel('Skriv målkursen.');
+    if (!Number.isFinite(mal) || mal <= 0) return visaFel('Målkursen ska vara ett tal, till exempel 210 eller 182,50.');
+    if (lag != null && (!Number.isFinite(lag) || lag <= 0)) return visaFel('Det låga fallet ska vara ett tal.');
+    if (hog != null && (!Number.isFinite(hog) || hog <= 0)) return visaFel('Det höga fallet ska vara ett tal.');
+    if (lag != null && lag > mal) return visaFel('Det låga fallet ska ligga under målkursen.');
+    if (hog != null && hog < mal) return visaFel('Det höga fallet ska ligga över målkursen.');
+    const metod = vy!.querySelector<HTMLInputElement>('input[name="metod"]:checked')?.value;
+    const text = falt('text').value.trim();
+    const spar = vy!.querySelector<HTMLButtonElement>('.mk-spara')!;
+    spar.disabled = true;
+    spar.textContent = 'Sparar …';
+    fel.hidden = true;
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'malkurs',
+          datum: idag(),
+          bolag: [id],
+          malkurs: mal,
+          valuta,
+          ...(lag != null ? { malkurs_lag: lag } : {}),
+          ...(hog != null ? { malkurs_hog: hog } : {}),
+          ...(metod ? { metod } : {}),
+          ...(text ? { text } : {}),
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const nu = new Date().toISOString();
+      const m: Mal = { kurs: Math.round(mal * 100) / 100, valuta, tid: nu, dag: idag(), ...(lag != null ? { lag } : {}), ...(hog != null ? { hog } : {}), ...(metod ? { metod } : {}) };
+      const lokal = las(LAGRING);
+      lokal[id] = m;
+      spara(LAGRING, lokal, (v) => v?.tid ?? '');
+      const klart = las('noterat-klart');
+      klart[`malkurs:${id}`] = nu;
+      spara('noterat-klart', klart, (v) => String(v ?? ''));
+      // Skrivsidan förifyller nästa affär i bolaget med den, redan innan sajten byggts om (noterat-malkurser).
+      try {
+        const lista = JSON.parse(localStorage.getItem('noterat-malkurser') ?? '[]');
+        const dag = idag();
+        const MAN = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+        lista.push({ bolagId: id, datum: dag, datumText: `${Number(dag.slice(8, 10))} ${MAN[Number(dag.slice(5, 7)) - 1]} ${dag.slice(0, 4)}`, skriven: nu, kurs: m.kurs, valuta, typ: 'malkurs', inlagg: j.id ?? null });
+        localStorage.setItem('noterat-malkurser', JSON.stringify(lista.slice(-100)));
+      } catch {
+        /* privat läge */
+      }
+      rita(id, m);
+      vy!.close();
+      kvittens(`Målkursen för ${knapp.dataset.mkNamn ?? id} är sparad: ${kursText(m.kurs, valuta)}. Den syns överallt när sajten byggts om, om några minuter.`);
+      knapp.focus();
+    } catch (err) {
+      spar.disabled = false;
+      spar.textContent = 'Spara';
+      visaFel(`Gick inte att spara: ${(err as Error).message}`);
+    }
+  }
+
+  /** En kort rad nederst på skärmen som försvinner av sig själv. */
+  function kvittens(t: string) {
+    let el = document.querySelector<HTMLElement>('.mk-kvittens');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'mk-kvittens sans';
+      el.setAttribute('role', 'status');
+      document.body.append(el);
+    }
+    el.textContent = t;
+    el.classList.add('mk-kvittens--synlig');
+    clearTimeout(Number(el.dataset.timer));
+    el.dataset.timer = String(setTimeout(() => el!.classList.remove('mk-kvittens--synlig'), 6000));
+  }
+
+  document.addEventListener('click', (e) => {
+    const knapp = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mk-satt]') : null;
+    if (!knapp) return;
+    e.preventDefault();
+    oppna(knapp);
+  });
+</script>
+
+<style is:global>
+  .mk-knapp {
+    font: inherit;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--gron);
+  }
+  .mk-knapp--ikon {
+    margin-left: 4px;
+    padding: 0 3px;
+    font-family: var(--sans);
+    font-size: 0.85em;
+    line-height: 1;
+    color: var(--ink-3);
+    border-radius: 4px;
+    vertical-align: baseline;
+  }
+  .mk-knapp--ikon:hover,
+  .mk-knapp--ikon:focus-visible {
+    color: var(--gron);
+    background: var(--ground);
+  }
+  .mk-knapp--lank {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+  }
+  .mk-knapp--lank:hover {
+    text-decoration-color: currentColor;
+  }
+  button.mk-knapp.radknapp {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    padding: 2px 12px;
+  }
+  .mk-ny {
+    background: var(--mark);
+    color: var(--mark-ink);
+    border-radius: 3px;
+    padding: 0 3px;
+  }
+  .mk-rad--satt {
+    opacity: 0.6;
+  }
+
+  /* Rutan */
+  .mk-vy {
+    width: min(31rem, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--gutter));
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 12px 40px rgba(20, 22, 18, 0.25);
+  }
+  .mk-vy::backdrop {
+    background: rgba(20, 22, 18, 0.35);
+  }
+  .mk-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px 14px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+  }
+  .mk-form p {
+    margin: 0;
+  }
+  .mk-rad1 {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .mk-etikett {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .mk-namn {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .mk-nu {
+    margin-top: -6px !important;
+    font-size: 0.84rem;
+  }
+  .mk-huvudrad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .mk-falt {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .mk-falt input,
+  .mk-falt select {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: #fff;
+    min-width: 0;
+  }
+  .mk-falt input:focus,
+  .mk-falt select:focus {
+    outline: 2px solid var(--gron);
+    outline-offset: 0;
+    border-color: var(--gron);
+  }
+  .mk-falt--stor input {
+    width: 8.5rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mk-falt--valuta select {
+    width: 7.5rem;
+  }
+  .mk-upp {
+    padding-bottom: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .mk-metoder,
+  .mk-spann {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 6px 10px;
+  }
+  .mk-metoder legend,
+  .mk-spann legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .mk-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mk-chip span {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    font-size: 0.82rem;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  .mk-chip input:checked + span {
+    background: var(--gron);
+    color: var(--benvit);
+    box-shadow: none;
+  }
+  .mk-chip input:focus-visible + span {
+    outline: 2px solid var(--gron);
+    outline-offset: 2px;
+  }
+  .mk-spann .mk-falt input {
+    width: 6.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .mk-spannupp {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+  .mk-spannupp:empty {
+    display: none;
+  }
+  .mk-kommentar input {
+    width: 100%;
+    font-size: 0.95rem;
+  }
+  .mk-fel {
+    color: var(--red);
+    font-size: 0.86rem;
+  }
+  .mk-fot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .mk-oversyn {
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+  .mk-knappar {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .mk-avbryt,
+  .mk-spara {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 6px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .mk-avbryt {
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+  }
+  .mk-spara {
+    border: 0;
+    background: var(--gron);
+    color: var(--benvit);
+  }
+  .mk-spara:hover {
+    background: var(--gron-mork);
+  }
+  .mk-spara:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  .mk-kvittens {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 60;
+    max-width: min(34rem, calc(100vw - 2 * var(--gutter)));
+    margin: 0;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--gron);
+    color: var(--benvit);
+    font-size: 0.86rem;
+    box-shadow: 0 8px 24px rgba(20, 22, 18, 0.25);
+    transform: translate(-50%, 140%);
+    opacity: 0;
+    transition:
+      transform 0.25s ease,
+      opacity 0.25s ease;
+    pointer-events: none;
+  }
+  .mk-kvittens--synlig {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-kvittens {
+      transition: none;
+    }
+  }
+  @media print {
+    .mk-knapp,
+    .mk-vy,
+    .mk-kvittens {
+      display: none !important;
+    }
+  }
+</style>

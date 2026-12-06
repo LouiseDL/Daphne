@@ -1,0 +1,296 @@
+---
+// Markeringar: alla mina överstrykningar i texterna på sajten – förstudierna, analyserna, briefer och brev och
+// rapportsäsongen – med kommentarerna, per sida och senast ändrad först. Markeringarna görs på sidorna själva
+// (src/lib/markera.ts) och sparas i dagboken (typ markering); den här sidan läser dem vid bygget.
+// På bred skärm står filtret och sidorna i en skena till höger som följer med när man rullar (global.css,
+// .spalter-sida--marginal); på mobilen står filtret överst.
+import Base from '../layouts/Base.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import { markeringar, bolagskandidater, markeringHref, FARG_NAMN, type Farg } from '../lib/markeringar';
+import { kortAr } from '../lib/data';
+
+const sidor = [...(await markeringar()).values()]
+  .filter((s) => s.markeringar.length > 0)
+  .map((s) => ({ ...s, senast: s.markeringar.reduce((m, x) => (x.andrad > m ? x.andrad : m), '') }))
+  .sort((a, b) => b.senast.localeCompare(a.senast));
+const alla = sidor.flatMap((s) => s.markeringar);
+const antal = (f: Farg) => alla.filter((m) => m.farg === f).length;
+const kommenterade = alla.filter((m) => m.kommentar).length;
+const SLAG: [RegExp, string][] = [
+  [/^\/forstudie\//, 'Förstudie'],
+  [/^\/djupdykning\//, 'Djupdykning'],
+  [/^\/analyser\//, 'Analys'],
+  [/^\/ai-analyser\//, 'AI-analys'],
+  [/^\/dag\//, 'Morgonbrief'],
+  [/^\/vecka\//, 'Veckobrev'],
+  [/^\/manad\//, 'Månadsbrev'],
+  [/^\/rapportsasong\//, 'Rapportsäsongen'],
+  [/^\/moten\//, 'Möte'],
+  [/^\/lasvart\//, 'Läsvärt'],
+  [/^\/rapportlasning\//, 'Rapport (PDF)'],
+  [/^\/anteckningar\//, 'Anteckning'],
+];
+const slag = (sida: string) => SLAG.find(([r]) => r.test(sida))?.[1] ?? 'Sida';
+const dag = (iso: string) => kortAr(new Date(iso));
+// Bolagen markeringarna hör till – filtret, och namnet i raden på sidor som inte handlar om ett enda bolag.
+const namnFor = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+const bolagNamn = (id: string) => namnFor.get(id) ?? id;
+const perBolag = new Map<string, number>();
+for (const m of alla) for (const b of m.bolag) perBolag.set(b, (perBolag.get(b) ?? 0) + 1);
+const bolagen = [...perBolag].sort((a, b) => bolagNamn(a[0]).localeCompare(bolagNamn(b[0]), 'sv'));
+const flerBolag = (sida: string) => !/^\/(forstudie|djupdykning|analyser|ai-analyser)\//.test(sida);
+---
+<Base titel="Markeringar" aktiv="markeringar" bred>
+  <h1>Markeringar</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    Mina överstrykningar i texterna – förstudierna, analyserna, briefer och brev och rapportsäsongen – med kommentarerna, och det jag färgat grönt
+    eller rött i mina anteckningar (det ändrar jag i anteckningen). Markera text på en sida
+    så kommer tre färger och <em>Kommentera</em> fram under markeringen; ett tryck på en överstrykning ändrar den. Allt sparas i dagboken, och
+    nya markeringar syns här när sajten byggts om, efter några minuter.
+  </p>
+  </SaRaknas>
+
+  {
+    alla.length === 0 ? (
+      <p class="tom">
+        Inga markeringar ännu. Börja i en <a href="/forstudie/">förstudie</a>.
+      </p>
+    ) : (
+      <div class="spalter">
+        <aside class="spalter-sida spalter-sida--marginal" aria-label="Filter och sidor">
+        <p class="spalt-etikett ej-utskrift">Visa</p>
+        <p class="filter sans ej-utskrift" role="group" aria-label="Visa">
+          <button type="button" data-filter="alla" aria-pressed="true">
+            Alla <span class="antal-liten">{alla.length}</span>
+          </button>
+          {(['gul', 'gron', 'rod'] as Farg[]).filter((f) => antal(f) > 0).map((f) => (
+            <button type="button" data-filter={f} aria-pressed="false">
+              <span class={`prick prick--${f}`} aria-hidden="true" />
+              {FARG_NAMN[f]} <span class="antal-liten">{antal(f)}</span>
+            </button>
+          ))}
+          {kommenterade > 0 && (
+            <button type="button" data-filter="kommentar" aria-pressed="false">
+              Med kommentar <span class="antal-liten">{kommenterade}</span>
+            </button>
+          )}
+          {bolagen.length > 0 && (
+            <label class="bolagsfilter">
+              <span class="bolagsfilter-etikett">Bolag</span>
+              <select data-bolagsfilter aria-label="Visa bara ett bolags markeringar">
+                <option value="">Alla bolag</option>
+                {bolagen.map(([id, n]) => (
+                  <option value={id}>
+                    {bolagNamn(id)} ({n})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </p>
+        <nav class="pa-sidan ej-utskrift" aria-label="På sidan" hidden data-pagefind-ignore data-pa-sidan></nav>
+        </aside>
+        <div class="spalter-huvud">
+        {sidor.map((s) => (
+          <section class="mk-sida">
+            <h2>
+              <span class="mk-slag sans">{slag(s.sida)}</span>
+              <a href={s.sida}>{s.titel.replace(/^(Förstudie|Analys): /, '')}</a>
+            </h2>
+            <p class="meta sans">
+              {s.markeringar.length === 1 ? 'En markering' : `${s.markeringar.length} markeringar`}, senast {dag(s.senast)}
+            </p>
+            <ul class="mk-poster">
+              {s.markeringar.map((m) => (
+                <li class={`mk-p mk-p--${m.farg}`} data-farg={m.farg} data-kommentar={m.kommentar ? '1' : undefined} data-bolag={m.bolag.join(' ') || undefined}>
+                  <span class="mk-p-topp sans">
+                    {FARG_NAMN[m.farg]}
+                    {flerBolag(s.sida) && m.bolag.length > 0 && <span class="mk-p-bolag"> · {m.bolag.map(bolagNamn).join(', ')}</span>}
+                    {m.rubrik && ` · ${m.rubrik}`} · {dag(m.andrad)}
+                  </span>
+                  <a class="mk-p-citat" href={markeringHref(m)}>
+                    ”{m.citat.length > 400 ? `${m.citat.slice(0, 399).trimEnd()}…` : m.citat}”
+                  </a>
+                  {m.kommentar && <span class="mk-p-kommentar sans">{m.kommentar}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        </div>
+      </div>
+    )
+  }
+</Base>
+
+<script>
+  // Filtrera på färg, bara de med kommentar, och på bolag (?bolag=<id> i adressen, så att bolagssidan kan länka hit)
+  // utan att ladda om sidan.
+  const knappar = document.querySelectorAll<HTMLButtonElement>('.filter button');
+  const bolagsval = document.querySelector<HTMLSelectElement>('[data-bolagsfilter]');
+  let farg = 'alla';
+  const visa = () => {
+    const bolag = bolagsval?.value ?? '';
+    for (const li of document.querySelectorAll<HTMLElement>('.mk-p')) {
+      const fargOk = farg === 'kommentar' ? Boolean(li.dataset.kommentar) : farg === 'alla' || li.dataset.farg === farg;
+      const bolagOk = !bolag || (li.dataset.bolag ?? '').split(' ').includes(bolag);
+      li.hidden = !(fargOk && bolagOk);
+    }
+    for (const s of document.querySelectorAll<HTMLElement>('.mk-sida')) {
+      s.hidden = ![...s.querySelectorAll<HTMLElement>('.mk-p')].some((li) => !li.hidden);
+    }
+  };
+  for (const k of knappar) {
+    k.addEventListener('click', () => {
+      farg = k.dataset.filter ?? 'alla';
+      for (const x of knappar) x.setAttribute('aria-pressed', String(x === k));
+      visa();
+    });
+  }
+  if (bolagsval) {
+    const start = new URLSearchParams(location.search).get('bolag') ?? '';
+    if (start && [...bolagsval.options].some((o) => o.value === start)) bolagsval.value = start;
+    bolagsval.addEventListener('change', () => {
+      const u = new URL(location.href);
+      if (bolagsval.value) u.searchParams.set('bolag', bolagsval.value);
+      else u.searchParams.delete('bolag');
+      history.replaceState(null, '', u);
+      visa();
+    });
+    if (bolagsval.value) visa();
+  }
+</script>
+
+<style>
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 0.4rem;
+  }
+  .filter button {
+    font: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    font-size: 0.78rem;
+    opacity: 0.75;
+  }
+  .bolagsfilter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 0.86rem;
+    color: var(--ink-3);
+  }
+  /* I skenan på bred skärm: bolagsvalet på en egen rad under knapparna. */
+  @media screen and (min-width: 1000px) {
+    .bolagsfilter {
+      flex-basis: 100%;
+      margin: 6px 0 0;
+    }
+    .bolagsfilter select {
+      max-width: 100%;
+    }
+  }
+  .bolagsfilter select {
+    font: inherit;
+    font-size: 0.86rem;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+  }
+  .mk-p-bolag {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .prick {
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+  }
+  .prick--gul {
+    background: #f5c518;
+  }
+  .prick--gron {
+    background: #4aa762;
+  }
+  .prick--rod {
+    background: #dc4a3a;
+  }
+  .mk-sida h2 {
+    margin: 0 0 0.1rem;
+  }
+  /* Luft ovanför en sida bara när en synlig sida står ovanför – filtret kan dölja de första. */
+  .mk-sida:not([hidden]) ~ .mk-sida {
+    margin-top: 2.2rem;
+  }
+  .mk-slag {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .mk-sida .meta {
+    margin: 0 0 0.5rem;
+    font-size: 0.82rem;
+  }
+  .mk-poster {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mk-p {
+    display: grid;
+    gap: 3px;
+    padding: 8px 0 8px 14px;
+    border-left: 4px solid var(--line);
+    margin: 0 0 8px;
+  }
+  .mk-p--gul {
+    border-left-color: #f5c518;
+  }
+  .mk-p--gron {
+    border-left-color: #4aa762;
+  }
+  .mk-p--rod {
+    border-left-color: #dc4a3a;
+  }
+  .mk-p-topp {
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .mk-p-citat {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .mk-p-citat:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .mk-p-kommentar {
+    white-space: pre-wrap;
+    font-size: 0.92rem;
+  }
+  .tom {
+    margin-top: 2rem;
+  }
+</style>

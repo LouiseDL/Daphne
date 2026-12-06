@@ -1,0 +1,20 @@
+---
+// /dagbok/vecka/ går till innevarande vecka – för bokmärken och gamla länkar; menyn länkar direkt till veckans sida.
+// Inte Astro.redirect: i en statisk sajt blir den en sida som visar "Redirecting from …" och väntar två sekunder.
+// Här byts adressen direkt (location.replace, så att Bakåt inte hamnar här igen), med meta refresh utan väntan
+// som reserv.
+import { dennaVecka } from '../../../lib/analyslista';
+const mal = `/dagbok/vecka/${dennaVecka()}/`;
+---
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <title>Veckan</title>
+    <meta name="robots" content="noindex" />
+    <script is:inline define:vars={{ mal }}>location.replace(mal + location.hash);</script>
+    <meta http-equiv="refresh" content={`0;url=${mal}`} />
+    <link rel="canonical" href={mal} />
+  </head>
+  <body></body>
+</html>

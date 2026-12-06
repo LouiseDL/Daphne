@@ -1,0 +1,107 @@
+---
+// Ett dokument ur Annat läsvärt: rubrik, utgivare, bolagen (grönt eller rött efter utgivarens syn), rekommendationen,
+// länken till dokumentet i Drive och Claudes sammanfattning. Markeringar fungerar som i förstudierna: en kommenterad
+// markering hamnar under Mina frågor och teser på bolagssidan och hos Sparringpartnern.
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { lasvart, SLAG, lasvartUrl, synPa } from '../../lib/lasvart';
+import { bolagskandidater } from '../../lib/markeringar';
+import { data, url, kortAr, kortArStockholm, klockslag } from '../../lib/data';
+
+export async function getStaticPaths() {
+  return (await lasvart()).map((l) => ({ params: { id: l.id }, props: { l } }));
+}
+const { l } = Astro.props;
+const { Content } = await render(l);
+const namn = new Map((await bolagskandidater()).map((k) => [k.id, k.namn]));
+const pfFor = new Map<string, string[]>();
+for (const i of (await data()).innehav) {
+  if (i.data.salt) continue;
+  pfFor.set(i.data.bolag_id, [...(pfFor.get(i.data.bolag_id) ?? []), i.data.portfolj]);
+}
+const bolag = [...new Set([...l.data.innehav, ...l.data.bolag])];
+const rek = Object.entries(l.data.rekommendation ?? {});
+const harFarger = /class="ton-(pos|neg)"/.test(l.rendered?.html ?? '');
+const lagd = l.data.drive.skapad ? `${kortArStockholm(l.data.drive.skapad)} kl. ${klockslag(l.data.drive.skapad)}` : kortAr(l.data.datum);
+---
+<Base titel={l.data.titel} aktiv="lasvart">
+  <p class="sans tillbaka"><a href="/lasvart/">Annat läsvärt</a></p>
+  <h1>{l.data.titel}</h1>
+  <p class="meta">
+    {SLAG[l.data.slag]}{l.data.utgivare && <>, {l.data.utgivare}</>}{l.data.dokumentdatum && <>, {kortAr(l.data.dokumentdatum)}</>}{l.data.sidor && <>, {l.data.sidor} sidor</>}. Lagd i Drive {lagd}.
+  </p>
+  <p class="lv-oppna sans">
+    <a class="lv-knapp" href={l.data.drive.url}>Öppna dokumentet i Drive ↗</a>
+  </p>
+  {
+    (bolag.length > 0 || rek.length > 0) && (
+      <section class="lv-ruta sans">
+        {bolag.length > 0 && (
+          <p>
+            <strong>Bolagen:</strong>{' '}
+            {bolag.map((b, i) => (
+              <>
+                {i > 0 && ', '}
+                <a href={url.bolag(b)} class={synPa(l, b).klass} title={synPa(l, b).title}>
+                  {namn.get(b) ?? b}
+                </a>
+                {l.data.innehav.includes(b) && (pfFor.get(b) ?? []).map((p) => <> <PortfoljMarke portfolj={p} /></>)}
+              </>
+            ))}
+          </p>
+        )}
+        {rek.map(([b, r]) => (
+          <p>
+            <strong>{namn.get(b) ?? b}:</strong> {r}
+          </p>
+        ))}
+        {l.data.brief && (
+          <p>
+            <strong>För mina innehav:</strong> {l.data.brief}
+          </p>
+        )}
+      </section>
+    )
+  }
+  <Markeringar sida={lasvartUrl(l.id)} titel={`Läsvärt: ${l.data.titel}`} bolag={bolag} />
+  {
+    harFarger && (
+      <p class="meta sans">
+        <span class="ton-pos">Grönt</span> talar för och <span class="ton-neg">rött</span> emot ett av mina innehav (PA, PA-Mini, Globalfond).
+      </p>
+    )
+  }
+  <div class="prosa" data-markera>
+    <Content />
+  </div>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .lv-oppna {
+    margin: 0.6rem 0;
+  }
+  .lv-knapp {
+    display: inline-block;
+    border: 1px solid var(--massing);
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+  .lv-ruta {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 8px 14px;
+    margin: 0.8rem 0 1.2rem;
+    font-size: 0.92rem;
+  }
+  .lv-ruta p {
+    margin: 0.35rem 0;
+  }
+</style>

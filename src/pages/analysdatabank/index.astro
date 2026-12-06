@@ -1,0 +1,442 @@
+---
+// Analysdatabanken (analysdatabank/_om-analysdatabanken.md): mina godkända analyser – steget efter djupanalysen, bara för
+// bolag jag vill investera i – med läget (Ägs, I köpläge, Väntar på pris) och omprövningen; analyserna under arbete
+// (Claudes utkast, mina versioner, granskade); bolagen som väntar på ett utkast; arkivet för nejen (de avfärdade, med
+// kursen då och nu och uppföljningen när kursen rört sig mycket); och tratten – hur många bolag som går vidare i varje
+// steg, hur länge de ligger där, var idéerna kommer ifrån och hur ofta förstudiens förslag stämde med mitt beslut.
+import Base from '../../layouts/Base.astro';
+import { url, kort, kortAr, kortArStockholm } from '../../lib/data';
+import { banken, underArbete, utkastKo, arkivet, tratten, stillastaende, STATUS, STATUS_TAGG, DOM_NAMN, DOM_TAGG, LAGE, LAGE_TAGG, DJUP_DAGAR, KORNING, INRIKTNING, INRIKTNING_TAGG, inriktningAv } from '../../lib/analysdatabank';
+import { bolagsidor } from '../../lib/bolagsbild';
+import { getCollection } from 'astro:content';
+
+const bank = await banken();
+const arbete = await underArbete();
+const allaKo = await utkastKo();
+const ko = allaKo.filter((r) => r.dcf.klar);
+const vantarDcf = allaKo.filter((r) => !r.dcf.klar);
+const nej = await arkivet();
+const tratt = await tratten();
+const still = await stillastaende();
+const sidor = new Set(await bolagsidor());
+const korning = (await getCollection('korningar')).find((k) => k.data.namn === KORNING);
+const aktiv = Boolean(korning && korning.data.aktiv && !korning.data.borttagen);
+const tal = (v: number | null | undefined, dec = 2) => (v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: 0, maximumFractionDigits: dec }));
+const pct = (v: number | null | undefined) => (v == null ? '–' : `${v > 0 ? '+' : ''}${tal(v, 1)} %`);
+const HORISONT: Record<string, string> = { '3m': '3 månader', '6m': '6 månader', '12m': '12 månader' };
+const BED: [string, string][] = [
+  ['ratt-ratt', 'Rätt nej – av rätt skäl'],
+  ['ratt-fel', 'Rätt nej – av fel skäl (tur)'],
+  ['fel-ratt', 'Fel nej – av rätt skäl (otur)'],
+  ['fel-fel', 'Fel nej – av fel skäl'],
+];
+const bolagLank = (id: string) => (sidor.has(id) ? url.bolag(id) : null);
+const maxSteg = Math.max(1, ...tratt.steg.map((s) => s.antal));
+---
+<Base titel="Analysdatabanken" aktiv="analysdatabank">
+  <h1>Analysdatabanken</h1>
+  <p class="ingress">
+    Mina analyser av bolagen jag vill äga – skrivna efter djupanalysen, granskade av Sparringpartnern och godkända av mig. Claude skriver ett utkast när jag dömt
+    Investera; jag skriver om det, låter djävulens advokat granska det, skriver om igen och godkänner med riktkurs, köpintervall, övertygelse och risk/reward.
+    Här står också nejen – de jag avfärdade – så att jag ser de dyra misstagen åt båda hållen.
+  </p>
+
+  <section class="sektion" id="banken">
+    <div class="sektion-huvud">
+      <h2>Banken</h2>
+      <span class="antal">{bank.length} {bank.length === 1 ? 'godkänd analys' : 'godkända analyser'}</span>
+    </div>
+    {bank.length === 0 && <p class="meta">Ingen godkänd analys än. Analyserna under arbete hamnar här när jag godkänner dem.</p>}
+    {
+      bank.length > 0 && (
+        <div class="tabell-ram">
+          <table class="ad-tabell">
+            <thead>
+              <tr>
+                <th>Bolag</th>
+                <th>Läge</th>
+                <th class="siffra">Kurs</th>
+                <th class="siffra">Riktkurs</th>
+                <th class="siffra">Uppsida</th>
+                <th class="siffra">Köpintervall</th>
+                <th class="siffra">Övert. · R/R</th>
+                <th>Godkänd</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bank.map((a) => (
+                <tr data-klar={a.omprova ? `analys:${a.bolag}` : undefined}>
+                  <td class="bolag">
+                    <a href={a.href}>{a.namn}</a>
+                    {a.status !== 'godkand' && <span class="meta liten"> · ny version under arbete</span>}
+                  </td>
+                  <td>
+                    {a.lage && <span class:list={['tagg', LAGE_TAGG[a.lage]]}>{LAGE[a.lage]}</span>}
+                    {a.omprova && <span class="tagg tagg--varning" title={a.omprova}>Ompröva</span>}
+                  </td>
+                  <td class="siffra">{a.kurs ? `${tal(a.kurs.kurs)} ${a.kurs.valuta}` : '–'}</td>
+                  <td class="siffra">{a.riktkurs ? `${tal(a.riktkurs)} ${a.valuta ?? ''}` : '–'}</td>
+                  <td class:list={['siffra', { pos: (a.uppsida ?? 0) > 0, neg: (a.uppsida ?? 0) < 0 }]}>{pct(a.uppsida)}</td>
+                  <td class="siffra">{a.kopLag || a.kopHog ? `${tal(a.kopLag)}–${tal(a.kopHog)}` : '–'}</td>
+                  <td class="siffra">{a.overtygelse ?? '–'} · {a.riskReward ?? '–'}</td>
+                  <td>{a.godkand && kortAr(a.godkand.data.datum)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+    <p class="liten meta">
+      Läget: <strong>Ägs</strong> när bolaget finns i en portfölj, <strong>I köpläge</strong> när kursen är inom eller under köpintervallet, annars <strong>Väntar på pris</strong>. En analys omprövas när den är ett år gammal eller kursen nått riktkursen – skulle jag köpa i dag, till det här priset? En omprövning är en ny version som godkänns på nytt.
+    </p>
+  </section>
+
+  <section class="sektion" id="arbete">
+    <div class="sektion-huvud">
+      <h2>Under arbete</h2>
+      <span class="antal">{arbete.length}</span>
+    </div>
+    {arbete.length === 0 && <p class="meta">Inget utkast väntar på mig.</p>}
+    <ul class="ad-lista sans">
+      {arbete.map((a) => (
+        <li data-klar={`analys:${a.bolag}`}>
+          <a class="ad-namn" href={a.href}>{a.namn}</a> <span class:list={['tagg', STATUS_TAGG[a.status]]}>{STATUS[a.status]}</span>
+          {inriktningAv(a.utkast) && <span class:list={['tagg', INRIKTNING_TAGG[inriktningAv(a.utkast)!]]}>{INRIKTNING[inriktningAv(a.utkast)!]}</span>}
+          {a.granskningar[0]?.data.dom && <span class:list={['tagg', DOM_TAGG[a.granskningar[0].data.dom]]}>{DOM_NAMN[a.granskningar[0].data.dom]}</span>}
+          <span class="meta"> · utkast {kortAr(a.utkast.data.datum)}{a.aktuell.slag === 'version' && ` · min version ${kortArStockholm(a.aktuell.skriven)}`}{a.granskningar.length > 0 && ` · ${a.granskningar.length} ${a.granskningar.length === 1 ? 'granskning' : 'granskningar'}`}</span>
+          <span class="ad-tes">{a.utkast.data.tes}</span>
+        </li>
+      ))}
+    </ul>
+    {
+      ko.length > 0 && (
+        <p class="liten">
+          Väntar på Claudes utkast:{' '}
+          {ko.map((r, i) => (
+            <>
+              {i > 0 && ', '}
+              {r.post.namn} <span class="meta">({r.inriktning === 'salj' ? `säljanalys, avfärdat ${kort(r.dom.data.datum)}` : `dom ${kort(r.dom.data.datum)}`})</span>
+            </>
+          ))}
+          {aktiv ? ` – körningen ${KORNING} skriver ${ko.length === 1 ? 'det' : 'dem'} ${korning?.data.schema ?? ''}.` : ` – skriv "skriv analysutkastet för ${ko[0].post.namn}" i chatten.`}
+        </p>
+      )
+    }
+    {
+      vantarDcf.length > 0 && (
+        <p class="liten">
+          Väntar på min DCF innan Claude skriver utkastet:{' '}
+          {vantarDcf.map((r, i) => (
+            <>
+              {i > 0 && ', '}
+              {r.post.namn} <a href={r.dcf.href}>spara DCF:n →</a>
+            </>
+          ))}
+          {' '}– den omvända DCF:n i utkastet räknas på mina antaganden.
+        </p>
+      )
+    }
+    {
+      still.length > 0 && (
+        <p class="liten ad-varning">
+          Legat i Djupanalys mer än {DJUP_DAGAR} dagar utan dom:{' '}
+          {still.map((s, i) => (
+            <>
+              {i > 0 && ', '}
+              <a href="/analyslista/">{s.x.namn}</a> <span class="meta">({s.dagar} dagar)</span>
+            </>
+          ))}
+          {' '}– avgör: Gå vidare och skriv analysen, Fortsätt med en ny fråga, Avfärda eller tillbaka på listan.
+        </p>
+      )
+    }
+  </section>
+
+  <section class="sektion" id="nejen">
+    <div class="sektion-huvud">
+      <h2>Nejen</h2>
+      <span class="antal">{nej.length} avfärdade · {nej.filter((n) => n.efterDjup).length} efter djupanalys</span>
+    </div>
+    <p class="liten">
+      Bolagen jag sa nej till, med kursen då (stängningen den dag jag sa nej – annars förstudien eller djupdykningen närmast före) och nu i bolagets valuta, och
+      utvecklingen mot index i kronor (OMXSPI för svenska bolag, annars MSCI ACWI) – minus är ett rätt nej. Har bolaget rört sig mer än gränserna för stora
+      utfall mot index efter 3, 6 eller 12 månader följer jag upp nejet: hade jag rätt, och av rätt skäl? Hur nejen gått sammantaget står på
+      <a href="/facit/#nejen">Facit</a>.
+    </p>
+    {
+      nej.length > 0 && (
+        <div class="tabell-ram">
+          <table class="ad-tabell">
+            <thead>
+              <tr>
+                <th>Bolag</th>
+                <th>Avfärdat</th>
+                <th class="siffra">Kurs då</th>
+                <th class="siffra">Nu</th>
+                <th class="siffra">Sedan</th>
+                <th class="siffra">Mot index</th>
+                <th>Väcks om</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {nej.map((n) => (
+                <tr data-klar={n.horisont ? `avfardad:${n.x.id}:${n.horisont}` : undefined}>
+                  <td class="bolag">
+                    {bolagLank(n.x.id) ? <a href={bolagLank(n.x.id)!}>{n.x.namn}</a> : n.x.namn}
+                    {n.efterDjup && <span class="tagg">efter djupanalys</span>}
+                    {n.saljanalys && (
+                      <a class="tagg tagg--varning" href={n.saljanalys.href} title="Säljanalysen jag bad om när jag avfärdade bolaget">
+                        Säljanalys
+                      </a>
+                    )}
+                  </td>
+                  <td>
+                    <a href={url.dagbok(n.avf.id)}>{kortAr(n.x.sedan)}</a>
+                  </td>
+                  <td class="siffra" title={n.da?.kalla}>{n.da ? `${tal(n.da.kurs)} ${n.da.valuta ?? ''}` : '–'}</td>
+                  <td class="siffra">{n.nu ? `${tal(n.nu.kurs)} ${n.nu.valuta}` : '–'}</td>
+                  <td class="siffra">{pct(n.utv)}</td>
+                  <td
+                    class:list={['siffra', { pos: (n.motIndex ?? 0) < 0, neg: (n.motIndex ?? 0) > 0 }]}
+                    title={n.index ? `mot ${n.index}, båda i kronor – minus är ett rätt nej` : undefined}
+                  >
+                    {n.motIndex != null ? `${n.motIndex > 0 ? '+' : ''}${tal(n.motIndex, 1)} pe` : '–'}
+                  </td>
+                  <td class="vaknar">{n.x.vaknar}</td>
+                  <td class="ad-upp">
+                    {n.uppfoljningar.map((u) => (
+                      <a class="tagg" href={url.dagbok(u.id)}>
+                        {u.data.horisont}: {BED.find(([k]) => k === u.data.bedomning)?.[1] ?? 'uppföljt'}
+                      </a>
+                    ))}
+                    {n.horisont && (
+                      <details class="skrivbar" data-upp data-bolag={n.x.id} data-avser={n.avf.id} data-horisont={n.horisont} data-utfall={n.utv ?? ''} data-namn={n.x.namn}>
+                        <summary class="radknapp">Följ upp efter {HORISONT[n.horisont]}</summary>
+                        <select name="bedomning">
+                          {BED.map(([k, v]) => (
+                            <option value={k}>{v}</option>
+                          ))}
+                        </select>
+                        <textarea name="text" rows="2" placeholder="Vad lärde jag mig? – frivilligt" />
+                        <button type="button" class="radknapp" data-upp-spara>Spara</button>
+                        <span class="liten meta" data-upp-status />
+                      </details>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
+
+  <section class="sektion" id="tratten">
+    <div class="sektion-huvud">
+      <h2>Tratten</h2>
+      <span class="antal">hur bolagen går vidare</span>
+    </div>
+    <ol class="ad-tratt sans">
+      {tratt.steg.map((s) => (
+        <li title={s.not}>
+          <span class="ad-tratt-namn">{s.namn}</span>
+          <span class="ad-tratt-stapel" style={`width:${Math.max(2, (s.antal / maxSteg) * 100)}%`} />
+          <span class="ad-tratt-tal">{s.antal}</span>
+        </li>
+      ))}
+    </ol>
+    <p class="liten">
+      Mediantid på listan innan Djupanalys: {tratt.medianListaDjup != null ? `${tratt.medianListaDjup} dagar` : '–'} · i Djupanalys till domen: {tratt.medianDjupDom != null ? `${tratt.medianDjupDom} dagar` : '–'}.
+      Förstudiens förslag mot mitt beslut: {tratt.forstudie.samma} samma, {tratt.forstudie.annat} annat{tratt.forstudie.vantar ? `, ${tratt.forstudie.vantar} utan beslut än` : ''}.
+    </p>
+    {
+      tratt.forstudie.rader.some((r) => r.samma === false) && (
+        <p class="liten meta">
+          Där jag gick emot förstudien:{' '}
+          {tratt.forstudie.rader
+            .filter((r) => r.samma === false)
+            .map((r, i) => (
+              <>
+                {i > 0 && ' · '}
+                {r.namn} ({r.forslag} → {r.beslut})
+              </>
+            ))}
+        </p>
+      )
+    }
+    <h3 class="ad-under">Var idéerna kommer ifrån</h3>
+    <div class="tabell-ram">
+      <table class="ad-tabell">
+        <thead>
+          <tr>
+            <th>Idékälla</th>
+            <th class="siffra">Bolag</th>
+            <th class="siffra">Till Djupanalys</th>
+            <th class="siffra">Godkänd analys</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tratt.kallor.map((k) => (
+            <tr>
+              <td>{k.namn}</td>
+              <td class="siffra">{k.antal}</td>
+              <td class="siffra">{k.djup}</td>
+              <td class="siffra">{k.analys}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="liten meta">Idékällan väljs när ett bolag läggs på analyslistan (sedan 9 november 2026); de äldre är HOLT-screen när skälet var en skärmdump ur HOLT, annars inte angivna.</p>
+  </section>
+
+  <script>
+    // Uppföljningen av ett nej: bedömningen och en frivillig lärdom sparas i dagboken (typ databank, besked uppfoljd).
+    const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    for (const d of document.querySelectorAll<HTMLDetailsElement>('[data-upp]')) {
+      const knapp = d.querySelector<HTMLButtonElement>('[data-upp-spara]')!;
+      const status = d.querySelector<HTMLElement>('[data-upp-status]')!;
+      knapp.addEventListener('click', async () => {
+        knapp.disabled = true;
+        status.textContent = 'Sparar …';
+        try {
+          const text = (d.querySelector('textarea') as HTMLTextAreaElement).value.trim();
+          const utfall = d.dataset.utfall ? Number(d.dataset.utfall) : undefined;
+          const r = await fetch('/api/dagbok', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              typ: 'databank',
+              datum: idag(),
+              bolag: [d.dataset.bolag],
+              avser: d.dataset.avser,
+              besked: 'uppfoljd',
+              horisont: d.dataset.horisont,
+              ...(utfall != null && Number.isFinite(utfall) ? { utfall } : {}),
+              bedomning: (d.querySelector('select') as HTMLSelectElement).value,
+              titel: d.dataset.namn,
+              ...(text ? { text } : {}),
+            }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.fel || `Servern svarade ${r.status}.`);
+          status.textContent = `Sparat kl. ${j.klockslag}.`;
+          try {
+            const k = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}');
+            k[`avfardad:${d.dataset.bolag}:${d.dataset.horisont}`] = new Date().toISOString();
+            localStorage.setItem('noterat-klart', JSON.stringify(k));
+          } catch {
+            /* inget */
+          }
+        } catch (e) {
+          status.textContent = `Gick inte: ${(e as Error).message}`;
+          knapp.disabled = false;
+        }
+      });
+    }
+  </script>
+</Base>
+
+<style>
+  .ingress {
+    max-width: 46rem;
+  }
+  .ad-tabell {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .ad-tabell th,
+  .ad-tabell td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .ad-tabell th {
+    font-weight: 600;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .ad-tabell .siffra {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ad-tabell .pos {
+    color: var(--gron, #2f6b3a);
+  }
+  .ad-tabell .neg {
+    color: var(--rod, #b4462b);
+  }
+  .ad-tabell .bolag .tagg {
+    margin-left: 6px;
+  }
+  .ad-tabell .vaknar {
+    max-width: 18rem;
+    font-size: 0.82rem;
+  }
+  .ad-upp details {
+    margin-top: 4px;
+  }
+  .ad-upp details[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 14rem;
+  }
+  .ad-lista {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .ad-lista li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ad-namn {
+    font-weight: 600;
+  }
+  .ad-tes {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+  }
+  .ad-varning {
+    border-left: 3px solid var(--rod, #b4462b);
+    padding-left: 8px;
+  }
+  .ad-tratt {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 12px;
+  }
+  .ad-tratt li {
+    display: grid;
+    grid-template-columns: 10rem 1fr 3rem;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    font-size: 0.86rem;
+  }
+  .ad-tratt-stapel {
+    height: 12px;
+    background: var(--massing);
+    border-radius: 2px;
+  }
+  .ad-tratt-tal {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .ad-under {
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    margin: 16px 0 6px;
+  }
+</style>

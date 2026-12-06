@@ -1,0 +1,15 @@
+# Kompletteringen av kurshistoriken (scripts/kurser_komplettera.py, körs för hand av
+# .github/workflows/kurshistorik.yml): stängningskurser ur Yahoo Finance för bolag och index som kursjobbet
+#
+# Befintliga kursfiler i kurser/ kompletteras: bara poster som saknas läggs till, inget som redan står i en
+# fil skrivs över, och inga nya filer (dagar) skapas. Källan skrivs till i filens kalla.
+#
+# instrument: bolagets id (samma som bolag_id i Beslutsloggen) → Yahoo-ticker.
+# index: namnet i kursfilens index → Yahoo-ticker och valuta; sparas som "<namn> <VALUTA>" (t.ex.
+#   "Euro Stoxx 50 EUR"), och sajten räknar utvecklingen i kronor med filens valutakurs.
+# fran/till: perioden som kompletteras (kan ändras i arbetsflödet).
+
+fran: 2025-08-01
+till: 2026-07-31
+instrument: {}
+index: {}

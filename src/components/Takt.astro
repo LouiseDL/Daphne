@@ -1,0 +1,169 @@
+---
+// Takten överst på analyslistan: förstudierna och djupanalyserna jag gjort de senaste
+// 30 dagarna mot målen – en mätare per slag, vad som krävs den närmaste veckan för att stå på målet, en ruta per dag
+// och tabellen under. Det som räknas är mina beslut på listan; reglerna står i src/lib/takt.ts.
+import SaRaknas from './SaRaknas.astro';
+import { takten, FONSTER, type Takt } from '../lib/takt';
+import { kort } from '../lib/data';
+
+const rader = await takten();
+const NAMN: Record<Takt['slag'], string> = { forstudie: 'Förstudier', djup: 'Djupanalyser' };
+const st = (n: number) => `${n} st`;
+/** Raden under mätaren: vad som krävs de närmaste sju dagarna för att stå på målet om en vecka. */
+const krav = (t: Takt): string => {
+  const natt = t.antal >= t.mal;
+  const faller = t.fallerBort ? `${t.fallerBort} faller ur fönstret` : 'inget faller ur fönstret';
+  if (natt && !t.behovs) return 'Målet nått – och det håller en vecka till utan nya.';
+  if (natt) return `Målet nått. ${t.behovs} till de närmaste 7 dagarna håller det: ${faller}.`;
+  return `${t.behovs} till de närmaste 7 dagarna når målet: ${t.mal - t.antal} kvar och ${faller}.`;
+};
+const niva = (n: number) => (n >= 4 ? 4 : n);
+---
+<section class="sektion takt" id="takt">
+  <div class="sektion-huvud">
+    <h2>Takten</h2>
+    <span class="antal">de senaste {FONSTER} dagarna, rullande</span>
+  </div>
+  <div class="takt-par">
+    {rader.map((t) => (
+      <div class="takt-ruta">
+        <div class="takt-huvud">
+          <span class="takt-namn">{NAMN[t.slag]}</span>
+          <span class="takt-tal"><strong>{t.antal}</strong> av {t.mal}</span>
+        </div>
+        <div class:list={['takt-matare', t.antal >= t.mal && 'takt-matare--natt']} role="img" aria-label={`${t.antal} av ${t.mal}`}>
+          <span style={`width:${Math.min(100, Math.round((t.antal / t.mal) * 100))}%`} />
+        </div>
+        <p class="takt-krav">{krav(t)}</p>
+        <div class="takt-dagar" aria-hidden="true">
+          {t.dagar.map((d) => (
+            <span
+              class={`takt-dag takt-dag--${niva(d.beslut.length)}`}
+              title={`${kort(d.dag)}: ${d.beslut.length ? d.beslut.map((b) => b.namn).join(', ') : 'inget'}`}
+            />
+          ))}
+        </div>
+        <div class="takt-axel"><span>{kort(t.dagar[0].dag)}</span><span>i dag</span></div>
+      </div>
+    ))}
+  </div>
+  <div class="tabell-ram">
+    <table class="tabell takt-tabell">
+      <thead>
+        <tr><th></th><th class="num">7 dagar</th><th class="num">30 dagar</th><th class="num">Mål</th><th class="num">Mot målet</th><th class="num">Faller bort inom 7 dagar</th></tr>
+      </thead>
+      <tbody>
+        {rader.map((t) => (
+          <tr>
+            <td>{NAMN[t.slag]}</td>
+            <td class="num">{t.sju}</td>
+            <td class="num"><strong>{t.antal}</strong></td>
+            <td class="num">{t.mal}</td>
+            <td class:list={['num', t.antal >= t.mal ? 'takt-plus' : 'takt-minus']}>{t.antal >= t.mal ? `+${t.antal - t.mal}` : `−${t.mal - t.antal}`}</td>
+            <td class="num">{t.fallerBort}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <SaRaknas>
+    <p>
+      Det som räknas är mina beslut, inte det Claude skrivit. En <strong>förstudie</strong> är gjord när jag tar bolaget från listan – till Djupanalys, eller
+      avfärdar det – och det finns en förstudie av bolaget. En <strong>djupanalys</strong> är gjord när jag tar bolaget ur Djupanalys – avfärdar det, dömer Gå
+      vidare eller lägger tillbaka det på listan med egna ord – och det finns en djupdykning från det varvet. Varje förstudie och djupdykning räknas en gång,
+      och Ångra tar bort beslutet. Fönstret är i dag och de {FONSTER - 1} dagarna före; en ruta är en dag, mörkare ju fler beslut ({st(1)}, {st(2)}, {st(3)},
+      4 eller fler) – håll musen över rutan för bolagen. Målen: 25 förstudier och 8 djupanalyser per 30 dagar, omkring 6 och 2 i veckan.
+    </p>
+  </SaRaknas>
+</section>
+
+<style>
+  .takt-par {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1.25rem 2.5rem;
+    margin-bottom: 1rem;
+  }
+  .takt-huvud {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--sans);
+  }
+  .takt-namn {
+    font-weight: 600;
+  }
+  .takt-tal {
+    color: var(--ink-2);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .takt-tal strong {
+    font-family: var(--serif);
+    font-size: 2rem;
+    font-weight: 400;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .takt-matare {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--ground);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .takt-matare span {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--amber-fill);
+  }
+  .takt-matare--natt span {
+    background: var(--green);
+  }
+  .takt-krav {
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    color: var(--ink-2);
+    margin: 0.5rem 0;
+  }
+  .takt-dagar {
+    display: flex;
+    gap: 3px;
+  }
+  .takt-dag {
+    flex: 1;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--ground);
+  }
+  .takt-dag--1 {
+    background: rgba(31, 61, 49, 0.35);
+  }
+  .takt-dag--2 {
+    background: rgba(31, 61, 49, 0.6);
+  }
+  .takt-dag--3 {
+    background: rgba(31, 61, 49, 0.8);
+  }
+  .takt-dag--4 {
+    background: var(--gron);
+  }
+  .takt-axel {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--sans);
+    font-size: 0.75rem;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+  .takt-tabell {
+    max-width: 40rem;
+  }
+  .takt-plus {
+    color: var(--green);
+  }
+  .takt-minus {
+    color: var(--amber);
+  }
+</style>

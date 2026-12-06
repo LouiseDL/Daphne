@@ -1,0 +1,507 @@
+---
+// En rad i "Väntar på mig" på startsidan. Raderna byggs i index.astro i brådskeordning; den här
+// komponenten ritar en rad efter sitt slag. Kvittenserna (data-klar) döljer det jag redan sparat.
+import ForslagKort from './ForslagKort.astro';
+import { url, kort, STATUS_NAMN } from '../lib/data';
+import { skrivOversyn, MARKE } from '../lib/oversyn';
+import type { Post as KoPost } from '../lib/koer';
+// Radens typ står i src/lib/koer.ts, där köerna räknas; den här komponenten ritar bara.
+export type Post = KoPost;
+interface Props {
+  post: Post;
+  /** Den första raden i kön: dess knapp är sidans enda fyllda knapp; de andra är konturer. */
+  primar?: boolean;
+}
+const { post, primar = false } = Astro.props;
+const knapp = primar ? 'radknapp hoger' : 'radknapp radknapp--kontur hoger';
+// Punkterna utan åtgärd per bolag, flest först – ett märke per bolag i stället för en lång rad länkar.
+const perBolag =
+  post.slag === 'atgard'
+    ? [...post.punkter.reduce((m, p) => m.set(p.bolag, [...(m.get(p.bolag) ?? []), p]), new Map<string, { id: string; namn: string; bolag: string }[]>())].sort(
+        (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'sv'),
+      )
+    : [];
+const skrivOversynHref = (x: { id: string; typ: string; signal?: string }) => skrivOversyn(x.id, { typ: x.typ as any, datum: new Date(), rubrik: '', signal: x.signal });
+// Köerna går äldst först; "senast" är den nyaste affären i kön.
+const senast = (affarer: { datum: Date }[]) => new Date(Math.max(...affarer.map((x) => x.datum.getTime())));
+---
+{
+  post.slag === 'punkt' && (
+    <li data-klar={`punkt:${post.id}`}>
+      <div class="rad-huvud">
+        <a class="titel" href={url.punkt(post.tes, post.id)}>
+          {post.bolag} – {post.namn}
+        </a>
+        <span class="tagg tagg--varning">{STATUS_NAMN[post.status]}</span>
+        <a class={knapp} href={url.skriv({ typ: 'atgard', punkt: post.id })}>
+          Svara i dagboken
+        </a>
+      </div>
+      {post.citat && <p class="rad-text citat">{post.citat}</p>}
+    </li>
+  )
+}
+{/* Ett brådskande förslag: knapparna direkt här. Ett besked döljer det tills sajten byggts om (Ångra finns under Att göra). */}
+{post.slag === 'forslag' && <ForslagKort f={post.f} kompakt doljKlar />}
+{/* Rapporterna att läsa (src/lib/rapportlasning.ts): det jag bockat av efter bygget räknas bort, och knappen går
+    till nästa rapport som återstår (data-klar-lankar, Base.astro). */}
+{
+  post.slag === 'rapporter' && (
+    <li
+      data-klar-ids={post.rapporter.map((x) => `rapport:${x.id}`).join(' ')}
+      data-klar-lankar={post.rapporter.map((x) => x.href).join(' ')}
+      data-klar-tom
+    >
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#rapporter" data-klar-antal>
+          {post.rapporter.length} {post.rapporter.length === 1 ? 'rapport' : 'rapporter'} att läsa
+        </a>
+        <span class="meta">
+          {post.portfoljer} · {post.lasta} av {post.totalt} lästa
+        </span>
+        <a class={knapp} href={post.rapporter[0].href} data-klar-lank>
+          Läs nästa →
+        </a>
+      </div>
+      <p class="rad-text">
+        Äldst först:{' '}
+        {post.rapporter.slice(0, 6).map((x, i) => (
+          <span data-klar={`rapport:${x.id}`}>
+            {i > 0 && ', '}
+            <a href={x.href}>
+              {x.namn} {x.period}
+            </a>
+          </span>
+        ))}
+        {post.rapporter.length > 6 && (
+          <>
+            {' '}
+            och <a href="/folj-upp/#rapporter">{post.rapporter.length - 6} till</a>
+          </>
+        )}
+        .
+      </p>
+    </li>
+  )
+}
+{
+  post.slag === 'oversyn' && (
+    <li data-klar-ids={post.lagen.map((x) => `oversyn:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#oversyn" data-klar-antal>
+          {post.lagen.length} innehav att se över nu
+        </a>
+        <span class="meta">nytt sedan översynen</span>
+        <a class={knapp} href={url.skriv({ typ: 'oversyn', ko: '1' })}>
+          Nästa att se över →
+        </a>
+      </div>
+      <p class="rad-text">
+        {post.lagen.slice(0, 6).map((x, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={`${skrivOversynHref(x)}&ko=1`} data-klar={`oversyn:${x.id}`}>
+              {x.namn}
+            </a>{' '}
+            <span class="meta" data-klar={`oversyn:${x.id}`}>
+              ({MARKE[x.typ as keyof typeof MARKE].text.toLowerCase()})
+            </span>
+          </>
+        ))}
+        {post.lagen.length > 6 && (
+          <>
+            {' '}
+            och <a href="/folj-upp/#oversyn">fler</a>
+          </>
+        )}
+        . Höll tesen, och vad är målkursen nu?
+      </p>
+    </li>
+  )
+}
+{
+  post.slag === 'forsta' && (
+    <li data-klar-ids={post.kvar.map((x) => `oversyn:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#forsta">
+          Första översynen
+        </a>
+        <span class="meta">
+          {post.oversedda} av {post.totalt} innehav översedda · <span data-klar-antal>{post.kvar.length}</span> med något som hänt
+        </span>
+        <a class={knapp} href={`${skrivOversynHref(post.kvar[0])}&ko=1`}>
+          Ta nästa →
+        </a>
+      </div>
+      <span class="framsteg" role="img" aria-label={`${post.oversedda} av ${post.totalt} innehav översedda`}>
+        <span style={`width: ${Math.round((post.oversedda / Math.max(1, post.totalt)) * 100)}%`} />
+      </span>
+    </li>
+  )
+}
+{/* Olästa svar från Sparringpartnern (src/lib/sparring.ts): bockas av med Läst på /sparring/, som också kvitterar
+    här (sparring:<id> i noterat-klart). */}
+{
+  post.slag === 'sparring' && (
+    <li data-klar-ids={post.svar.map((x) => `sparring:${x.id}`).join(' ')} data-klar-lankar={post.svar.map((x) => x.href).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/sparring/" data-klar-antal>
+          {post.svar.length} {post.svar.length === 1 ? 'oläst svar' : 'olästa svar'} från Sparringpartnern
+        </a>
+        <span class="meta">{post.totalt} svar totalt</span>
+        <a class={knapp} href="/sparring/">
+          Läs →
+        </a>
+      </div>
+      <p class="rad-text">
+        Senaste först:{' '}
+        {post.svar.slice(0, 4).map((x, i) => (
+          <span data-klar={`sparring:${x.id}`}>
+            {i > 0 && ', '}
+            <a href={x.href}>
+              {x.bolag ? `${x.bolag}: ` : ''}
+              {x.rubrik}
+            </a>{' '}
+            <span class="meta">({x.slag.toLowerCase()})</span>
+          </span>
+        ))}
+        {post.svar.length > 4 && (
+          <>
+            {' '}
+            och <a href="/sparring/">{post.svar.length - 4} till</a>
+          </>
+        )}
+        .
+      </p>
+    </li>
+  )
+}
+{/* Förstudierna som väntar på mitt beslut (src/lib/forstudie.ts): beslutet tas på analyslistan och sparas som ett
+    inlägg om bolaget – kvittensen pipeline:<id> räknar bort det här tills sajten byggts om. */}
+{
+  post.slag === 'forstudier' && (
+    <li
+      data-klar-ids={post.studier.map((x) => `pipeline:${x.id}`).join(' ')}
+      data-klar-lankar={post.studier.map((x) => x.href).join(' ')}
+      data-klar-tom
+    >
+      <div class="rad-huvud">
+        <a class="titel" href="/analyslista/#listan" data-klar-antal>
+          {post.studier.length} {post.studier.length === 1 ? 'förstudie väntar' : 'förstudier väntar'} på mitt beslut
+        </a>
+        <a class={knapp} href={post.studier[0].href} data-klar-lank>
+          Läs nästa →
+        </a>
+      </div>
+      <p class="rad-text">
+        Avfärda, bevaka eller ta till djupanalys på analyslistan:{' '}
+        {post.studier.slice(0, 5).map((x, i) => (
+          <span data-klar={`pipeline:${x.id}`}>
+            {i > 0 && ', '}
+            <a href={x.href}>{x.namn}</a> <span class="meta">({x.slutsats.toLowerCase()})</span>
+          </span>
+        ))}
+        {post.studier.length > 5 && (
+          <>
+            {' '}
+            och <a href="/forstudie/">{post.studier.length - 5} till</a>
+          </>
+        )}
+        .
+      </p>
+    </li>
+  )
+}
+{/* Djupdykningarna som väntar på min dom (src/lib/djupdykning.ts): domen sätts på Djupanalys-kortet och sparas som ett
+    inlägg om bolaget – kvittensen pipeline:<id> räknar bort det här tills sajten byggts om. */}
+{
+  post.slag === 'djupdykningar' && (
+    <li
+      data-klar-ids={post.studier.map((x) => `pipeline:${x.id}`).join(' ')}
+      data-klar-lankar={post.studier.map((x) => x.href).join(' ')}
+      data-klar-tom
+    >
+      <div class="rad-huvud">
+        <a class="titel" href="/analyslista/" data-klar-antal>
+          {post.studier.length} {post.studier.length === 1 ? 'djupdykning väntar' : 'djupdykningar väntar'} på min dom
+        </a>
+        <a class={knapp} href={post.studier[0].href} data-klar-lank>
+          Läs nästa →
+        </a>
+      </div>
+      <p class="rad-text">
+        Gå vidare till analys, fortsätt eller avfärda på Djupanalys-kortet:{' '}
+        {post.studier.map((x, i) => (
+          <span data-klar={`pipeline:${x.id}`}>
+            {i > 0 && ', '}
+            <a href={x.href}>{x.namn}</a> <span class="meta">({x.slutsats.toLowerCase()})</span>
+          </span>
+        ))}
+        .
+      </p>
+    </li>
+  )
+}
+{/* Bedömningarna (Portföljkonstruktion): innehaven utan övertygelse och risk/reward – en backlogg, som första översynen. */}
+{
+  post.slag === 'bedomning' && (
+    <li data-klar-ids={post.kvar.map((x) => `bedomning:${x.id}:${x.portfolj}`).join(' ')} data-klar-lankar={post.kvar.map((x) => x.href).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/portfoljkonstruktion/">
+          Bedömningar
+        </a>
+        <span class="meta">
+          {post.bedomda} av {post.totalt} innehav bedömda · <span data-klar-antal>{post.kvar.length}</span> utan övertygelse och risk/reward
+        </span>
+        <a class={knapp} href={post.kvar[0].href} data-klar-lank>
+          Ta nästa →
+        </a>
+      </div>
+      <span class="framsteg" role="img" aria-label={`${post.bedomda} av ${post.totalt} innehav bedömda`}>
+        <span style={`width: ${Math.round((post.bedomda / Math.max(1, post.totalt)) * 100)}%`} />
+      </span>
+    </li>
+  )
+}
+{/* Bevakningslistan: bolag utan aktivitet på ett halvår – en backlogg; Behåll eller ta bort på /bevakningslista/. */}
+{
+  post.slag === 'bevakning' && (
+    <li data-klar-ids={post.kvar.map((x) => `bevakning:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/bevakningslista/">
+          Bevakningslistan
+        </a>
+        <span class="meta">
+          <span data-klar-antal>{post.kvar.length}</span> utan aktivitet på ett halvår: {post.kvar.slice(0, 4).map((x) => x.namn).join(', ')}
+          {post.kvar.length > 4 ? ' …' : ''}
+        </span>
+        <a class={knapp} href="/bevakningslista/">
+          Behåll eller ta bort →
+        </a>
+      </div>
+    </li>
+  )
+}
+{/* Målkurserna: innehaven utan målkurs – en backlogg; listan på Att göra har rutan Sätt målkurs på varje rad. */}
+{
+  post.slag === 'malkurser' && (
+    <li data-klar-ids={post.kvar.map((x) => `malkurs:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#malkurser">
+          Målkurser
+        </a>
+        <span class="meta">
+          {post.med} av {post.totalt} innehav har målkurs · <span data-klar-antal>{post.kvar.length}</span> utan
+        </span>
+        <a class={knapp} href="/folj-upp/#malkurser">
+          Sätt målkurserna →
+        </a>
+      </div>
+      <span class="framsteg" role="img" aria-label={`${post.med} av ${post.totalt} innehav har målkurs`}>
+        <span style={`width: ${Math.round((post.med / Math.max(1, post.totalt)) * 100)}%`} />
+      </span>
+    </li>
+  )
+}
+{/* Besluten att följa upp och de stora utfallen (src/lib/beslutsuppfoljning.ts): utfallet är uträknat, och kortet på
+    Att göra frågar bara rätt eller fel, och av rätt skäl – ett klick och en mening. */}
+{
+  (post.slag === 'uppfoljning' || post.slag === 'utfall') && (
+    <li data-klar-ids={post.beslut.map((x) => x.nyckel).join(' ')} data-klar-lankar={post.beslut.map((x) => `/folj-upp/#${x.ankare}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#uppfoljning" data-klar-antal>
+          {post.slag === 'uppfoljning'
+            ? `${post.beslut.length} beslut att följa upp`
+            : `${post.beslut.length} ${post.beslut.length === 1 ? 'stort utfall' : 'stora utfall'} att följa upp`}
+        </a>
+        <span class="meta">{post.slag === 'uppfoljning' ? 'förväntan passerad, eller 6 och 12 mån efter' : 'mycket rätt eller fel mot index'}</span>
+        <a class={knapp} href={`/folj-upp/#${post.beslut[0].ankare}`} data-klar-lank>
+          Följ upp →
+        </a>
+      </div>
+      <p class="rad-text">
+        {post.beslut.slice(0, 5).map((x, i) => (
+          <span data-klar={x.nyckel}>
+            {i > 0 && ', '}
+            <a href={`/folj-upp/#${x.ankare}`}>
+              {x.bolag} {kort(x.datum)}
+              {x.utfall !== null && ` (${x.utfall > 0 ? '+' : '−'}${Math.abs(x.utfall).toLocaleString('sv-SE', { maximumFractionDigits: 0 })} pe)`}
+            </a>
+          </span>
+        ))}
+        {post.beslut.length > 5 && ` och ${post.beslut.length - 5} till`}. Rätt eller fel, och av rätt skäl? Ett klick och en mening.
+      </p>
+    </li>
+  )
+}
+{
+  post.slag === 'motivering' && (
+    <li data-klar-ids={post.affarer.map((x) => `motivering:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/beslut/" data-klar-antal>
+          {post.affarer.length} affärer saknar motivering
+        </a>
+        <span class="meta">senast {kort(senast(post.affarer))}</span>
+        <a class={knapp} href={url.skriv({ beslut: post.affarer[0].id, ko: '1' })}>
+          Skriv motiveringarna →
+        </a>
+      </div>
+      <p class="rad-text">
+        En i taget, ordagrant in i Beslutsloggen:{' '}
+        {post.affarer.slice(0, 4).map((b, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.skriv({ beslut: b.id, ko: '1' })} data-klar={`motivering:${b.id}`}>
+              {b.bolag} {b.atgard.toLowerCase()} {kort(b.datum)}
+            </a>
+          </>
+        ))}
+        {post.affarer.length > 4 && (
+          <>
+            {' '}
+            och <a href="/beslut/">fler</a>
+          </>
+        )}
+        .
+      </p>
+    </li>
+  )
+}
+{
+  post.slag === 'komplettera' && (
+    <li data-klar-ids={post.affarer.map((x) => `komplettera:${x.id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/beslut/" data-klar-antal>
+          {post.affarer.length} beslut saknar uppgifter
+        </a>
+        <span class="meta">{post.utanMotivering > 0 ? `${post.utanMotivering} utan motivering · ` : ''}senast {kort(senast(post.affarer))}</span>
+        <a class={knapp} href={url.skriv({ komplettera: post.affarer[0].id, ko: '1' })}>
+          Komplettera besluten →
+        </a>
+      </div>
+      <p class="rad-text">
+        En i taget, bara det som saknas – motivering, övertygelse och risk/reward; resten är frivilligt:{' '}
+        {post.affarer.slice(0, 4).map((b, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={url.skriv({ komplettera: b.id, ko: '1' })} data-klar={`komplettera:${b.id}`}>
+              {b.bolag} {b.atgard.toLowerCase()} {kort(b.datum)}
+            </a>
+          </>
+        ))}
+        {post.affarer.length > 4 && (
+          <>
+            {' '}
+            och <a href="/beslut/">{post.affarer.length - 4} till</a>
+          </>
+        )}
+        .
+      </p>
+    </li>
+  )
+}
+{/* Punkterna i samma ordning som märkena, det största bolaget först. Det jag svarat på efter bygget räknas bort och
+    länkarna går till nästa punkt som återstår (data-klar-lankar, Base.astro). */}
+{
+  post.slag === 'atgard' && (
+    <li
+      data-klar-ids={perBolag.flatMap(([, ps]) => ps.map((x) => `punkt:${x.id}`)).join(' ')}
+      data-klar-lankar={perBolag.flatMap(([, ps]) => ps.map((x) => url.skriv({ typ: 'atgard', punkt: x.id }))).join(' ')}
+      data-klar-tom
+    >
+      <div class="rad-huvud">
+        <a class="titel" href={url.skriv({ typ: 'atgard', punkt: perBolag[0][1][0].id })} data-klar-antal data-klar-lank>
+          {post.punkter.length} punkter saknar en åtgärd bestämd i förväg
+        </a>
+        <a class={knapp} href={url.skriv({ typ: 'atgard', punkt: perBolag[0][1][0].id })} data-klar-lank>
+          Ta nästa →
+        </a>
+      </div>
+      <p class="rad-text">Vad gör du om den utlöses? Per bolag:</p>
+      <p class="per-bolag sans">
+        {perBolag.map(([bolag, punkter]) => (
+          <a
+            class="bolagsmarke"
+            href={url.skriv({ typ: 'atgard', punkt: punkter[0].id })}
+            title={punkter.map((p) => p.namn).join('\n')}
+            data-klar-ids={punkter.map((x) => `punkt:${x.id}`).join(' ')}
+            data-klar-lankar={punkter.map((x) => url.skriv({ typ: 'atgard', punkt: x.id })).join(' ')}
+            data-klar-tom
+          >
+            {bolag} <span class="bolagsmarke-antal" data-klar-antal>{punkter.length}</span>
+          </a>
+        ))}
+      </p>
+    </li>
+  )
+}
+{
+  post.slag === 'ovriga' && (
+    <li data-klar-ids={post.ids.map((id) => `forslag:${id}`).join(' ')} data-klar-tom>
+      <div class="rad-huvud">
+        <a class="titel" href="/folj-upp/#forslag" data-klar-antal>
+          {post.ids.length} förslag väntar på mitt ok
+        </a>
+        <a class={knapp} href="/folj-upp/#forslag">
+          Godkänn, ändra eller avvisa →
+        </a>
+      </div>
+      <p class="rad-text forslag-ids">
+        {post.ids.map((id) => (
+          <span data-klar={`forslag:${id}`}>
+            <a href={`/folj-upp/#${id.toLowerCase()}`}>{id}</a>
+          </span>
+        ))}
+      </p>
+    </li>
+  )
+}
+
+<style>
+  .hoger {
+    margin-left: auto;
+  }
+  .per-bolag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0;
+  }
+  .bolagsmarke {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 0.84rem;
+    color: var(--ink);
+    text-decoration: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+  .bolagsmarke:hover {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .bolagsmarke-antal {
+    font-weight: 600;
+    color: var(--massing-text);
+  }
+  .framsteg {
+    display: block;
+    height: 4px;
+    margin: 8px 0 2px;
+    background: var(--ground);
+    border-radius: 2px;
+    overflow: hidden;
+    max-width: 22rem;
+  }
+  .framsteg > span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+  }
+  /* Förslagens id:n med komma emellan – också när några dolts av kvittenserna. */
+  .forslag-ids span:not([hidden]) ~ span:not([hidden])::before {
+    content: ', ';
+  }
+</style>

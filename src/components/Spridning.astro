@@ -1,0 +1,314 @@
+---
+// En spridningsgraf (plott) över bolag: två tal mot varandra, en punkt per bolag med namnet intill, färgad efter
+// grupp. Ritas vid bygget som SVG – inget skript. Punkter utanför axlarna läggs på kanten som en ihålig punkt, med
+// det riktiga talet i rutan vid musen. Det attraktiva hörnet skuggas (hornet). Används på Analyslistan.
+/** href: vart ett tryck leder – utan href bolagssidan, och en tom sträng ingen länk alls (där bolaget saknar sida). */
+export type Punkt = { id: string; namn: string; x: number; y: number; grupp: string; href?: string; vikt?: number | null };
+/** En referenspunkt (ett index eller en hel portfölj): ritas som en romb med namnet i fetstil, räknas inte i medianen. */
+export type Referens = { namn: string; x: number; y: number; typ: 'index' | 'fond'; not?: string };
+interface Props {
+  rubrik: string;
+  /** En mening under rubriken: hur grafen läses. */
+  las: string;
+  xNamn: string;
+  yNamn: string;
+  punkter: Punkt[];
+  /** Axlarnas yttersta gränser [min, max]. Med auto (förvalt, sedan 26 november 2026) zoomar grafen in på bolagen:
+   *  skalan sätts efter punkterna utan enstaka uteliggare (staket 2,5 kvartilavstånd ut, högst en tiondel utanför), aldrig utanför de här
+   *  gränserna, och ett bolag utanför skalan ritas som en pil på kanten med talet i namnet. */
+  xGrans: [number, number];
+  yGrans: [number, number];
+  auto?: boolean;
+  /** Hörnet där det attraktiva ligger: 'ov' övre vänstra, 'oh' övre högra, 'nv' nedre vänstra, 'nh' nedre högra. */
+  hornet: 'ov' | 'oh' | 'nv' | 'nh';
+  hornText?: string;
+  xEnhet?: string;
+  yEnhet?: string;
+  /** En diagonal y = k·x (t.ex. PEG 1: P/E = tillväxten), med text. */
+  linje?: { k: number; text: string };
+  referenser?: Referens[];
+  /** Namnet på den vägda punkten i förklaringen, och egna namn på grupperna. */
+  vagdNamn?: string;
+  gruppnamn?: Record<string, string>;
+  /** Portföljstilen (sedan 26 november 2026): cirkelns storlek är innehavets vikt, och med en linje (farg) färgas
+   *  cirklarna efter avståndet till den – blå längst på den attraktiva sidan, orange längst på den andra, grå övriga.
+   *  farg.mot 'trend' är en rät linje anpassad till punkterna (minsta kvadrat), 'linje' är diagonalen (linje);
+   *  farg.godUnder säger om det attraktiva ligger under linjen. Medianen ritas då som en ihålig romb. */
+  portfolj?: boolean;
+  farg?: { mot: 'trend' | 'linje'; godUnder: boolean };
+}
+const { rubrik, las, xNamn, yNamn, punkter, xGrans: xYttre, yGrans: yYttre, auto = true, hornet, hornText = 'attraktivt', xEnhet = '', yEnhet = '', linje, referenser = [], vagdNamn = 'Globalfond', gruppnamn = {}, portfolj = false, farg } = Astro.props;
+const W = 560, H = 400, L = 46, R = 14, T = 12, B = 40;
+const bw = W - L - R, bh = H - T - B;
+const kl = (v: number, [a, b]: [number, number]) => Math.min(b, Math.max(a, v));
+const snyggtSteg = (spann: number) => {
+  const rå = spann / 5;
+  const p = 10 ** Math.floor(Math.log10(rå));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= rå) ?? rå;
+};
+// Skalan: från det minsta till det största talet innanför staketen (kvartilerna ± 2,5 kvartilavstånd), med lite luft
+// och avrundat till jämna steg. Referenspunkterna får plats när de ligger nära; diagonalen y = k·x behöver inget eget.
+const kvartil = (l: number[], q: number) => {
+  const pos = (l.length - 1) * q, i = Math.floor(pos);
+  return l[i] + (l[Math.min(i + 1, l.length - 1)] - l[i]) * (pos - i);
+};
+const zoom = (varden: number[], extra: number[], yttre: [number, number]): [number, number] => {
+  const l = varden.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (!auto || l.length < 4) return yttre;
+  const q1 = kvartil(l, 0.25), q3 = kvartil(l, 0.75), ka = q3 - q1 || Math.abs(q3) * 0.2 || 1;
+  // Bara enstaka uteliggare lämnas utanför: staketen ligger 2,5 kvartilavstånd ut, och högst en tiondel av bolagen
+  // (minst två) får hamna utanför på var sida – annars flyttas skalan ut till dem.
+  const far = Math.max(2, Math.floor(l.length / 10));
+  let lo = l.find((v) => v >= q1 - 2.5 * ka)!, hi = [...l].reverse().find((v) => v <= q3 + 2.5 * ka)!;
+  lo = Math.min(lo, l[Math.min(far, l.length - 1)]);
+  hi = Math.max(hi, l[Math.max(l.length - 1 - far, 0)]);
+  for (const e of extra) if (e >= q1 - 3 * ka && e <= q3 + 3 * ka) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
+  const luft = (hi - lo || Math.abs(hi) * 0.2 || 1) * 0.08;
+  lo = Math.max(yttre[0], lo - luft);
+  hi = Math.min(yttre[1], hi + luft);
+  if (!(hi > lo)) return yttre;
+  const s = snyggtSteg(hi - lo);
+  return [Math.max(yttre[0], Math.floor(lo / s) * s), Math.min(yttre[1], Math.ceil(hi / s) * s)];
+};
+const xGrans = zoom(punkter.map((p) => p.x), referenser.map((r) => r.x), xYttre);
+const yGrans = zoom(punkter.map((p) => p.y), referenser.map((r) => r.y), yYttre);
+const utanforSkalan = (p: { x: number; y: number }) => p.x < xGrans[0] || p.x > xGrans[1] || p.y < yGrans[0] || p.y > yGrans[1];
+const px = (v: number) => L + ((kl(v, xGrans) - xGrans[0]) / (xGrans[1] - xGrans[0])) * bw;
+const py = (v: number) => T + bh - ((kl(v, yGrans) - yGrans[0]) / (yGrans[1] - yGrans[0])) * bh;
+const steg = ([a, b]: [number, number]) => {
+  const rå = (b - a) / 5;
+  const p = 10 ** Math.floor(Math.log10(rå));
+  const s = [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= rå) ?? rå;
+  const ut: number[] = [];
+  for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) ut.push(Math.round(v * 100) / 100);
+  return ut;
+};
+const sv = (v: number, d = 0) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('sv-SE', { maximumFractionDigits: d }).replace('-', '−');
+const median = (l: number[]) => {
+  const s = [...l].sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+};
+const mx = median(punkter.map((p) => p.x));
+const my = median(punkter.map((p) => p.y));
+// Portföljstilen: storleken ur vikten, och linjen som färgerna mäts mot – räknad på bolagen innanför skalan, så att
+// ett bolag långt utanför inte vrider den.
+const maxVikt = Math.max(0, ...punkter.map((p) => p.vikt ?? 0));
+const radie = (p: Punkt) => (portfolj && maxVikt > 0 ? 3.2 + 7 * Math.sqrt(Math.max(0, p.vikt ?? 0) / maxVikt) : 4.5);
+const tl = (() => {
+  if (!portfolj || !farg || punkter.length < 6) return null;
+  if (farg.mot === 'linje') return linje ? { a: 0, b: linje.k } : null;
+  const inne = punkter.filter((p) => !utanforSkalan(p));
+  if (inne.length < 5) return null;
+  const xs = inne.map((p) => p.x), ys = inne.map((p) => p.y);
+  const mxx = xs.reduce((a, v) => a + v, 0) / xs.length, myy = ys.reduce((a, v) => a + v, 0) / ys.length;
+  const sxx = xs.reduce((a, v) => a + (v - mxx) ** 2, 0);
+  if (!sxx) return null;
+  const b = xs.reduce((a, v, i) => a + (v - mxx) * (ys[i] - myy), 0) / sxx;
+  return { a: myy - b * mxx, b };
+})();
+const avst = (p: Punkt) => (tl ? p.y - (tl.a + tl.b * p.x) : 0);
+const innanfor = punkter.filter((p) => !utanforSkalan(p));
+const sigma = tl && innanfor.length ? Math.sqrt(innanfor.reduce((a, p) => a + avst(p) ** 2, 0) / innanfor.length) : 0;
+// Blå: mer än en halv standardavvikelse på den attraktiva sidan; orange: lika långt på den andra.
+const klass = (p: Punkt): 'god' | 'dalig' | 'mitt' => {
+  if (!tl || !farg || !sigma) return 'mitt';
+  const e = avst(p) * (farg.godUnder ? -1 : 1);
+  return e > 0.5 * sigma ? 'god' : e < -0.5 * sigma ? 'dalig' : 'mitt';
+};
+const antalGod = punkter.filter((p) => klass(p) === 'god').length, antalDalig = punkter.filter((p) => klass(p) === 'dalig').length;
+const trendlinje = (() => {
+  if (!tl || farg?.mot !== 'trend') return null;
+  // Klipp linjen mot rutan.
+  let x0 = xGrans[0], x1 = xGrans[1];
+  if (tl.b !== 0) {
+    const vid = [(yGrans[0] - tl.a) / tl.b, (yGrans[1] - tl.a) / tl.b].sort((a, b) => a - b);
+    x0 = Math.max(x0, vid[0]);
+    x1 = Math.min(x1, vid[1]);
+  }
+  return x1 > x0 ? { x0, y0: tl.a + tl.b * x0, x1, y1: tl.a + tl.b * x1 } : null;
+})();
+// Namnen: till höger om punkten, till vänster nära högerkanten; ett namn som skulle krocka med ett tidigare flyttas
+// ned ett steg, och ryms det inte heller där står bara punkten (namnet finns i rutan vid musen och i tabellen).
+const lagda: { x0: number; x1: number; y: number }[] = punkter.map((p) => ({ x0: px(p.x) - (utanforSkalan(p) ? 7 : radie(p)), x1: px(p.x) + (utanforSkalan(p) ? 7 : radie(p)), y: py(p.y) + 3.5 }));
+const ritade = [...punkter]
+  .sort((a, b) => a.x - b.x)
+  .map((p) => {
+    const cx = px(p.x), cy = py(p.y);
+    const utanfor = utanforSkalan(p);
+    const utX = p.x < xGrans[0] || p.x > xGrans[1], utY = p.y < yGrans[0] || p.y > yGrans[1];
+    const kortNamn = p.namn.length > 16 ? p.namn.slice(0, 15).trimEnd() + '…' : p.namn;
+    const text = utanfor ? `${kortNamn} (${[utX ? `${sv(p.x)}${xEnhet}` : '', utY ? `${sv(p.y)}${yEnhet}` : ''].filter(Boolean).join(', ')})` : kortNamn;
+    // Pilen pekar ut ur grafen åt det håll bolaget ligger.
+    const pil = utanfor ? (Math.atan2(p.y > yGrans[1] ? -1 : p.y < yGrans[0] ? 1 : 0, p.x > xGrans[1] ? 1 : p.x < xGrans[0] ? -1 : 0) * 180) / Math.PI : 0;
+    const bredd = text.length * 5.6;
+    const ut = (utanfor ? 7 : radie(p)) + 3.5;
+    const vanster = cx + ut + bredd > W - R;
+    let etikett: { x: number; y: number; ankare: string } | null = null;
+    for (const dy of [3.5, 12, -5, 20, -13]) {
+      const x0 = vanster ? cx - ut - bredd : cx + ut, y = cy + dy;
+      if (y < T + 8 || y > T + bh - 2) continue;
+      if (!lagda.some((l) => Math.abs(l.y - y) < 9 && x0 < l.x1 + 2 && x0 + bredd > l.x0 - 2)) {
+        lagda.push({ x0, x1: x0 + bredd, y });
+        etikett = { x: vanster ? cx - ut : cx + ut, y, ankare: vanster ? 'end' : 'start' };
+        break;
+      }
+    }
+    return { p, cx, cy, text, etikett, utanfor, pil, r: radie(p), kl: klass(p) };
+  })
+  // Stora cirklar underst, så att en liten inte göms.
+  .sort((a, b) => b.r - a.r);
+// Referenspunkterna läggs sist, ovanpå; namnet till höger (till vänster nära kanten), flyttat när det krockar.
+const allaRef: (Referens | { namn: string; x: number; y: number; typ: 'median'; not?: string })[] = [
+  ...referenser.map((r) => (portfolj && r.typ === 'fond' ? { ...r, namn: `${r.namn}, vägt snitt` } : r)),
+  ...(portfolj && mx != null && my != null ? [{ namn: `${vagdNamn || 'Innehaven'}, median`, x: mx, y: my, typ: 'median' as const }] : []),
+];
+const refRitade = allaRef.map((r) => {
+  const cx = px(r.x), cy = py(r.y);
+  const bredd = r.namn.length * 6.2;
+  const vanster = cx + 9 + bredd > W - R;
+  let ey = cy + 3.5;
+  for (const dy of [3.5, -8, 15, -19, 27, -30]) {
+    const x0 = vanster ? cx - 9 - bredd : cx + 9, y = cy + dy;
+    if (y < T + 8 || y > T + bh - 2) continue;
+    if (!lagda.some((l) => Math.abs(l.y - y) < 11 && x0 < l.x1 + 2 && x0 + bredd > l.x0 - 2)) {
+      lagda.push({ x0, x1: x0 + bredd, y });
+      ey = y;
+      break;
+    }
+  }
+  const utanfor = r.x < xGrans[0] || r.x > xGrans[1] || r.y < yGrans[0] || r.y > yGrans[1];
+  return { r, cx, cy, ex: vanster ? cx - 9 : cx + 9, ey, ankare: vanster ? 'end' : 'start', utanfor };
+});
+const horn = { ov: [L, T], oh: [L + bw / 2, T], nv: [L, T + bh / 2], nh: [L + bw / 2, T + bh / 2] }[hornet];
+const hornEtikett = { ov: [L + 6, T + 13, 'start'], oh: [L + bw - 6, T + 13, 'end'], nv: [L + 6, T + bh - 6, 'start'], nh: [L + bw - 6, T + bh - 6, 'end'] }[hornet] as [number, number, string];
+const grupper = [...new Set(punkter.map((p) => p.grupp))];
+const GRUPPNAMN: Record<string, string> = { djup: 'Djupanalys', '1': '1 Nu', '2': '2 Snart', '3': '3 Sen', '0': 'Utan prioritet', stor: 'De tio största', ovrig: 'Övriga innehav', ...gruppnamn };
+// Diagonalen klipps mot rutan.
+const diag = (() => {
+  if (!linje) return null;
+  const x0 = Math.max(xGrans[0], yGrans[0] / linje.k), x1 = Math.min(xGrans[1], yGrans[1] / linje.k);
+  return x1 > x0 ? { x0, x1 } : null;
+})();
+---
+<figure class="spridning sans">
+  <figcaption>
+    <strong>{rubrik}</strong>
+    <span class="meta"> · {punkter.length} bolag</span>
+    <p class="liten">{las}</p>
+  </figcaption>
+  {
+    punkter.length < 2 ? (
+      <p class="meta sp-tom">För få bolag med båda talen för att rita grafen.</p>
+    ) : (
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${rubrik}: ${yNamn} mot ${xNamn} för ${punkter.length} bolag`}>
+        {!portfolj && <rect x={horn[0]} y={horn[1]} width={bw / 2} height={bh / 2} class="sp-horn" />}
+        <text x={hornEtikett[0]} y={hornEtikett[1]} text-anchor={hornEtikett[2]} class="sp-horntext">{hornText}</text>
+        {steg(xGrans).map((v) => (
+          <g>
+            <line x1={px(v)} x2={px(v)} y1={T} y2={T + bh} class="sp-rut" />
+            <text x={px(v)} y={T + bh + 14} text-anchor="middle" class="sp-axel">{sv(v)}{xEnhet}</text>
+          </g>
+        ))}
+        {steg(yGrans).map((v) => (
+          <g>
+            <line x1={L} x2={L + bw} y1={py(v)} y2={py(v)} class="sp-rut" />
+            <text x={L - 6} y={py(v) + 3.5} text-anchor="end" class="sp-axel">{sv(v)}{yEnhet}</text>
+          </g>
+        ))}
+        {xGrans[0] < 0 && xGrans[1] > 0 && <line x1={px(0)} x2={px(0)} y1={T} y2={T + bh} class="sp-noll" />}
+        {yGrans[0] < 0 && yGrans[1] > 0 && <line x1={L} x2={L + bw} y1={py(0)} y2={py(0)} class="sp-noll" />}
+        {!portfolj && mx != null && mx > xGrans[0] && mx < xGrans[1] && <line x1={px(mx)} x2={px(mx)} y1={T} y2={T + bh} class="sp-median"><title>{`Median ${xNamn}: ${sv(mx, 1)}${xEnhet}`}</title></line>}
+        {!portfolj && my != null && my > yGrans[0] && my < yGrans[1] && <line x1={L} x2={L + bw} y1={py(my)} y2={py(my)} class="sp-median"><title>{`Median ${yNamn}: ${sv(my, 1)}${yEnhet}`}</title></line>}
+        {diag && linje && (
+          <g>
+            <line x1={px(diag.x0)} y1={py(diag.x0 * linje.k)} x2={px(diag.x1)} y2={py(diag.x1 * linje.k)} class="sp-diag" />
+            <text x={px(diag.x1) - 4} y={py(diag.x1 * linje.k) + 12} text-anchor="end" class="sp-axel">{linje.text}</text>
+          </g>
+        )}
+        {trendlinje && <line x1={px(trendlinje.x0)} y1={py(trendlinje.y0)} x2={px(trendlinje.x1)} y2={py(trendlinje.y1)} class="sp-trend"><title>Rät linje anpassad till innehaven</title></line>}
+        <rect x={L} y={T} width={bw} height={bh} class="sp-ram" />
+        <text x={L + bw / 2} y={H - 6} text-anchor="middle" class="sp-axel sp-axelnamn">{xNamn}</text>
+        <text transform={`translate(11 ${T + bh / 2}) rotate(-90)`} text-anchor="middle" class="sp-axel sp-axelnamn">{yNamn}</text>
+        {ritade.map(({ p, cx, cy, text, etikett, utanfor, pil, r, kl: k }) => (
+          <a href={p.href === '' ? undefined : (p.href ?? `/bolag/${p.id}/`)}>
+            <title>{`${p.namn}: ${xNamn} ${sv(p.x, 1)}${xEnhet}, ${yNamn} ${sv(p.y, 1)}${yEnhet}${portfolj && p.vikt != null ? `, vikt ${sv(p.vikt, 1)} %` : ''}${utanfor ? ' (utanför skalan – pilen visar åt vilket håll)' : ''}`}</title>
+            {utanfor ? (
+              <path d="M -6 -5 L 6 0 L -6 5 Z" transform={`translate(${cx} ${cy}) rotate(${pil})`} class:list={['sp-punkt', 'sp-pil', portfolj ? `sp-k-${k}` : `sp-g-${p.grupp}`]} />
+            ) : (
+              <circle cx={cx} cy={cy} r={r} class:list={['sp-punkt', portfolj ? `sp-k-${k}` : `sp-g-${p.grupp}`]} />
+            )}
+            {etikett && <text x={etikett.x} y={etikett.y} text-anchor={etikett.ankare} class="sp-namn">{text}</text>}
+          </a>
+        ))}
+        {refRitade.map(({ r, cx, cy, ex, ey, ankare, utanfor }) => (
+          <g>
+            <title>{`${r.namn}: ${xNamn} ${sv(r.x, 1)}${xEnhet}, ${yNamn} ${sv(r.y, 1)}${yEnhet}${r.not ? ` – ${r.not}` : ''}${utanfor ? ' (utanför axeln – ritad på kanten)' : ''}`}</title>
+            <rect x={cx - 5} y={cy - 5} width="10" height="10" transform={portfolj && r.typ === 'index' ? undefined : `rotate(45 ${cx} ${cy})`} class:list={['sp-ref', `sp-ref-${r.typ}`, { 'sp-ref-mork': portfolj && r.typ === 'fond' }]} />
+            <text x={ex} y={ey} text-anchor={ankare} class="sp-refnamn">{r.namn}</text>
+          </g>
+        ))}
+      </svg>
+    )
+  }
+  {
+    punkter.length >= 2 && (
+      <p class="sp-nyckel liten">
+        {!portfolj && grupper.map((g) => (
+          <span><i class={`sp-prick sp-g-${g}`} />{GRUPPNAMN[g] ?? g}</span>
+        ))}
+        {!portfolj && <span><i class="sp-streck" />median</span>}
+        {portfolj && tl && farg && (
+          <>
+            <span><i class="sp-prick sp-k-god" />{antalGod} längst {farg.godUnder ? 'under' : 'över'} linjen</span>
+            <span><i class="sp-prick sp-k-mitt" />övriga</span>
+            <span><i class="sp-prick sp-k-dalig" />{antalDalig} längst {farg.godUnder ? 'över' : 'under'} linjen</span>
+          </>
+        )}
+        {portfolj && <span>cirkelns storlek = vikt i portföljen</span>}
+        {!portfolj && referenser.some((r) => r.typ === 'index') && <span><i class="sp-romb sp-ref-index" />index</span>}
+        {!portfolj && referenser.some((r) => r.typ === 'fond') && <span><i class="sp-romb sp-ref-fond" />{vagdNamn} (viktat)</span>}
+        {ritade.some((r) => r.utanfor) && <span>▸ utanför skalan (talet står i namnet)</span>}
+      </p>
+    )
+  }
+</figure>
+<style>
+  .spridning { margin: 0; min-width: 0; }
+  .spridning figcaption p { margin: 0.15rem 0 0.4rem; color: var(--dampat); }
+  .spridning svg { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+  .sp-tom { padding: 1.5rem 0; }
+  .sp-ram { fill: none; stroke: var(--line-strong); }
+  .sp-rut { stroke: var(--line); stroke-width: 0.6; }
+  .sp-noll { stroke: var(--line-strong); stroke-width: 1; }
+  .sp-median { stroke: var(--massing); stroke-width: 1; stroke-dasharray: 4 3; }
+  .sp-diag { stroke: var(--grey); stroke-width: 1; stroke-dasharray: 2 3; }
+  .sp-horn { fill: var(--green); opacity: 0.07; }
+  .sp-horntext { font-size: 10px; fill: var(--green); font-style: italic; }
+  .sp-axel { font-size: 10px; fill: var(--dampat); }
+  .sp-axelnamn { font-size: 11px; fill: var(--ink); }
+  .sp-namn { font-size: 10px; fill: var(--ink); }
+  .sp-punkt { stroke: var(--paper); stroke-width: 1; }
+  .sp-g-djup { fill: var(--gron); background: var(--gron); }
+  .sp-g-1 { fill: var(--massing-text); background: var(--massing-text); }
+  .sp-g-2 { fill: #5b7fa3; background: #5b7fa3; }
+  .sp-g-3, .sp-g-0, .sp-g-ovrig { fill: var(--grey); background: var(--grey); }
+  .sp-g-stor { fill: var(--massing-text); background: var(--massing-text); }
+  .sp-ref { stroke: var(--paper); stroke-width: 1.2; }
+  .sp-ref-index { fill: var(--ink); background: var(--ink); }
+  .sp-ref-fond { fill: #b0452f; background: #b0452f; }
+  .sp-refnamn { font-size: 10.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+  .sp-romb { display: inline-block; width: 0.55rem; height: 0.55rem; transform: rotate(45deg); margin-right: 0.4rem; vertical-align: 0.02rem; }
+  .sp-k-god { fill: #2f76d2; background: #2f76d2; }
+  .sp-k-dalig { fill: #e8662c; background: #e8662c; }
+  .sp-k-mitt { fill: #b3b8c1; background: #b3b8c1; }
+  .sp-trend { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: 0.65; }
+  .sp-ref-median { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; }
+  .sp-ref-mork { fill: var(--ink); }
+  .sp-utanfor { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; }
+  a:hover .sp-punkt, a:focus .sp-punkt { stroke: var(--ink); stroke-width: 1.5; }
+  a:hover .sp-namn { font-weight: 600; }
+  .sp-nyckel { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.35rem 0 0; color: var(--dampat); }
+  .sp-prick { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -0.02rem; }
+  .sp-ihalig { background: var(--paper); border: 1.2px solid var(--ink); box-sizing: border-box; }
+  .sp-streck { display: inline-block; width: 1rem; border-top: 1.5px dashed var(--massing); margin-right: 0.3rem; vertical-align: 0.2rem; }
+</style>

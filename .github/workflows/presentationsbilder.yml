@@ -1,0 +1,102 @@
+# Presentationsbilder: sidor ur ett bolags egen presentation eller årsredovisning (PDF) till förstudiens eller
+# djupdykningens bilder ur källorna (prompter/forstudie.md och prompter/djupdykning.md, "Bilder ur källorna"). Claudes
+# arbetsmiljö når inte bolagens webbplatser, så körningarna Förstudien och Djupdykningen startar det här arbetsflödet med
+# scripts/presentationsbilder_kor.py: först utan sidor – då listas dokumentets sidor (rubrik, utdrag och andel
+# inklistrad bild) som notiser – och sedan med de valda sidorna, som sparas i public/bilder/<mapp>/<studiens id>/ (mapp
+# är forstudie eller djupdykning) både som bild (JPEG) och som originalsidan (en PDF med sidan, som sajten
+# visar med texten att markera) och committas. Hämtar bolagets eget material från webben; analyshusens rapporter ligger i
+# Drive och ritas lokalt med scripts/presentationsbilder.py --fil. Startas för hand under Actions → Presentationsbilder → Run workflow.
+name: Presentationsbilder
+run-name: "Presentationsbilder ${{ inputs.mapp }} ${{ inputs.id }}${{ inputs.sidor != '' && format(' – sidorna {0}', inputs.sidor) || ' – innehåll' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Presentationens adress (en PDF på bolagets webbplats).'
+        required: true
+      id:
+        description: 'Studiens id, ÅÅÅÅ-MM-DD-<bolag> – bilderna sparas i public/bilder/<mapp>/<id>/.'
+        required: true
+      mapp:
+        description: 'Bildmappen: forstudie (förstudien), djupdykning (djupdykningen) eller analysdatabank (analysutkastet).'
+        required: false
+        default: 'forstudie'
+        type: choice
+        options:
+          - forstudie
+          - djupdykning
+          - analysdatabank
+      sidor:
+        description: 'Sidorna att spara, t.ex. 3,7,12 (högst 8). Tomt = bara en lista över sidorna.'
+        required: false
+        default: ''
+      namn:
+        description: 'Början av filnamnen (gemener, siffror och bindestreck).'
+        required: false
+        default: 'presentation'
+      provkorning:
+        description: 'Provkörning: rita sidorna men spara inget.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# En studie i taget per mapp och id; två studier samma dag går samtidigt (git pull --rebase före push).
+concurrency:
+  group: presentationsbilder-${{ inputs.mapp }}-${{ inputs.id }}
+  cancel-in-progress: false
+
+jobs:
+  bilder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyMuPDF och PyYAML
+        run: python3 -m pip install --quiet --break-system-packages pymupdf pyyaml
+
+      - name: Hämta presentationen och rita sidorna
+        id: bilder
+        working-directory: repo
+        env:
+          EDGAR_KONTAKT: ${{ vars.EDGAR_KONTAKT }}
+          URL: ${{ inputs.url }}
+          ID: ${{ inputs.id }}
+          MAPP: ${{ inputs.mapp }}
+          SIDOR: ${{ inputs.sidor }}
+          NAMN: ${{ inputs.namn }}
+          PROVKORNING: ${{ inputs.provkorning }}
+        run: python3 scripts/presentationsbilder.py
+
+      - name: Kontroll, commit och push
+        if: ${{ inputs.sidor != '' && inputs.provkorning != true }}
+        working-directory: repo
+        env:
+          ID: ${{ inputs.id }}
+          BILDMAPP: ${{ inputs.mapp }}
+          MEDDELANDE: ${{ steps.bilder.outputs.meddelande }}
+        run: |
+          case "$ID" in *[!a-z0-9-]*|'') echo "::error::Ogiltigt id."; exit 1;; esac
+          case "$BILDMAPP" in forstudie|djupdykning|analysdatabank) ;; *) echo "::error::Ogiltig mapp."; exit 1;; esac
+          MAPP="public/bilder/$BILDMAPP/$ID"
+          if [ -z "$(git status --porcelain -- "$MAPP")" ]; then
+            echo "Inget nytt att spara."
+            exit 0
+          fi
+          python3 scripts/kontroll.py
+          git config user.name "Presentationsbilder"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$MAPP"
+          git commit --quiet -m "${MEDDELANDE:-Presentationsbilder $ID}"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 10
+          done
+          echo "::error::Push till main misslyckades."
+          exit 1

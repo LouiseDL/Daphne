@@ -1,0 +1,67 @@
+---
+// En rad under Mina frågor och teser (FragorOchTeser.astro): slaget och statusen på Sparringpartnerns svar – eller
+// "väntar på svar" –, var och när, mina ord, den markerade texten i korthet och länken till svaret.
+import type { Fraga } from '../lib/fragor';
+import { svarUrl, SLAG, STATUS, STATUS_TAGG } from '../lib/sparring';
+import { kortAr } from '../lib/data';
+interface Props {
+  r: Fraga;
+}
+const { r } = Astro.props;
+---
+<li id={`fraga-${r.id}`}>
+  <div class="rad-huvud">
+    {
+      r.svar ? (
+        <>
+          <span class="tagg">{SLAG[r.svar.slag]}</span>
+          <span class:list={['tagg', STATUS_TAGG[r.svar.status]]}>{STATUS[r.svar.status]}</span>
+          {r.svar.aterbesok && <span class="tagg tagg--ljus">Återbesökt</span>}
+        </>
+      ) : (
+        <span class="tagg tagg--tyst">
+          {r.slag === 'mote'
+            ? 'Fråga efter mötet'
+            : r.slag === 'anteckningsfraga'
+              ? r.oppen
+                ? 'Fråga i anteckningen'
+                : 'Fråga i anteckningen · besvarad'
+              : `${r.slag === 'tanke' ? 'Tanke' : r.slag === 'anteckning' ? 'Anteckning' : 'Kommentar'} · väntar på svar`}
+        </span>
+      )
+    }
+    <a class="titel" href={r.kalla.href}>{kortAr(r.datum)} · {r.kalla.text}</a>
+  </div>
+  <p class="rad-text citat">{r.text}</p>
+  {r.citat && <p class="fot-citat">Till texten ”{r.citat}”</p>}
+  {
+    r.svar && (
+      <p class="fot-svar">
+        <a href={svarUrl(r.svar)}>
+          Sparringpartnern {kortAr(r.svar.datum)}: {r.svar.rubrik}
+        </a>
+      </p>
+    )
+  }
+</li>
+
+<style>
+  .rad-text {
+    white-space: pre-wrap;
+  }
+  .fot-citat,
+  .fot-svar {
+    margin: 4px 0 0;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    color: var(--ink-3);
+  }
+  .fot-svar a {
+    color: var(--gron);
+  }
+  .tagg--tyst {
+    background: var(--ground);
+    color: var(--ink-2);
+    border-color: var(--line);
+  }
+</style>

@@ -1,0 +1,60 @@
+# Delningen (sedan 6 december 2026): när knappen Dela på sajten lagt ett utskick i delat/ut/ kopierar det här jobbet
+# saken till mottagarens repo (scripts/dela.py) – analysen, förstudien eller djupdykningen med bilderna, delningslänken
+# till one-pagern eller tanken – och skriver vad som hände i delat/skickat.yaml. Mottagaren och adressen står i
+# delning.yaml; nyckeln är hemligheten DELA_TOKEN (Settings → Secrets and variables → Actions): en fine-grained token
+# som får skriva (Contents: Read and write) i mottagarens repo och inget annat – aldrig i repot. Detaljerna: docs/delning.md.
+# Starta för hand under Actions → Dela → Run workflow för att skicka det som fastnat (t.ex. efter en ny nyckel).
+name: Dela
+
+on:
+  push:
+    branches: [main]
+    paths: ['delat/ut/**']
+  workflow_dispatch:
+    inputs:
+      provkorning:
+        description: 'Provkörning: gör allt utom att skicka, och spara inget.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dela
+  cancel-in-progress: false
+
+jobs:
+  dela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Hämta repot
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --quiet --depth 30 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: PyYAML
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pyyaml
+
+      - name: Skicka till mottagaren
+        working-directory: repo
+        env:
+          DELA_TOKEN: ${{ secrets.DELA_TOKEN }}
+          PROVKORNING: ${{ inputs.provkorning || 'false' }}
+        run: python3 scripts/dela.py
+
+      - name: Spara vad som skickats
+        if: ${{ inputs.provkorning != true }}
+        working-directory: repo
+        run: |
+          if [ -z "$(git status --porcelain -- delat/skickat.yaml)" ]; then echo "Inget nytt."; exit 0; fi
+          git config user.name "Delningen"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- delat/skickat.yaml
+          git commit --quiet -m "Delat: status"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep 5
+          done
+          exit 1

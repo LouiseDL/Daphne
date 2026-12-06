@@ -1,0 +1,151 @@
+---
+// Kön ihopslagen (src/lib/koer.ts): en rad per kö när den har många saker av samma slag – "38 olästa sparringsvar –
+// cirka 40 min" – som fälls ut till sakerna, annars sakerna var för sig. Används för det som väntar och för backloggen
+// på Att göra. Kvittenserna (data-klar, data-klar-ids) räknar bort det jag sparat efter bygget (Base.astro).
+import { cirka, type Grupp } from '../lib/koer';
+interface Props {
+  grupper: Grupp[];
+  /** Så här många saker av samma slag blir en ihopslagen rad (kon.ihop_fran i bevakning/regler.yaml). */
+  ihopFran: number;
+  /** Backloggen: varje rad har sin kös text (t.ex. framsteget) och räknas inte i talet. */
+  backlogg?: boolean;
+}
+const { grupper, ihopFran, backlogg = false } = Astro.props;
+---
+<ul class="rader kl">
+  {
+    grupper.map((g) =>
+      g.saker.length >= ihopFran ? (
+        <li class="kl-grupp" data-klar-ids={g.saker.map((x) => x.nyckel).join(' ')} data-klar-tom>
+          <details>
+            <summary>
+              <span class="rad-huvud kl-rad">
+                <span class="titel" data-klar-antal>
+                  {g.ko.etikett(g.saker.length)}
+                </span>
+                {g.minuter > 0 && <span class="kl-tid sans">{cirka(g.minuter, true)}</span>}
+              </span>
+              <span class="meta kl-not">
+                {g.ko.namn}
+                {` · ${g.ko.text}`}
+                {!g.ko.vantar && !backlogg && ' · räknas inte i Väntar på mig'}
+              </span>
+              {g.ko.framsteg !== undefined && (
+                <span class="framsteg" role="img" aria-label={g.ko.text}>
+                  <span style={`width: ${Math.round(g.ko.framsteg * 100)}%`} />
+                </span>
+              )}
+            </summary>
+            <ul class="kl-saker sans">
+              {g.saker.map((x) => (
+                <li data-klar={x.nyckel}>
+                  <a href={x.href}>{x.titel}</a>
+                  {x.meta && <span class="meta"> · {x.meta}</span>}
+                </li>
+              ))}
+            </ul>
+            <p class="kl-nasta sans">
+              <a class="radknapp radknapp--kontur" href={g.saker[0].href}>
+                Ta nästa →
+              </a>
+              {g.ko.href !== g.saker[0].href && (
+                <a class="kl-alla" href={g.ko.href}>
+                  {g.ko.namn}
+                </a>
+              )}
+            </p>
+          </details>
+        </li>
+      ) : (
+        g.saker.map((x) => (
+          <li data-klar={x.nyckel}>
+            <div class="rad-huvud">
+              <a class="titel" href={x.href}>
+                {x.titel}
+              </a>
+              <span class="meta">
+                {g.ko.namn}
+                {x.meta && ` · ${x.meta}`}
+              </span>
+              <span class="kl-tid sans">{cirka(x.minuter, true)}</span>
+            </div>
+          </li>
+        ))
+      ),
+    )
+  }
+</ul>
+
+<style>
+  .kl summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .kl summary::-webkit-details-marker {
+    display: none;
+  }
+  .kl-rad {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .kl-rad .titel::before {
+    content: '▸';
+    display: inline-block;
+    width: 1em;
+    color: var(--ink-3);
+    font-size: 0.8em;
+  }
+  .kl details[open] .kl-rad .titel::before {
+    content: '▾';
+  }
+  .kl-not {
+    display: block;
+    padding-left: 1em;
+    font-size: 0.82rem;
+  }
+  .kl-tid {
+    margin-left: auto;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .kl .rad-huvud .kl-tid {
+    margin-left: auto;
+  }
+  .kl-saker {
+    list-style: none;
+    margin: 6px 0 4px;
+    padding: 0 0 0 1em;
+    font-size: 0.86rem;
+    line-height: 1.7;
+  }
+  .kl-saker a {
+    color: var(--ink);
+  }
+  .kl-nasta {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    margin: 4px 0 2px 1em;
+    font-size: 0.86rem;
+  }
+  .kl-nasta .radknapp {
+    font-size: 0.84rem;
+    padding: 3px 12px;
+  }
+  .framsteg {
+    display: block;
+    height: 4px;
+    margin: 6px 0 2px 1em;
+    background: var(--ground);
+    border-radius: 2px;
+    overflow: hidden;
+    max-width: 22rem;
+  }
+  .framsteg > span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+  }
+</style>

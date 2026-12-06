@@ -1,0 +1,772 @@
+---
+import Base from '../layouts/Base.astro';
+import Skold from '../components/Skold.astro';
+import Md from '../components/Md.astro';
+import PunktKort from '../components/PunktKort.astro';
+import Tidslinje from '../components/Tidslinje.astro';
+import PortfoljMarke from '../components/PortfoljMarke.astro';
+import NivaLista from '../components/NivaLista.astro';
+import OversynTabell from '../components/OversynTabell.astro';
+import MalkursLista from '../components/MalkursLista.astro';
+import SaRaknas from '../components/SaRaknas.astro';
+import ForslagKort from '../components/ForslagKort.astro';
+import RapportLast from '../components/RapportLast.astro';
+import KoFem from '../components/KoFem.astro';
+import KoLista from '../components/KoLista.astro';
+import UppfoljningKort from '../components/UppfoljningKort.astro';
+import { nivaLagen } from '../lib/kurser';
+import { getCollection } from 'astro:content';
+import { data, uppfoljning, url, kort, kortAr, iso, relativ, lang, dagStart, plusDagar } from '../lib/data';
+import { oversynLagen, delaOversyn, utanMalkurs, regler, skrivOversyn } from '../lib/oversyn';
+import { rapportUrl } from '../lib/rapportlasning';
+import { koerna, cirka } from '../lib/koer';
+import { forSida } from '../lib/markeringar';
+import { oppnaDriftfel } from '../lib/driftfel';
+
+const d = await data();
+const u = await uppfoljning();
+// Driftfel som står kvar (bevakning/driftfel.yaml): visas bara när det finns öppna.
+const driftfel = oppnaDriftfel(u.nu);
+// Förslagen per bolag (25 november 2026): ett bolags förslag står ihop, med knapparna Godkänn alla och Avvisa alla
+// när de är flera – Formens förslag för sig, teman och det som inte gäller ett bolag sist. Ordningen är listans egen
+// (brådskande först): gruppen står där dess första förslag står.
+const forslagGrupper = (() => {
+  const grupper = new Map<string, { id: string; namn: string; forslag: typeof u.forslag }>();
+  for (const f of u.forslag) {
+    const tes = f.tes ? d.teser.find((t) => t.id === f.tes) : undefined;
+    const bolag = tes?.data.innehav_id ?? f.bolag;
+    const id = f.slag === 'form' ? 'formen' : (bolag ?? (f.tema ? 'teman' : 'ovrigt'));
+    const namn =
+      f.slag === 'form'
+        ? 'Formen'
+        : (tes?.data.bolag ?? (f.bolag ? (d.innehav.find((i) => i.data.bolag_id === f.bolag)?.data.bolag ?? f.namn ?? f.bolag) : f.tema ? 'Teman' : 'Övrigt'));
+    if (!grupper.has(id)) grupper.set(id, { id, namn, forslag: [] });
+    grupper.get(id)!.forslag.push(f);
+  }
+  return [...grupper.values()];
+})();
+// Tes och målkurs per innehav: de med påminnelser och de som saknar målkurs.
+const lagen = await oversynLagen();
+// Kön delad i två: det som ska ses över nu (nytt sedan översynen, eller brådskande) och första översynerna.
+const delad = delaOversyn(lagen);
+const utanMal = utanMalkurs(lagen);
+const r = await regler();
+const flaggNamn: Record<string, string> = { atgard: '🔴', bevaka: '🟡', ljuspunkt: 'ljuspunkt' };
+// Köplistan: agenternas signaler de senaste 60 dagarna om bolag utanför portföljerna, senaste först.
+const iPortfoljerna = new Set(lagen.map((x) => x.id));
+const kopsignaler = (await getCollection('signaler'))
+  .filter((s) => !iPortfoljerna.has(s.data.bolag) && dagStart(s.data.datum) >= plusDagar(u.nu, -60))
+  .sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime() || a.id.localeCompare(b.id));
+const kandidatNamn = (id: string) =>
+  d.teser.find((t) => t.data.innehav_id === id || t.id === id)?.data.bolag ??
+  d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ??
+  id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const kandidatTes = (id: string) => d.teser.find((t) => t.data.innehav_id === id || t.id === id);
+const ejInfordaPunkter = [...new Map(u.ejInforda.map((x) => [x.punkt.id, x])).values()];
+const bolagNamn = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? id;
+const horisontNamn = { '1m': '1 mån', '3m': '3 mån', '12m': '12 mån' } as const;
+const nivaer = await nivaLagen();
+// Köerna: allt som väntar på mig räknas i src/lib/koer.ts – samma köer och tal som startsidans Väntar på mig och
+// /koer.json. Sidan visar Dagens fem, kön ihopslagen och, under dem, köerna i detalj – och backloggen längst ned.
+const ko = await koerna();
+const { rapporter: rk } = ko.ra;
+const pfText = ((n) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} och ${n.at(-1)}` : n.join('')))(rk.portfoljer.map((p) => p.namn));
+// En portfölj som räknas från en senare dag (fran_portfolj i bevakning/regler.yaml): "(Globalfond sedan 9 nov 2026)".
+const pfFran = rk.portfoljer.filter((p) => p.fran).map((p) => ` (${p.namn} sedan ${kortAr(p.fran!)})`).join('');
+// Mina markeringar på en rapportsida visar att jag börjat läsa den.
+const paborjade = new Map(
+  await Promise.all(rk.attLasa.filter((x) => x.sida).map(async (x) => [x.id, (await forSida(rapportUrl(x.id))).markeringar.length] as const)),
+);
+const koer = ko.koer;
+// Köerna utan något i (utan backloggen) samlas på en rad i stället för att ta plats; texterna och veckoplanen räknas
+// inte i talet och står på en egen rad.
+const tomma = koer.filter((k) => k.antal === 0 && k.backlogg === 0 && k.id !== 'motivera');
+const tommaText = tomma.map((k) => k.namn.toLowerCase());
+const utanfor = koer.filter((k) => (k.id === 'texter' || k.id === 'veckan') && (k.antal ?? 0) > 0);
+const lista = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} och ${x.at(-1)}` : x[0]);
+const KO_NAMN = Object.fromEntries(koer.map((k) => [k.id, k.namn]));
+const regel = ko.regel;
+// Viktigheten under ⓘ: köerna med grundvikt, högst först.
+const vikter = Object.entries(regel.vikt)
+  .filter(([k]) => KO_NAMN[k])
+  .sort((a, b) => b[1] - a[1])
+  .map(([k, v]) => `${KO_NAMN[k].toLowerCase()} ${v}`);
+const grans = Object.entries(regel.backlogg_dagar)
+  .filter(([k]) => KO_NAMN[k])
+  .map(([k, v]) => `${KO_NAMN[k].toLowerCase()} ${v}`);
+const minuter = Object.entries(regel.minuter)
+  .filter(([k]) => KO_NAMN[k])
+  .map(([k, v]) => `${KO_NAMN[k].toLowerCase()} ${v}`);
+// Besluten att följa upp: förväntningarna och standarduppföljningarna, sedan de stora utfallen – utom det som flyttat
+// till backloggen (det står längst ned).
+const iBackloggen = new Set(ko.saker.filter((x) => x.backlogg).map((x) => x.nyckel));
+const uppfKort = [...ko.ra.attFoljaUpp, ...ko.ra.stora];
+const uppfNu = uppfKort.filter((x) => !iBackloggen.has(x.nyckel));
+const uppfBack = uppfKort.filter((x) => iBackloggen.has(x.nyckel));
+---
+<Base titel="Att göra" aktiv="folj" bred>
+  <h1>Att göra</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+      Allt som väntar på mig, räknat {lang(u.nu)} ur Tes-banken (senast uppdaterad {u.bankUppdaterad ? lang(u.bankUppdaterad) : 'okänt'}), Beslutsloggen, dagboken, rapporterna, sparringen, förstudierna och Portföljkonstruktion. Överst Dagens fem – det viktigaste just nu, med en uppskattad tid –, sedan allt som väntar, ihopslaget kö för kö, och längst ned backloggen. Köerna räknas på ett ställe (<code>src/lib/koer.ts</code>), så startsidans Väntar på mig och morgonbriefen visar samma tal; backloggen – det som legat orört länge, första översynen, bedömningarna, målkurserna och bevakningslistan – räknas inte i talet, och affärerna utan motivering räknas bland kompletteringarna.
+    </p>
+  </SaRaknas>
+  <section class="sektion sektion--forst" id="dagens-fem">
+    <div class="sektion-huvud">
+      <h2>Dagens fem</h2>
+      <span class="antal">{ko.fem.length ? cirka(ko.femMinuter) : ''}</span>
+    </div>
+    <SaRaknas>
+      <p>
+        De {regel.dagens} viktigaste sakerna i kön just nu, var och en med en uppskattad tid. Varje sak får poäng: kön den står i ({lista(vikter)}), plus{' '}
+        {regel.bradskande} om den är brådskande (ett brådskande förslag, en nådd målkurs, en 🔴-flagga eller en viktig signal), plus {regel.passerat} när ett datum
+        passerat (förväntan i ett beslut, horisonten för en uppföljning) och plus {regel.innehavsvikt} per procent av portföljen som innehavet väger (största vikten i
+        någon portfölj). Högst poäng först, och högst {regel.per_ko} ur samma kö – resten står ihopslagna under; lika poäng – det som väntat längst. Tiden per sak, i minuter: {lista(minuter)}. Ett tryck på en rad visar poängen. Allt står i{' '}
+        <code>bevakning/regler.yaml</code> (<code>kon</code>).
+      </p>
+    </SaRaknas>
+    {ko.fem.length === 0 ? <p class="meta">Inget väntar just nu.</p> : <KoFem fem={ko.fem} koer={koer} />}
+  </section>
+
+  {
+    driftfel.length > 0 && (
+      <section class="sektion" id="driftfel">
+        <div class="sektion-huvud">
+          <h2>Driftfel som står kvar</h2>
+          <span class="antal">{driftfel.length}</span>
+        </div>
+        <SaRaknas rubrik="Så fungerar det">
+          <p>
+            Det som hindrar en körning från att göra sitt jobb och har stått kvar i minst tre körningar eller tre dagar – en källa som inte går att hämta, ett steg
+            som inte körs, tal på gammalt underlag. Listan förs varje vardagskväll ur körningarnas egna luckor (<code>bevakning/driftfel.yaml</code>) och räknas inte i
+            kön: felen rättas i chatten (”rätta driftfelet …”), och försvinner härifrån när de inte längre syns i körningen.
+          </p>
+        </SaRaknas>
+        <ul class="rader">
+          {driftfel.map((f) => (
+            <li id={`driftfel-${f.id}`}>
+              <div class="rad-huvud">
+                <span class="titel">{f.korning}</span>
+                <span class="tagg tagg--varning">{f.dagar} dagar</span>
+                <span class="meta">sedan {kort(new Date(f.sedan))}</span>
+              </div>
+              <p class="rad-text">{f.text}</p>
+              {f.behovs && (
+                <p class="rad-text meta">
+                  Behövs: {f.behovs}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="sektion" id="kon">
+    <div class="sektion-huvud">
+      <h2>Väntar på mig</h2>
+      <span class="antal">
+        {ko.antalVantar} {ko.antalVantar === 1 ? 'sak' : 'saker'}
+        {ko.minuter > 0 && ` · ${cirka(ko.minuter)}`}
+      </span>
+    </div>
+    <SaRaknas>
+      <p>
+        Allt som väntar, kö för kö i brådskeordning. När det är minst {regel.ihop_fran} saker av samma slag blir de en rad med antal och tid – tryck för att se dem,
+        eller <strong>Ta nästa</strong>. Talet är detsamma som på startsidan och i morgonbriefen; backloggen längst ned räknas inte i det.
+      </p>
+    </SaRaknas>
+    <KoLista grupper={ko.grupper} ihopFran={regel.ihop_fran} />
+    {tomma.length > 0 && <p class="tomma meta">Tomt just nu: {lista(tommaText)}.</p>}
+    {
+      utanfor.length > 0 && (
+        <p class="tomma meta">
+          Räknas inte i talet:{' '}
+          {utanfor.map((k, i) => (
+            <>
+              {i > 0 && ' · '}
+              <a href={k.href}>{k.kort}</a>
+            </>
+          ))}
+          .
+        </p>
+      )
+    }
+  </section>
+
+  <section class="sektion" id="uppfoljning">
+    <div class="sektion-huvud" data-klar-ids={uppfNu.map((x) => x.nyckel).join(' ')}>
+      <h2>Följ upp besluten</h2>
+      <span class="antal"><span data-klar-antal>{uppfNu.length}</span> {uppfNu.length === 1 ? 'beslut' : 'beslut'}</span>
+    </div>
+    <SaRaknas>
+      <p>
+        Förväntan och datumet står redan i beslutet. När datumet passerat räknar sajten utfallet – aktien i kronor mot portföljens jämförelseindex från
+        beslutets dag till förväntansdatumet, i beslutets riktning, som på Facit och Skicklighet – och frågar bara: rätt eller fel, och av rätt skäl? Ett
+        klick sparar uppföljningen i dagboken; meningen är frivillig och blir lärdomen (sidan Lärdomar). Ett beslut utan förväntansdatum följs upp efter{' '}
+        {lista(regel.uppfoljning_manader.map((m) => `${m}`))} månader, och ett beslut som gått mycket bättre eller sämre än index efter 3, 6 eller 12 månader
+        kommer upp som stort utfall. Ett köp och dess tillköp inom 45 dagar räknas som ett beslut. Kortet försvinner när det sparats.
+      </p>
+    </SaRaknas>
+    {uppfNu.length === 0 ? <p class="meta">Inget beslut att följa upp just nu{uppfBack.length ? ' – de äldre står i backloggen längst ned' : ''}.</p> : <ul class="rader">{uppfNu.map((x) => <UppfoljningKort x={x} />)}</ul>}
+  </section>
+
+  <section class="sektion" id="rapporter">
+    <div class="sektion-huvud" data-klar-ids={rk.attLasa.map((x) => `rapport:${x.id}`).join(' ')} data-klar-lankar={rk.attLasa.map((x) => x.href).join(' ')}>
+      <h2>Rapporter att läsa</h2>
+      <span class="huvud-hoger">
+        <span class="antal">
+          <span data-klar-antal>{rk.attLasa.length}</span> av {rk.totalt} kvar · {pfText}
+        </span>
+        {rk.attLasa.length > 0 && (
+          <a class="radknapp nasta-knapp" href={rk.attLasa[0].href} data-klar-lank>
+            Läs nästa →
+          </a>
+        )}
+      </span>
+    </div>
+    <span class="framsteg framsteg--stor" role="img" aria-label={`${rk.lasta} av ${rk.totalt} rapporter lästa`}>
+      <span style={`width: ${Math.round((rk.lasta / Math.max(1, rk.totalt)) * 100)}%`} />
+    </span>
+    <SaRaknas>
+      <p>
+        Varje kvartalsrapport sedan {kortAr(rk.fran)} för innehaven i {pfText}{pfFran}, äldst först och samma dag störst vikt först.
+        Bocka av en rapport med <strong>Läst</strong> här eller på rapportens sida när jag läst den: avbockningen sparas i dagboken och går att
+        ångra med ett tryck till. En rapport som inte gått att hämta står med länk till bolaget – läs den där och bocka av den här. Ett innehav som
+        sålts faller ur listan. Portföljerna och datumet står i <code>bevakning/regler.yaml</code> (<code>rapportlasning</code>).
+      </p>
+    </SaRaknas>
+    {
+      rk.attLasa.length === 0 ? (
+        <p class="meta">{rk.totalt ? `Alla ${rk.totalt} rapporter sedan ${kortAr(rk.fran)} är lästa.` : `Inga rapporter sedan ${kortAr(rk.fran)}.`}</p>
+      ) : (
+        <ul class="rader rl-ko">
+          {rk.attLasa.map((x) => {
+            const n = paborjade.get(x.id) ?? 0;
+            return (
+              <li data-klar={`rapport:${x.id}`} data-datum={iso(dagStart(x.datum))}>
+                <div class="rad-huvud">
+                  <a class="titel" href={x.href}>
+                    {x.namn} – {x.period}
+                  </a>
+                  <span class="meta">
+                    {kort(x.datum)}, <span class="relativ">{relativ(dagStart(x.datum), u.nu)}</span> · {x.viktText}
+                  </span>
+                  {!x.sida && (
+                    <span class="tagg tagg--varning" title="Rapporten har inte gått att hämta till sajten – läs den hos bolaget och bocka av den här.">
+                      Inte hämtad
+                    </span>
+                  )}
+                  {x.lasning && (
+                    <a class="tagg tagg--ljus" href={`${x.href}#lasningen`}>
+                      Claudes läsning
+                    </a>
+                  )}
+                  {x.presentation && (
+                    <a class="tagg" href={`${x.href}#presentationen`}>
+                      Presentation
+                    </a>
+                  )}
+                  {n > 0 && <span class="tagg">Påbörjad · {n === 1 ? 'en markering' : `${n} markeringar`}</span>}
+                  <span class="rl-ko-last">
+                    <RapportLast id={x.id} titel={`${x.namn} – ${x.period}`} bolag={[x.bolag]} />
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+
+  <section class="sektion" id="oversyn">
+    <div class="sektion-huvud" data-klar-ids={delad.nu.map((x) => `oversyn:${x.id}`).join(' ')}>
+      <h2>Att se över nu</h2>
+      <span class="huvud-hoger">
+        <span class="antal" data-klar-antal>{delad.nu.length} innehav</span>
+        {delad.nu.length > 0 && (
+          <a class="radknapp nasta-knapp" href={url.skriv({ typ: 'oversyn', ko: '1' })}>
+            Nästa att se över →
+          </a>
+        )}
+      </span>
+    </div>
+    <SaRaknas>
+      <p>
+        Innehav som setts över förut och där något hänt sedan dess: en rapport, en {r.handelse.flaggor.map((f) => flaggNamn[f] ?? f).join(' eller ')}-flagga i
+        morgonbriefen, en kursrörelse på minst {r.kurs.sedan_oversyn} % (eller {r.kurs.en_dag} % på en dag), nådd målkurs, en signal från en agent – eller mer än{' '}
+        {r.oversyn.senast_dagar} dagar sedan översynen. Här står också innehav som inte setts över men där det är brådskande: nådd målkurs, en
+        {' '}{r.handelse.flaggor.map((f) => flaggNamn[f] ?? f).join(' eller ')}-flagga eller en viktig signal. ”Nästa att se över” tar dem ett i taget, mest
+        brådskande först, och fortsätter sedan med första översynerna; påminnelsen försvinner när översynen är sparad. Gränserna står i{' '}
+        <code>bevakning/regler.yaml</code>; mer under <a href="/bevakning/">Bevakning</a>.
+      </p>
+    </SaRaknas>
+    {delad.nu.length === 0 ? <p class="meta">Inget nytt sedan översynerna.</p> : <OversynTabell lagen={delad.nu} />}
+  </section>
+
+  <section class="sektion" id="forsta">
+    <div class="sektion-huvud" data-klar-ids={delad.forsta.map((x) => `oversyn:${x.id}`).join(' ')}>
+      <h2>Första översynen</h2>
+      <span class="huvud-hoger">
+        <span class="antal">
+          {delad.oversedda} av {delad.totalt} innehav översedda · <span data-klar-antal>{delad.forsta.length}</span> med något som hänt
+        </span>
+        {delad.forsta.length > 0 && (
+          <a class="radknapp radknapp--kontur nasta-knapp" href={`${skrivOversyn(delad.forsta[0].id, delad.forsta[0].paminnelser[0])}&ko=1`}>
+            Ta nästa →
+          </a>
+        )}
+      </span>
+    </div>
+    <span class="framsteg framsteg--stor" role="img" aria-label={`${delad.oversedda} av ${delad.totalt} innehav översedda`}>
+      <span style={`width: ${Math.round((delad.oversedda / Math.max(1, delad.totalt)) * 100)}%`} />
+    </span>
+    <SaRaknas>
+      <p>
+        Innehav som aldrig setts över, där något hänt de senaste veckorna – en rapport, en kursrörelse eller en signal. En backlogg att beta av i lugn
+        takt, inte nyheter: när ett innehav setts över en gång flyttar nästa händelse det till ”Att se över nu”. Mest brådskande först, sedan störst vikt.
+      </p>
+    </SaRaknas>
+    {delad.forsta.length === 0 ? <p class="meta">Alla innehav med något som hänt har setts över minst en gång.</p> : <OversynTabell lagen={delad.forsta} max={10} />}
+  </section>
+
+  <section class="sektion" id="malkurser">
+    <div class="sektion-huvud" data-klar-ids={utanMal.map((x) => `malkurs:${x.id}`).join(' ')}>
+      <h2>Målkurser</h2>
+      <span class="huvud-hoger">
+        <span class="antal">
+          {lagen.length - utanMal.length} av {lagen.length} innehav har målkurs · <span data-klar-antal>{utanMal.length}</span> utan
+        </span>
+      </span>
+    </div>
+    <span class="framsteg framsteg--stor" role="img" aria-label={`${lagen.length - utanMal.length} av ${lagen.length} innehav har målkurs`}>
+      <span style={`width: ${Math.round(((lagen.length - utanMal.length) / Math.max(1, lagen.length)) * 100)}%`} />
+    </span>
+    <SaRaknas>
+      <p>
+        Målkursen – riktkursen – för varje innehav, utan översyn och utan DCF: <strong>Sätt målkurs</strong> öppnar en ruta där jag skriver kursen och,
+        om jag vill, hur jag satt den (multipel, analytikernas konsensus, summan av delarna, eget omdöme), ett lågt och ett högt fall och en kommentar.
+        Den sparas i dagboken och blir bolagets målkurs överallt – Innehav, bolagssidan, Möjligheter, Simulering och påminnelsen om nådd målkurs – när
+        sajten byggts om, några minuter senare; här syns den direkt. Den rör inte tesens läge och räknas inte som en översyn. Samma ruta finns vid
+        målkursen på bolagssidan, i Innehav, i översynerna ovan och på Möjligheter. Först innehaven utan målkurs, störst vikt först; under dem de som har
+        en, äldst satt först.
+      </p>
+    </SaRaknas>
+    <MalkursLista lagen={lagen} />
+  </section>
+
+  {
+    kopsignaler.length > 0 && (
+      <section class="sektion" id="koplistan">
+        <div class="sektion-huvud">
+          <h2>Köplistan</h2>
+          <span class="antal">
+            {kopsignaler.length} {kopsignaler.length === 1 ? 'signal' : 'signaler'} de senaste 60 dagarna
+          </span>
+        </div>
+        <SaRaknas rubrik="Om listan">
+          <p>
+            Agenternas signaler om bolag utanför portföljerna – bolagen jag har tes på eller märkt pipeline i dagboken. De blir inga påminnelser; veckobrevet tar
+            upp dem under "Bolag som kan vara intressanta".
+          </p>
+        </SaRaknas>
+        <ul class="rader">
+          {kopsignaler.map((s) => {
+            const tes = kandidatTes(s.data.bolag);
+            return (
+              <li data-datum={iso(dagStart(s.data.datum))}>
+                <div class="rad-huvud">
+                  {tes ? (
+                    <a class="titel" href={url.tes(tes.id)}>
+                      {kandidatNamn(s.data.bolag)}
+                    </a>
+                  ) : (
+                    <span class="titel">{kandidatNamn(s.data.bolag)}</span>
+                  )}
+                  {s.data.viktig && <span class="tagg tagg--varning">Viktig</span>}
+                  <a href={`/bevakning/#${s.id}`}>{s.data.rubrik}</a>
+                  <span class="meta">
+                    {s.data.agent} · {kort(s.data.datum)}
+                  </span>
+                </div>
+                {s.data.text && <Md as="p" class="rad-text" text={s.data.text} />}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="sektion" id="tidslinje">
+    <div class="sektion-huvud">
+      <h2>Tidslinje</h2>
+      <a class="antal" href="/kalender.ics" download>Lägg in i kalendern (.ics)</a>
+    </div>
+    <Tidslinje u={u} />
+    <SaRaknas rubrik="Om kalenderfilen">
+      <p>
+        Kalenderfilen har Tes-bankens kalender, punkternas prövningar, teser att ompröva, PA:s facit och rapportdagarna för PA:s innehav. Ladda ned den och importera i Google
+        Kalender eller Apple Kalender; den går inte att prenumerera på eftersom sajten ligger bakom inloggningen. Ladda ned den igen när
+        något ändrats – händelserna har fasta id:n och skrivs över.
+      </p>
+    </SaRaknas>
+  </section>
+
+  {
+    nivaer.length > 0 && (
+      <section class="sektion" id="nivaer">
+        <div class="sektion-huvud">
+          <h2>Kursnivåer</h2>
+          <span class="antal">{nivaer.length}</span>
+        </div>
+        <SaRaknas>
+          <p>
+            Nivåerna ur mina analyser (<code>tesbank/kursnivaer.yaml</code>) mot senaste stängningskurs i <code>kurser/</code>. ”Kvar” är hur
+            mycket kursen ska röra sig för att nå nivån.
+          </p>
+        </SaRaknas>
+        <NivaLista nivaer={nivaer} bolagNamn={bolagNamn} />
+      </section>
+    )
+  }
+
+  <section class="sektion" id="punkter">
+    <div class="sektion-huvud">
+      <h2>Punkter som är nära eller utlösta</h2>
+      <span class="antal">{u.lagen.length}</span>
+    </div>
+    {u.lagen.length === 0 && <p class="meta">Inga.</p>}
+    {
+      u.lagen.map((p) => (
+        <div class="med-tes">
+          <a class="tes-lank sans" href={url.tes(p.tes.id)}>{p.tes.data.bolag}</a>
+          <PunktKort punkt={p} />
+        </div>
+      ))
+    }
+  </section>
+
+  {
+    ejInfordaPunkter.length > 0 && (
+      <section class="sektion">
+        <div class="sektion-huvud">
+          <h2>Prövningar som inte förts in</h2>
+          <span class="antal">{ejInfordaPunkter.length} punkter</span>
+        </div>
+        <p class="liten">
+          Datapunkten har kommit men Tes-banken har inte uppdaterats sedan {u.bankUppdaterad ? lang(u.bankUppdaterad) : '–'}. Nästa
+          veckokörning prövar dem mot mina trösklar.
+        </p>
+        <ul class="rader">
+          {ejInfordaPunkter.map((x) => (
+            <li data-datum={iso(x.datum)}>
+              <div class="rad-huvud">
+                <Skold status={x.punkt.status} utanText />
+                <a class="titel" href={url.punkt(x.punkt.tes.id, x.punkt.id)}>{x.punkt.namn}</a>
+                <span class="meta">
+                  {x.punkt.tes.data.bolag} · prövades {kort(x.datum)}, <span class="relativ">{relativ(x.datum, u.nu)}</span>
+                </span>
+              </div>
+              {x.punkt.citat && <p class="rad-text citat">{x.punkt.citat}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Facit som väntar</h2>
+      <span class="antal">{u.facit.length}</span>
+    </div>
+    {u.facit.length === 0 && <p class="meta">Inga facit förfaller de närmaste 14 dagarna.</p>}
+    <ul class="rader">
+      {
+        u.facit.map((f) => (
+          <li data-datum={iso(f.forfaller)}>
+            <div class="rad-huvud">
+              <a class="titel" href={url.beslut(f.beslut.id)}>
+                {f.beslut.data.bolag}
+              </a>
+              <span>
+                {f.beslut.data.atgard} {kortAr(f.beslut.data.datum)}
+              </span>
+              <span class="tagg tagg--bevaka">{horisontNamn[f.horisont]}</span>
+              <PortfoljMarke portfolj={f.beslut.data.portfolj} />
+              <span class="meta">
+                förfaller {kort(f.forfaller)}, <span class="relativ">{relativ(f.forfaller, u.nu)}</span>
+              </span>
+            </div>
+            <p class="rad-text">
+              Bekräftande datapunkt: <Md text={f.beslut.data.datapunkt} />
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="sektion" id="forslag">
+    <div class="sektion-huvud">
+      <h2>Förslag som väntar på mitt ok</h2>
+      <span class="antal" data-forslag-antal>{u.forslag.length}</span>
+    </div>
+    <SaRaknas rubrik="Så fungerar det">
+      <p>
+        <strong>Godkänn</strong> med ett klick, <strong>Ändra</strong> för att skriva om förslaget med mina ord, eller <strong>Avvisa</strong> (skälet är
+        frivilligt). Förslagen står per bolag, och har ett bolag flera går det att ta
+        alla på en gång med <strong>Godkänn alla</strong> eller <strong>Avvisa alla</strong>. Beskedet sparas i dagboken. Åtgärder i förväg och Formens förslag
+        förs in samma kväll, nya punkter och teser vid nästa veckokörning – eller direkt när jag skriver ”för in förslagen” i chatten. Tills dess går
+        det att ångra. Bolaget med ett brådskande förslag först.
+      </p>
+    </SaRaknas>
+    {u.forslag.length === 0 && <p class="meta">Inga förslag väntar på mitt ok.</p>}
+    <ul class="rader">
+      {
+        forslagGrupper.map((g) => (
+          <>
+            {g.forslag.length > 1 && (
+              <li class="fk-grupp sans" data-fk-grupp={g.id}>
+                <span class="fk-grupp-namn">{g.namn}</span>
+                <span class="meta">{g.forslag.length} förslag</span>
+                <span class="fk-grupp-knappar ej-utskrift">
+                  <button type="button" class="fk-grupp-knapp fk-grupp-knapp--ja" data-grupp-gor="godkant">
+                    Godkänn alla
+                  </button>
+                  <button type="button" class="fk-grupp-knapp" data-grupp-gor="avvisat">
+                    Avvisa alla
+                  </button>
+                </span>
+                <span class="fk-grupp-status meta" aria-live="polite" />
+              </li>
+            )}
+            {g.forslag.map((f) => (
+              <ForslagKort f={f} grupp={g.id} />
+            ))}
+          </>
+        ))
+      }
+    </ul>
+    {
+      u.forslagBesked.length > 0 && (
+        <>
+          <h3 class="besked-rubrik" id="forslag-besked">
+            Mina besked som väntar på att föras in <span class="antal">{u.forslagBesked.length}</span>
+          </h3>
+          <ul class="rader">
+            {u.forslagBesked.map((x) => (
+              <ForslagKort f={x.forslag} besked={x.post} />
+            ))}
+          </ul>
+        </>
+      )
+    }
+  </section>
+
+  {
+    u.omprovning.length > 0 && (
+      <section class="sektion">
+        <h2>Teser att ompröva</h2>
+        <ul class="rader">
+          {u.omprovning.map((t) => (
+            <li data-datum={iso(t.data.omprovas!)}>
+              <div class="rad-huvud">
+                <a class="titel" href={url.tes(t.id)}>{t.data.bolag}</a>
+                <span class="meta">
+                  omprövas {t.data.omprovas_text ?? kort(t.data.omprovas!)}, <span class="relativ">{relativ(t.data.omprovas!, u.nu)}</span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    // Bara portföljerna som följs upp (portfoljer i bevakning/regler.yaml) – en portfölj jag inte förvaltar än ger inget att göra.
+    d.portfoljer.filter((p) => r.portfoljer.includes(p.id)).map((p) => {
+      const aktiva = d.innehav.filter((i) => i.data.portfolj === p.id && !i.data.salt);
+      const utan = u.utanTes.filter((i) => i.data.portfolj === p.id);
+      return (
+        aktiva.length > 0 && (
+          <section class="sektion">
+            <div class="sektion-huvud">
+              <h2>Innehav utan tes – {p.data.namn}</h2>
+              <span class="antal">
+                {utan.length} av {aktiva.length}
+              </span>
+            </div>
+            <p class="liten">Vikter enligt portföljfilen. De största innehaven utan tes är där en analys gör mest nytta.</p>
+            <p class="utan-tes sans">
+              {utan.map((i, n) => (
+                <>
+                  {n > 0 && ', '}
+                  <a href={url.bolag(i.data.bolag_id)}>{i.data.bolag}</a> <span class="meta">{i.data.vikt_text}</span>
+                </>
+              ))}
+            </p>
+          </section>
+        )
+      );
+    })
+  }
+
+  <section class="sektion" id="backlogg">
+    <details class="backlogg" open={ko.antalBacklogg > 0 && ko.antalVantar === 0}>
+      <summary>
+        <span class="sektion-huvud">
+          <h2>Backlogg</h2>
+          <span class="antal">
+            {ko.antalBacklogg} {ko.antalBacklogg === 1 ? 'sak' : 'saker'} · räknas inte i Väntar på mig
+          </span>
+        </span>
+      </summary>
+      <SaRaknas>
+        <p>
+          Det som legat orört länge, och backloggarna att beta av i lugn takt – första översynen, bedömningarna, målkurserna och bevakningslistan. En sak flyttar hit
+          när den legat orörd längre än gränsen för sin kö, i dagar: {lista(grans)}. Det brådskande flyttar aldrig. Inget försvinner härifrån: det står kvar tills
+          jag gjort det, och det jag gör här räknas som vanligt. Gränserna står i <code>bevakning/regler.yaml</code> (<code>kon.backlogg_dagar</code>).
+        </p>
+      </SaRaknas>
+      {ko.antalBacklogg === 0 ? <p class="meta">Backloggen är tom.</p> : <KoLista grupper={ko.backlogg} ihopFran={regel.ihop_fran} backlogg />}
+      {
+        uppfBack.length > 0 && (
+          <>
+            <h3 class="besked-rubrik">Beslut att följa upp i backloggen</h3>
+            <ul class="rader">
+              {uppfBack.map((x) => (
+                <UppfoljningKort x={x} />
+              ))}
+            </ul>
+          </>
+        )
+      }
+    </details>
+  </section>
+</Base>
+
+<style is:global>
+  .fk-grupp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .fk-grupp-namn {
+    font-weight: 600;
+  }
+  .fk-grupp-knappar {
+    display: inline-flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .fk-grupp-knappar[hidden] {
+    display: none;
+  }
+  .fk-grupp-knapp {
+    font: inherit;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    min-height: 30px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .fk-grupp-knapp:hover,
+  .fk-grupp-knapp--ja {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .fk-grupp-knapp:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .fk-grupp-status {
+    flex-basis: 100%;
+  }
+  .fk-grupp-status:empty {
+    display: none;
+  }
+</style>
+
+<style>
+  .sektion--forst {
+    margin-top: 0.6rem;
+  }
+  .tomma {
+    margin: 0.6rem 0 0;
+  }
+  .backlogg > summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .backlogg > summary::-webkit-details-marker {
+    display: none;
+  }
+  .backlogg > summary h2::before {
+    content: '▸ ';
+    color: var(--ink-3);
+  }
+  .backlogg[open] > summary h2::before {
+    content: '▾ ';
+  }
+  .framsteg--stor {
+    display: block;
+    height: 5px;
+    max-width: 24rem;
+    margin: 0.2rem 0 0.8rem;
+    background: var(--ground);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .framsteg--stor > span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+  }
+  .med-tes {
+    margin-top: 0.4rem;
+  }
+  .tes-lank {
+    font-size: 0.85rem;
+  }
+  .besked-rubrik {
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 1.6rem 0 0.4rem;
+  }
+  .besked-rubrik .antal {
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .utan-tes {
+    line-height: 1.9;
+  }
+  /* Bara tabellen behöver hela bredden; resten läses bäst i den vanliga spalten. */
+  .sektion:not(#oversyn, #forsta, #malkurser) {
+    max-width: var(--read);
+  }
+  .huvud-hoger {
+    display: inline-flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .nasta-knapp {
+    font-size: 0.86rem;
+    padding: 4px 14px;
+  }
+  .rl-ko-last {
+    margin-left: auto;
+  }
+</style>

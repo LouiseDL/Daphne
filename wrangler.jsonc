@@ -1,8 +1,62 @@
-// Inställningar för Cloudflare Workers. Sidans filer ligger i mappen "public".
 {
+  // Cloudflare Worker som serverar den statiska sajten i dist/ och tar emot dagboksinlägg på /api/*.
+  // Byggs och driftsätts automatiskt av Workers Builds vid varje push till main.
+  //
+  // FYLL I: allt som står inom <…> nedan. Hur du får fram värdena står på sajten under Kom igång
+  // (handbok/kom-igang.md). Tills de är ifyllda bygger sajten, men dagboken och sökningen fungerar inte.
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "daphne",
-  "compatibility_date": "2025-12-01",
+  "compatibility_date": "2026-10-24",
+  // Workern (worker/index.js) körs bara för /api/* och /filer/* (bilderna i grenen filer, se worker/index.js);
+  // allt annat serveras direkt ur dist/.
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./public"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/filer/*"]
+  },
+  // Browser Run (Cloudflares huvudlösa webbläsare) gör PDF:erna av sidorna (knappen PDF, POST /api/pdf) och av SEC:s
+  // HTML-rapporter första gången de öppnas (GET /api/originalet – sparade i KV, så att varje görs en gång). Ingår i
+  // Workers-planen – på den fria planen tio minuters webbläsartid om dagen, en PDF tar några sekunder.
+  "browser": {
+    "binding": "BROWSER"
+  },
+  // Sökningen på betydelse (worker/sok.js, sidan /sok/): Workers AI gör vektorerna (modellen qwen3-embedding-0.6b,
+  // 1024 dimensioner), Vectorize-indexet daphne-sok håller dem och KV-namnrymden håller listan över det som
+  // indexerats. Den schemalagda delen fyller indexet varje minut ur sajtens /sokindex/*.json; SOK_BATCH är hur många
+  // bitar en omgång embeddar. Samma KV-namnrymd håller också utkastet på Portföljsimulering och PDF:erna av SEC:s
+  // HTML-rapporter. Vectorize, KV och D1 skapas och skrivs in av arbetsflödet Cloudflare-uppsättning.
+  "ai": {
+    "binding": "AI"
+  },
+  // DATABASERNA: D1, KV och Vectorize läggs in här av arbetsflödet Cloudflare-uppsättning
+  // (Actions i GitHub, Kom igång steg 5) när de skapats. Utan dem fungerar sajten, men utan sökningen på betydelse,
+  // knappen PDF och bufferten (markeringar sparas då direkt i repot).
+  // <bindningar>
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  // Workers Logs: Workerns loggar syns under Workers & Pages → daphne → Logs.
+  "observability": {
+    "enabled": true
+  },
+  // Adressen: tills vidare daphne.<ditt-konto>.workers.dev – lås den med Cloudflare Access (Kom igång, steg 6).
+  // Med en egen domän: sätt workers_dev till false och lägg till
+  //   "routes": [{ "pattern": "noterat.dindoman.se", "custom_domain": true }]
+  "workers_dev": true,
+  "preview_urls": false,
+  // Dagboken: bara SKRIVARE får spara inlägg. ACCESS_* används för att kontrollera Access-tokenet.
+  // GITHUB_TOKEN är en hemlighet (Workers & Pages → daphne → Settings → Variables and Secrets) och
+  // står aldrig här: en finkornig GitHub-nyckel med Contents: Read and write på bara det här repot.
+  // ANTHROPIC_API_KEY (samma ställe) är nyckeln till Claude-API:t för knapparna Granska med Claude och
+  // Fråga Claude; utan den säger knapparna att nyckeln saknas.
+  "vars": {
+    "SKRIVARE": "<din e-postadress, samma som du loggar in med i Access>",
+    "ACCESS_TEAM": "<ditt-team>.cloudflareaccess.com",
+    "ACCESS_AUD": "<Application Audience (AUD) Tag från Access-applikationen>",
+    "GITHUB_REPO": "<ditt-github-konto>/<repots namn>",
+    "GITHUB_GREN": "main",
+    "SOK_BATCH": "16"
   }
 }

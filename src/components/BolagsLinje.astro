@@ -1,0 +1,501 @@
+---
+// Linjen överst på bolagssidan: var bolaget står i processen (Idé → Förstudie → Djupdykning → Analys → Tes → Beslut →
+// Uppföljning), nästa steg, det i kön som gäller bolaget (Väntar på dig – samma saker och kvittenser som Att göra) och
+// den gällande synen – tesen, målkursen, den största risken och den avgörande datapunkten, var och en med källan och
+// dagen – med de andra källornas siffror hopfällda under. Räknas i src/lib/linje.ts.
+import SaRaknas from './SaRaknas.astro';
+import { kortAr, url } from '../lib/data';
+import { kursText, procent, teckenKlass } from '../lib/kurser';
+import { uppsidaText } from '../lib/oversyn';
+import { STATUS_TEXT, type Linje, type Kalla } from '../lib/linje';
+
+interface Props {
+  linje: Linje;
+  namn: string;
+}
+const { linje, namn } = Astro.props;
+const { syn } = linje;
+const VEMS: Record<Kalla['vems'], string> = { mina: 'mina ord', claudes: 'Claudes ord', sajtens: '' };
+const kallaText = (k: Kalla) => [k.text, k.dag ? kortAr(k.dag) : null].filter(Boolean).join(', ');
+// Den största avvikelsen bland basfallen (DCF:n, riktkurserna) – uppsidans och nedsidans fall ligger långt ifrån av sig själva.
+const storst = linje.andra.filter((x) => x.basfall && x.kurs && x.avvikelse != null).sort((a, b) => Math.abs(b.avvikelse!) - Math.abs(a.avvikelse!))[0] ?? null;
+const harSyn = Boolean(syn.tes || syn.malkurs || syn.risk || syn.datapunkt);
+// Ett bolag utanför processen (bevakat, mött, frågor): en rad i stället för sju tomma steg.
+const tom = linje.tom;
+---
+<section class:list={['linje sans', { 'linje--tom': tom }]} id="linjen" aria-label={`Linjen för ${namn}`}>
+  {
+    tom && (
+      <p class="linje-tom">
+        <span class="linje-etikett">Linjen</span>
+        inte påbörjad – ingen idé på analyslistan, ingen studie, tes eller affär än.{' '}
+        <a href={url.skriv({ typ: 'pipeline', bolag: linje.id, steg: 'lista' })}>Lägg på analyslistan</a>
+      </p>
+    )
+  }
+  <ol class="linje-steg" hidden={tom}>
+    {
+      linje.steg.map((s) => (
+        <li class:list={['linje-s', `linje-s--${s.status}`, { 'linje-s--nu': s.aktuellt }]} aria-current={s.aktuellt ? 'step' : undefined}>
+          <span class="linje-prick" aria-hidden="true" />
+          <span class="linje-namn">{s.href ? <a href={s.href}>{s.namn}</a> : s.namn}</span>
+          <span class="linje-mer">
+            {s.status === 'gjort' || s.status === 'pagar' ? (
+              <>
+                {s.dag && <span class="linje-dag">{kortAr(s.dag)}</span>}
+                {s.text && <span class="linje-text">{s.text}</span>}
+              </>
+            ) : (
+              <span class="linje-text">
+                {STATUS_TEXT[s.status]}
+                {s.dag && ` · ${s.text || kortAr(s.dag)}`}
+              </span>
+            )}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+
+  {
+    linje.nasta && (
+      <p class="linje-nasta">
+        <span class="linje-etikett">Nästa steg</span>
+        {linje.nasta.href ? <a href={linje.nasta.href}>{linje.nasta.text}</a> : <span>{linje.nasta.text}</span>}
+        {linje.lage && <span class="meta"> · {linje.lage}</span>}
+      </p>
+    )
+  }
+
+  {
+    linje.vantar.length > 0 && (
+      <div class="linje-vantar" data-klar-ids={linje.vantar.every((s) => s.klar) ? linje.vantar.map((s) => s.klar).join(' ') : undefined} data-klar-tom>
+        {/* Talet räknas om i webbläsaren när något sparats efter bygget (data-klar-ids, Base.astro) – bara när varje sak har
+            en kvittens; förslagen räknas om av ForslagKort och har ingen. */}
+        <p class="linje-etikett">
+          Väntar på dig <span class="antal-liten" data-klar-antal>{linje.vantar.length}</span>
+        </p>
+        <ul>
+          {linje.vantar.map((s) => (
+            <li data-klar={s.klar ?? undefined}>
+              <span class:list={['tagg', { 'tagg--massing': s.vantar }]}>{s.koNamn}</span> <a href={s.href}>{s.text}</a>
+              {!s.vantar && <span class="meta"> · backloggen</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+
+  {
+    harSyn && (
+      <dl class="linje-syn">
+        <div>
+          <dt>Tes</dt>
+          <dd>
+            {syn.tes ? (
+              <>
+                <span class:list={{ citat: syn.tes.kalla.vems === 'mina' }}>{syn.tes.text}</span>
+                <span class="linje-kalla">
+                  ur {syn.tes.kalla.href ? <a href={syn.tes.kalla.href}>{kallaText(syn.tes.kalla)}</a> : kallaText(syn.tes.kalla)}
+                </span>
+              </>
+            ) : (
+              <span class="meta">ingen tes ännu</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Målkurs</dt>
+          <dd>
+            {syn.malkurs ? (
+              <>
+                <span class="siffra linje-stark" data-mk-visa="mal" data-mk-bolag={linje.id}>
+                  {kursText(syn.malkurs.malkurs)}
+                </span>{' '}
+                {syn.malkurs.kvar !== null && <span class:list={['siffra', teckenKlass(syn.malkurs.kvar)]}>{uppsidaText(syn.malkurs.kvar)}</span>}
+                <span class="linje-kalla">
+                  {syn.malkurs.kalla.href ? <a href={syn.malkurs.kalla.href}>{kallaText(syn.malkurs.kalla)}</a> : kallaText(syn.malkurs.kalla)} – den som gäller
+                </span>
+              </>
+            ) : (
+              <span class="meta">ingen ännu</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Största risk</dt>
+          <dd>
+            {syn.risk ? (
+              <>
+                {syn.risk.text}
+                <span class="linje-kalla">
+                  ur {syn.risk.kalla.href ? <a href={syn.risk.kalla.href}>{kallaText(syn.risk.kalla)}</a> : kallaText(syn.risk.kalla)}
+                  {syn.risk.kalla.vems === 'claudes' && ' – Claudes ord'}
+                </span>
+              </>
+            ) : (
+              <span class="meta">ingen nedskriven</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Avgörande datapunkt</dt>
+          <dd>
+            {syn.datapunkt ? (
+              <>
+                <span class="siffra">{kortAr(syn.datapunkt.dag)}</span> {syn.datapunkt.text}
+                <span class="linje-kalla">
+                  ur {syn.datapunkt.kalla.href ? <a href={syn.datapunkt.kalla.href}>{syn.datapunkt.kalla.text}</a> : syn.datapunkt.kalla.text}
+                </span>
+              </>
+            ) : (
+              <span class="meta">ingen i Tes-banken eller rapportkalendern</span>
+            )}
+          </dd>
+        </div>
+      </dl>
+    )
+  }
+
+  {
+    linje.andra.length > 0 && (
+      <details class="linje-andra">
+        <summary>
+          Andra siffror <span class="antal-liten">{linje.andra.length}</span>
+          {storst && (
+            <span class="meta">
+              {' '}
+              · basfallen skiljer mest <span class:list={['siffra', teckenKlass(storst.avvikelse)]}>{procent(storst.avvikelse, 0)}</span> ({storst.kalla.toLowerCase()}, {storst.vad})
+            </span>
+          )}
+        </summary>
+        <div class="tabell-ram">
+          <table class="tabell linje-tabell">
+            <thead>
+              <tr>
+                <th>Källa</th>
+                <th>Vad</th>
+                <th class="num">Värde</th>
+                <th class="num">Mot gällande</th>
+                <th>Dag</th>
+              </tr>
+            </thead>
+            <tbody>
+              {linje.andra.map((x) => (
+                <tr>
+                  <td>
+                    <a href={x.href}>{x.kalla}</a>
+                  </td>
+                  <td title={x.ur ?? undefined}>{x.vad}</td>
+                  <td class="num siffra">{x.kurs ? kursText(x.kurs) : `${x.procentPerAr!.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} % per år`}</td>
+                  <td class="num">
+                    {x.avvikelse != null ? (
+                      x.kurs ? (
+                        <span class:list={['siffra', teckenKlass(x.avvikelse)]}>{procent(x.avvikelse, 0)}</span>
+                      ) : (
+                        <span class="siffra">
+                          {x.avvikelse > 0 ? '+' : x.avvikelse < 0 ? '−' : '±'}
+                          {Math.abs(x.avvikelse).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} pe
+                        </span>
+                      )
+                    ) : (
+                      <span class="meta">{x.avvikelseText || '–'}</span>
+                    )}
+                  </td>
+                  <td class="siffra">{kortAr(x.dag)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="meta linje-not">
+          Mot gällande: värdet mot målkursen ovan ({syn.malkurs ? kursText(syn.malkurs.malkurs) : 'ingen målkurs'}); basfallets avkastning per år i
+          procentenheter (pe) mot Möjligheters förväntade avkastning ur målkursen
+          {linje.forvantad ? (
+            <>
+              {' '}
+              (<a href={linje.forvantad.href}>{linje.forvantad.procent.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} % per år</a>)
+            </>
+          ) : (
+            ' (saknas)'
+          )}
+          . Målkursen som gäller är den senast satta – det här är de andra källornas tal, inte en ny målkurs.
+        </p>
+      </details>
+    )
+  }
+
+  <SaRaknas class={tom && !harSyn ? 'linje-dold' : undefined}>
+    <p>
+      Linjen läser stegen där de står: Idé är analyslistan, Förstudie och Djupdykning Claudes studier, Analys Analysdatabanken (utkastet, mina versioner
+      och godkännandet), Tes Tes-banken, Beslut Beslutsloggen (eller nejet på analyslistan) och Uppföljning mina uppföljningar i dagboken och facit i
+      Beslutsloggen. Ett steg som inte gjorts när ett senare är gjort har hoppats över – ett innehav köpt utan förstudie visar det så. Det markerade steget
+      är där bolaget står nu.
+    </p>
+    <p>
+      Nästa steg är det första i kön som gäller bolaget och räknas i Väntar på mig – samma saker som Att göra, i samma ordning – och annars nästa steg
+      i linjen. Väntar på dig är allt i kön om bolaget, också backloggen (första översynen, bedömningen, målkursen).
+    </p>
+    <p>
+      Den gällande synen: tesen ur min godkända analys (första stycket under Tesen i en mening), annars ingressen i Tes-banken, annars min tes på
+      Djupanalys-kortet – den första meningen, ordagrant. Målkursen är den senast satta, var den än sattes (översyn, affär, bedömning, DCF eller satt
+      direkt) – samma som i faktaspalten, på Innehav och Möjligheter. Största risken är den första öppna punkten i Tes-banken, annars det första
+      i analysutkastets Det här skulle visa att jag har fel, den största risken i Gillar · Gillar inte och djupdykningens första avbrottsvillkor.
+      Den avgörande datapunkten är nästa punkt i Tes-banken med ett prövningsdatum, annars nästa rapport i rapportkalendern.
+    </p>
+    <p>
+      Andra siffror läses bara ur fälten i studiernas huvuden, aldrig ur texten: förstudiens och djupdykningens fall när fältet säger värdet i dag,
+      och basfallets avkastning per år; DCF:ns värde är den senast sparade DCF:n räknad med dagens kurs; analysutkastets riktkurs, bear och bull.
+      Ett tal i en annan valuta än målkursen jämförs inte. Sparringpartnerns svar har inga tal i fält och står inte med.
+    </p>
+  </SaRaknas>
+</section>
+
+<style>
+  .linje {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 10px 16px 8px;
+    margin: 0.6rem 0 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .linje-steg {
+    list-style: none;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0 4px;
+    counter-reset: steg;
+  }
+  .linje-steg[hidden] {
+    display: none;
+  }
+  .linje-tom {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .linje--tom {
+    padding-bottom: 6px;
+  }
+  .linje-s {
+    position: relative;
+    padding-top: 16px;
+    min-width: 0;
+    color: var(--ink-2);
+  }
+  /* Linjen mellan prickarna. */
+  .linje-s::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: -4px;
+    height: 2px;
+    background: var(--line-strong);
+  }
+  .linje-s:last-child::before {
+    right: 50%;
+  }
+  .linje-s:first-child::before {
+    left: 6px;
+  }
+  .linje-prick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    background: var(--paper);
+    box-sizing: border-box;
+  }
+  .linje-s--gjort .linje-prick {
+    background: var(--gron);
+    border-color: var(--gron);
+  }
+  .linje-s--pagar .linje-prick {
+    background: var(--massing);
+    border-color: var(--massing);
+  }
+  .linje-s--overhoppat .linje-prick {
+    border-style: dashed;
+    background: transparent;
+  }
+  .linje-s--nu .linje-prick {
+    box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--massing-text);
+  }
+  .linje-namn {
+    display: block;
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .linje-s--inte .linje-namn,
+  .linje-s--overhoppat .linje-namn {
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+  .linje-s--nu .linje-namn {
+    color: var(--massing-text);
+  }
+  .linje-namn a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .linje-namn a:hover {
+    text-decoration: underline;
+  }
+  .linje-mer {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    line-height: 1.3;
+  }
+  .linje-dag,
+  .linje-text {
+    display: block;
+  }
+  .linje-s--overhoppat .linje-text {
+    font-style: italic;
+  }
+  .linje-etikett {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    margin: 0 0.5rem 0 0;
+  }
+  p.linje-etikett {
+    margin: 0.2rem 0 0.15rem;
+  }
+  .linje-nasta {
+    margin: 0.25rem 0 0.35rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--line-strong);
+  }
+  .linje-nasta a {
+    font-weight: 600;
+  }
+  .linje-vantar ul {
+    list-style: none;
+    margin: 0 0 0.4rem;
+    padding: 0;
+  }
+  .linje-vantar li {
+    margin: 0.15rem 0;
+  }
+  .linje-vantar .tagg {
+    font-size: 0.7rem;
+  }
+  .linje-syn {
+    margin: 0.3rem 0 0.2rem;
+    padding: 0.45rem 0 0.2rem;
+    border-top: 1px solid var(--line-strong);
+    display: grid;
+    gap: 0.35rem;
+  }
+  .linje-syn > div {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 0 0.6rem;
+    align-items: baseline;
+  }
+  .linje-syn dt {
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .linje-syn dd {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 0.95rem;
+  }
+  .linje-stark {
+    font-weight: 600;
+  }
+  .linje-kalla {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .linje-andra {
+    border-top: 1px solid var(--line-strong);
+    padding-top: 0.35rem;
+    margin: 0.2rem 0 0.3rem;
+  }
+  .linje-andra summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .linje-tabell {
+    font-size: 0.82rem;
+    margin-top: 0.35rem;
+  }
+  .linje-not {
+    font-size: 0.76rem;
+    margin: 0.3rem 0 0;
+  }
+  .linje :global(.sa-raknas) {
+    margin: 0.2rem 0 0;
+  }
+  .linje :global(.linje-dold) {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    .linje {
+      padding: 8px 12px 6px;
+    }
+    /* På mobilen: stegen under varandra, linjen lodrät. */
+    .linje-steg {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .linje-s {
+      padding: 0 0 6px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.5rem;
+      align-items: baseline;
+    }
+    .linje-s::before {
+      top: 6px;
+      bottom: -6px;
+      left: 5px;
+      right: auto;
+      width: 2px;
+      height: auto;
+    }
+    .linje-s:first-child::before {
+      left: 5px;
+    }
+    .linje-s:last-child::before {
+      display: none;
+    }
+    .linje-prick {
+      top: 3px;
+    }
+    .linje-namn {
+      min-width: 6.5rem;
+    }
+    .linje-mer {
+      display: inline;
+    }
+    .linje-dag,
+    .linje-text {
+      display: inline;
+    }
+    .linje-dag + .linje-text::before {
+      content: ' · ';
+    }
+    .linje-syn > div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

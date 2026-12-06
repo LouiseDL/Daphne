@@ -1,0 +1,484 @@
+---
+// Bolagen, en tabell per portfölj: PA (mina egna investeringar) och Globalfond (fonden).
+// Ett bolag som finns i båda portföljerna står i båda tabellerna och har en gemensam sida.
+// Överst läget i en rad (som startsidan): portföljerna mot index, den viktade uppsidan till målkurserna, det som ska ses
+// över och de sålda. I tabellen en liten kursgraf för tre månader och en stapel för vikten.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import Skold from '../../components/Skold.astro';
+import LageRad, { type Ruta } from '../../components/LageRad.astro';
+import MalkursKnapp from '../../components/MalkursKnapp.astro';
+import Bolagsgrafer from '../../components/Bolagsgrafer.astro';
+import { bbgDag, finansEllerFastighet } from '../../lib/bloomberg';
+import { data, bolagen, url, kort, kortAr, TESEN } from '../../lib/data';
+import { perioder, utveckling, periodMedIndex, kursserie, procent, pe, teckenKlass, kursText, kronorPer } from '../../lib/kurser';
+import { oversynLagen, delaOversyn, skrivOversyn, viktadUppsida, uppsidaText, malkursKalla, spannText, MARKE } from '../../lib/oversyn';
+import { salda } from '../../lib/salda';
+import { onepagers } from '../../lib/onepager';
+
+const d = await data();
+// Målkursen och senaste översynen per bolag (innehaven som följs upp), och portföljernas viktade uppsida till målkurserna.
+const allaLagen = await oversynLagen();
+const lagen = new Map(allaLagen.map((x) => [x.id, x]));
+// Översynskön som på Att göra: det att se över nu (nytt sedan översynen, eller brådskande) och de första översynerna.
+const delad = delaOversyn(allaLagen);
+// Sålda innehav och de som väckts – kursnivån nådd eller en signal från agenten Sålda (sidan /salda/).
+const sald = await salda();
+const vackta = sald.filter((x) => x.lage === 'vaknat').length;
+const allaBolag = await bolagen();
+const teser = new Map(d.teser.map((t) => [t.data.innehav_id, t]));
+const beslutPer = (id: string, portfolj: string) => d.beslut.filter((b) => b.data.bolag_id === id && b.data.portfolj === portfolj);
+const ovriga = [...new Set(d.beslut.map((b) => b.data.bolag_id))].filter((id) => !allaBolag.has(id));
+// Utvecklingen i kronor under månaden (eller den längsta period kurserna räcker till).
+const allaPerioder = await perioder();
+const period = allaPerioder.find((x) => x.id === 'manad') ?? allaPerioder[0] ?? null;
+const utvPer = new Map(period ? await Promise.all(d.portfoljer.map(async (p) => [p.id, await utveckling(p.id, period)] as const)) : []);
+const periodRubrik = period ? period.namn.replace(/^./, (c) => c.toUpperCase()) : '';
+// Sorteringsvärden (data-v) för de klickbara rubrikerna: tal som tal, tomt där värdet saknas – de raderna
+// hamnar alltid sist. Kurser och målkurser räknas till kronor, så att tabellen inte jämför euro med kronor.
+const kursfil = period?.till ?? null;
+const sv = (x: number | null | undefined) => (x == null ? '' : String(x));
+const iKr = (k: { kurs: number; valuta: string } | null | undefined) => {
+  if (!k) return '';
+  const fx = kursfil ? kronorPer(kursfil, k.valuta) : null;
+  return String(fx == null ? k.kurs : k.kurs * fx);
+};
+
+// Läget i en rad. Portföljerna mot index räknas som på startsidan (till sista dagen där indexet finns), så att talen är
+// desamma på båda ställena; tabellens kolumn för perioden räknas på hela perioden.
+const utvIndex = period ? await Promise.all(d.portfoljer.map(async (p) => ({ p, u: await utveckling(p.id, await periodMedIndex(period, p.data.index)) }))) : [];
+const rutor: Ruta[] = [
+  // Portföljernas utveckling mot index visas inte längre.
+  ...utvIndex
+    .filter(() => false)
+    .map(({ p, u }) => ({
+      namn: `${p.data.namn} ${u.period.namn}`,
+      tal: procent(u.avk),
+      klass: teckenKlass(u.avk),
+      not: `${u.indexNamn ?? 'index'} ${u.indexAvk !== null ? procent(u.indexAvk) : 'saknas'}${u.mot !== null ? ` · ${pe(u.mot)}` : ''}`,
+      href: `#${p.id}`,
+      title: `${p.data.namn}: uppskattning i kronor, stängning ${kort(u.period.fran.data.datum)}–${kort(u.period.till.data.datum)}, dagens vikter räknade bakåt; täcker ${procent(u.tackning, 0, false)}${u.affarer > 0 ? `; ${u.affarer} affärer under perioden räknas inte` : ''}.`,
+    })),
+  ...d.portfoljer
+    .map((p) => ({ p, v: viktadUppsida(allaLagen, p.id) }))
+    .filter(({ v }) => v.antal > 0)
+    .map(({ p, v }) => ({
+      namn: `Uppsida ${p.data.namn}`,
+      tal: procent(v.uppsida),
+      klass: teckenKlass(v.uppsida),
+      not: `${v.antal} av ${v.antal + v.utan} har målkurs · ${procent(v.tackning, 0, false)} av vikten`,
+      href: `#${p.id}`,
+      title: `Viktad uppsida till målkurserna i ${p.data.namn}: ${uppsidaText(v.uppsida)} – ${v.antal} av ${v.antal + v.utan} innehav med målkurs, ${procent(v.tackning, 0, false)} av vikten${v.utan > 0 ? `; ${v.utan} saknar målkurs` : ''}.`,
+    })),
+  {
+    namn: 'Att se över',
+    tal: delad.nu.length,
+    not: delad.forsta.length > 0 ? `${delad.forsta.length} väntar på första översynen` : 'nytt sedan översynen',
+    href: delad.nu.length ? '/folj-upp/#oversyn' : '/folj-upp/#forsta',
+    title: 'Tes och målkurs efter en rapport, en händelse eller en kursrörelse',
+    klarIds: delad.nu.map((x) => `oversyn:${x.id}`),
+  },
+  ...(sald.length > 0
+    ? [
+        {
+          namn: 'Sålda',
+          tal: sald.length,
+          not: vackta > 0 ? `${vackta === 1 ? '1 väckt' : `${vackta} väckta`} – aktuellt igen` : 'när och varför, och vad som väcker dem',
+          href: '/salda/',
+        },
+      ]
+    : []),
+];
+
+// Kursgrafen i tabellen: de senaste tre månaderna i bolagets valuta, som en liten linje (76 × 22). Sorteras på
+// förändringen.
+const SB = 76;
+const SH = 22;
+type Spark = { d: string; x: number; y: number; andring: number; valuta: string; fran: Date };
+const sparkar = new Map<string, Spark | null>();
+for (const id of new Set(d.innehav.map((i) => i.data.bolag_id))) {
+  const { valuta, punkter } = await kursserie(id);
+  const sista = punkter.at(-1);
+  const fonster = sista ? punkter.filter((x) => x.datum.getTime() >= sista.datum.getTime() - 91 * 86400000) : [];
+  if (fonster.length < 5) {
+    sparkar.set(id, null);
+    continue;
+  }
+  const min = Math.min(...fonster.map((x) => x.kurs));
+  const max = Math.max(...fonster.map((x) => x.kurs));
+  const t0 = fonster[0].datum.getTime();
+  const t1 = sista!.datum.getTime();
+  const px = (t: number) => 1 + ((t - t0) / Math.max(1, t1 - t0)) * (SB - 5);
+  const py = (k: number) => (max === min ? SH / 2 : 2.5 + (1 - (k - min) / (max - min)) * (SH - 5));
+  sparkar.set(id, {
+    d: fonster.map((x, n) => `${n ? 'L' : 'M'}${px(x.datum.getTime()).toFixed(1)},${py(x.kurs).toFixed(1)}`).join(''),
+    x: px(t1),
+    y: py(sista!.kurs),
+    andring: sista!.kurs / fonster[0].kurs - 1,
+    valuta,
+    fran: fonster[0].datum,
+  });
+}
+// Viktstapeln: vikten mot portföljens största innehav.
+// One-pagern (src/lib/onepager.ts): märket PDF vid bolagen som har en – alltid den senaste versionen.
+const opPer = new Map([...(await onepagers()).keys()].map((b) => [b, `/onepager/${b}.pdf`]));
+const storstaVikt = new Map(d.portfoljer.map((p) => [p.id, Math.max(0, ...d.innehav.filter((i) => i.data.portfolj === p.id && !i.data.salt).map((i) => i.data.vikt ?? 0))]));
+---
+<Base titel="Innehav" aktiv="bolag" bred portfoljval="filter">
+  <h1>Innehav</h1>
+  <SaRaknas>
+    <p>
+    En tabell per portfölj, med vikter enligt portföljfilerna i <code>portfolj/</code>. Målkursen kommer ur dagboken – översyner, affärer,
+    bedömningar, DCF:er och målkurser satta direkt med pennan ✎ i kolumnen Målkurs – den senaste gäller – och uppsidan är målkursen mot senaste
+    kursen (negativ = nedsida). En målkurs satt med pennan syns direkt här och överallt när sajten byggts om. Sektor, drivare och briefer står på
+    bolagssidan. Under varje tabell står värderingen i grafer: samma åtta grafer som längst ned på Analyslistan, för portföljens innehav
+    (FCF-yield efter aktiebaserad ersättning; multiplarna i portföljens punkt vägs harmoniskt).
+  </p>
+    <p>
+      Rutorna överst: Uppsidan är viktad med innehavens vikter, bara bland
+      innehaven med målkurs. Kursgrafen i tabellen visar de senaste tre månaderna i bolagets valuta – en prick i grönt eller rött för upp eller ned –
+      och stapeln vid vikten jämför med portföljens största innehav.
+    </p>
+  </SaRaknas>
+  <LageRad rutor={rutor} etikett="Läget" />
+
+  {
+    d.portfoljer.map((p) => {
+      // Störst först; innehav utan angiven vikt därefter och sålda sist.
+      const rader = d.innehav
+        .filter((i) => i.data.portfolj === p.id)
+        .sort((a, b) => Number(Boolean(a.data.salt)) - Number(Boolean(b.data.salt)) || (b.data.vikt ?? -1) - (a.data.vikt ?? -1));
+      const grafRader = rader
+        .filter((i) => !i.data.salt)
+        .map((i, n) => ({ id: i.data.bolag_id, namn: i.data.bolag, grupp: n < 10 ? 'stor' : 'ovrig', vikt: typeof i.data.vikt === 'number' ? i.data.vikt : null, finans: finansEllerFastighet(i.data.bolag, i.data.sektor) }));
+      return (
+        <section class="sektion" id={p.id} data-portfolj={p.id}>
+          <div class="sektion-huvud">
+            <h2>{p.data.namn}</h2>
+            <span class="antal">{rader.length} innehav</span>
+          </div>
+          <p class="liten">
+            {p.data.beskrivning}
+            {rader.length > 0 && (p.data.not ? ` ${p.data.not}` : p.data.per ? ` Vikter per ${kortAr(p.data.per)}.` : '')}
+          </p>
+          {rader.length === 0 ? (
+            <p class="meta">
+              Inga innehav inlagda ännu – fyll i <code>{p.data.fil}</code>.
+            </p>
+          ) : (
+            <div class="tabell-ram">
+              <table class="tabell" data-sortera>
+                <thead>
+                  <tr>
+                    <th>Bolag</th>
+                    <th class="num">Vikt</th>
+                    {period && <th class="num">Kurs</th>}
+                    <th data-fallande title="Kursen de senaste tre månaderna, i bolagets valuta – sorteras på förändringen">3 mån</th>
+                    {period && <th class="num">{periodRubrik}</th>}
+                    <th class="num">Målkurs</th>
+                    <th class="num" title="Målkursen mot senaste kursen – negativ är nedsida">Uppsida</th>
+                    <th title="Senaste översynen – stigande ordning visar de äldsta först">Översyn</th>
+                    <th data-fallande title="Utlösta punkter först, sedan de nära">Tes</th>
+                    <th class="num">Beslut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rader.map((i) => {
+                    const id = i.data.bolag_id;
+                    const t = teser.get(id);
+                    const narmast = t?.data.punkter.filter((x) => x.status === 'utlost' || x.status === 'nara') ?? [];
+                    const rad = utvPer.get(p.id)?.rader.find((x) => x.innehav.id === i.id);
+                    const l = i.data.salt ? undefined : lagen.get(id);
+                    return (
+                      <tr class={i.data.salt ? 'salt' : undefined} data-sist={i.data.salt ? '' : undefined}>
+                        <td data-v={i.data.bolag}>
+                          <a href={url.bolag(id)}>{i.data.bolag}</a>
+                          {opPer.get(id) && (
+                            <a class="onepager" href={opPer.get(id)} target="_blank" rel="noopener" title={`One-pager för ${i.data.bolag} – caset på en sida (PDF)`}>
+                              PDF
+                            </a>
+                          )}
+                          {i.data.utkast && <span class="meta"> (utkast)</span>}
+                          {i.data.salt && (
+                            <a class="meta" href={`/salda/#${id}-${p.id}`}>
+                              {' '}
+                              (sålt {kort(i.data.salt)})
+                            </a>
+                          )}
+                        </td>
+                        <td class="num vikt" data-v={sv(i.data.vikt)}>
+                          {!i.data.salt && (i.data.vikt ?? 0) > 0 && (storstaVikt.get(p.id) ?? 0) > 0 && (
+                            <span class="vikt-spar" aria-hidden="true">
+                              <span style={`width: ${Math.max(4, Math.round(((i.data.vikt ?? 0) / storstaVikt.get(p.id)!) * 100))}%`} />
+                            </span>
+                          )}
+                          {i.data.vikt_text}
+                        </td>
+                        {period && (
+                          <td class="num siffra" data-v={iKr(rad?.kursTill)}>
+                            {rad?.kursTill ? kursText(rad.kursTill) : <span class="meta">–</span>}
+                          </td>
+                        )}
+                        {(() => {
+                          const sp = sparkar.get(id);
+                          return (
+                            <td class="spark" data-v={sp ? String(sp.andring) : ''}>
+                              {sp ? (
+                                <svg
+                                  viewBox={`0 0 ${SB} ${SH}`}
+                                  width={SB}
+                                  height={SH}
+                                  role="img"
+                                  aria-label={`Kursen sedan ${kort(sp.fran)}: ${procent(sp.andring)} i ${sp.valuta}`}
+                                >
+                                  <title>{`Sedan ${kort(sp.fran)}: ${procent(sp.andring)} i ${sp.valuta}`}</title>
+                                  <path class="spark-linje" d={sp.d} />
+                                  <circle class:list={['spark-slut', teckenKlass(sp.andring)]} cx={sp.x.toFixed(1)} cy={sp.y.toFixed(1)} r="2.2" />
+                                </svg>
+                              ) : (
+                                <span class="meta">–</span>
+                              )}
+                            </td>
+                          );
+                        })()}
+                        {period && (
+                          <td
+                            class:list={['num siffra', teckenKlass(rad?.r)]}
+                            data-v={sv(rad?.r)}
+                            title={rad?.harledd ? 'Startkursen är härledd ur depåkursen' : undefined}
+                          >
+                            {rad?.r != null ? procent(rad.r) : <span class="meta">–</span>}
+                            {rad?.affarer ? <span class="meta" title="Affärer under perioden">*</span> : null}
+                          </td>
+                        )}
+                        <td class="num malkurs" data-v={iKr(l?.malkurs)}>
+                          {l?.malkurs ? (
+                            <span
+                              class="siffra"
+                              data-mk-visa="mal"
+                              data-mk-bolag={id}
+                              title={`Satt ${kortAr(l.malkurs.datum)} (${malkursKalla(l.malkurs)})${spannText(l.malkurs) ? ` – ${spannText(l.malkurs)}` : ''}`}
+                            >
+                              {kursText(l.malkurs)}
+                            </span>
+                          ) : (
+                            <span class="meta" data-mk-visa={l ? 'mal' : undefined} data-mk-bolag={l ? id : undefined}>
+                              –
+                            </span>
+                          )}
+                          {l && (
+                            <MalkursKnapp
+                              bolag={id}
+                              namn={i.data.bolag}
+                              kurs={l.kurs?.kurs ?? null}
+                              malkurs={l.malkurs ? { kurs: l.malkurs.kurs, valuta: l.malkurs.valuta, lag: l.malkurs.lag, hog: l.malkurs.hog, metod: l.malkurs.metod } : null}
+                              oversyn={skrivOversyn(id)}
+                            />
+                          )}
+                        </td>
+                        <td class="num uppsida" data-v={sv(l?.kvar)}>
+                          <span data-mk-visa={l ? 'upp' : undefined} data-mk-bolag={l ? id : undefined} data-mk-kurs={l?.kurs?.kurs.kurs} data-mk-kursvaluta={l?.kurs?.kurs.valuta}>
+                            {l?.kvar != null ? (
+                              <>
+                                <span class:list={['siffra', teckenKlass(l.kvar)]}>{procent(l.kvar)}</span>
+                                {(l.nadd || l.nara) && <span class:list={['kvar', { 'kvar--nara': l.nara, 'kvar--nadd': l.nadd }]}>{l.nadd ? 'nådd' : 'nära'}</span>}
+                              </>
+                            ) : (
+                              <span class="meta">–</span>
+                            )}
+                          </span>
+                        </td>
+                        <td class="oversyn" data-v={l ? String(l.sist ? l.sist.getTime() : 0) : ''}>
+                          {l ? (
+                            <>
+                              {l.sist ? (
+                                <a href={url.dagbok(l.senaste!.id)} title={l.tesen ? `Tesen: ${TESEN[l.tesen].toLowerCase()}` : undefined}>
+                                  {kort(l.sist)}
+                                </a>
+                              ) : (
+                                l.paminnelser.length === 0 && <span class="meta">–</span>
+                              )}
+                              {l.paminnelser.length > 0 && (
+                                <a
+                                  class="folj-marke"
+                                  data-klar={`oversyn:${id}`}
+                                  href={skrivOversyn(id, l.paminnelser[0])}
+                                  title={l.paminnelser.map((x) => `${MARKE[x.typ].text}: ${x.rubrik}`).join('\n')}
+                                >
+                                  Se över
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <span class="meta">–</span>
+                          )}
+                        </td>
+                        <td
+                          data-v={
+                            t
+                              ? String(
+                                  t.data.punkter.filter((x) => x.status === 'utlost').length * 10000 +
+                                    t.data.punkter.filter((x) => x.status === 'nara').length * 100 +
+                                    t.data.punkter.length,
+                                )
+                              : ''
+                          }
+                        >
+                          {t ? (
+                            <a href={url.bolag(id) + '#tes'} class="tes-cell" title={narmast.map((x) => `${x.id} ${x.namn}`).join('\n') || undefined}>
+                              {narmast.length > 0 ? narmast.map((x) => <Skold status={x.status} utanText />) : <Skold status="oppen" utanText />}
+                              <span>{t.data.punkter.length} punkter</span>
+                            </a>
+                          ) : (
+                            <span class="meta">–</span>
+                          )}
+                        </td>
+                        <td class="num" data-v={String(beslutPer(id, p.id).length)}>{beslutPer(id, p.id).length || ''}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {/* Värderingen i grafer (sedan 26 november 2026): Analyslistans åtta grafer för portföljens aktiva innehav –
+              de tio största i egen färg, portföljen som en vägd punkt. Låg först på en egen sida under Konstruktion. */}
+          {bbgDag && grafRader.length > 0 && (
+            <div class="innehav-grafer" id={`grafer-${p.id}`}>
+              <div class="sektion-huvud">
+                <h3>Värderingen i grafer</h3>
+                <span class="antal">Bloombergs tal · {kort(new Date(`${bbgDag}T12:00:00Z`))}</span>
+              </div>
+              <p class="liten">
+                Innehaven mot tillväxt, kvalitet, sin egen historik och estimaten. Cirkelns storlek är vikten i portföljen. Den streckade linjen är
+                sambandet bland innehaven: blå cirklar ligger längst från linjen på den attraktiva sidan, orange längst på den andra och grå däremellan.
+                Rombarna är portföljens vägda snitt (fylld) och median (ihålig), och fyrkanten är index. Banker, fastigheter och investmentbolag är inte
+                med i graferna med FCF-yield, EV/EBIT och poäng.
+              </p>
+              <Bolagsgrafer portfolj bolag={grafRader} vagd={{ namn: p.data.namn, innehav: grafRader.filter((r) => r.vikt != null).map((r) => ({ id: r.id, vikt: r.vikt!, finans: r.finans })) }} />
+            </div>
+          )}
+        </section>
+      );
+    })
+  }
+
+  {
+    ovriga.length > 0 && (
+      <section class="sektion">
+        <h2>Utanför portföljerna</h2>
+        <p class="liten">Bolag med beslut i Beslutsloggen som inte finns i någon portföljfil.</p>
+        <p class="sans">
+          {ovriga.map((id, n) => {
+            const b = d.beslut.find((x) => x.data.bolag_id === id)!;
+            return (
+              <>
+                {n > 0 && ', '}
+                <a href={url.bolag(id)}>{b.data.bolag}</a>
+              </>
+            );
+          })}
+        </p>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  /* Rubrikraden i ett avsnitt får samma luft ovanför sig som avsnittet självt – sidan är tät. */
+  .sektion-huvud h2 {
+    margin-top: 0;
+  }
+  .tes-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+  tr.salt td {
+    color: var(--ink-3);
+  }
+  .spark {
+    padding-top: 6px;
+    padding-bottom: 2px;
+  }
+  .spark svg {
+    display: block;
+    overflow: visible;
+  }
+  .spark-linje {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  tr.salt .spark-linje {
+    stroke: var(--grey);
+  }
+  .spark-slut {
+    fill: var(--ink-2);
+  }
+  .spark-slut.pos {
+    fill: var(--green);
+  }
+  .spark-slut.neg {
+    fill: var(--red);
+  }
+  .vikt-spar {
+    display: inline-block;
+    width: 2.6rem;
+    height: 5px;
+    margin-right: 8px;
+    vertical-align: 0.15em;
+    background: var(--line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .vikt-spar > span {
+    display: block;
+    height: 100%;
+    background: var(--massing);
+  }
+  .malkurs,
+  .uppsida {
+    white-space: nowrap;
+  }
+  .tabell td.num {
+    white-space: nowrap;
+  }
+  .kvar {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+  .kvar--nara {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .kvar--nadd {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .oversyn {
+    white-space: nowrap;
+  }
+  .folj-marke {
+    display: inline-block;
+    margin-left: 4px;
+    font-size: 0.72rem;
+    text-decoration: none;
+    color: var(--benvit);
+    background: var(--gron);
+    border-radius: 999px;
+    padding: 1px 8px;
+  }
+  .folj-marke:hover {
+    background: var(--gron-mork);
+    color: var(--benvit);
+  }
+  .innehav-grafer {
+    margin-top: 1.6rem;
+  }
+</style>

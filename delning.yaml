@@ -1,0 +1,22 @@
+# Delningen med en annan sajt (sedan 6 december 2026): knappen "Dela med …" på analyser, förstudier, djupdykningar och
+# one-pagers, och tankarna på sidan Delat (/delat-med-mig/). Det jag delar kopieras av arbetsflödet Dela till
+# mottagarens repo och står där under Delat med mig – läsbart, med "Delat av <fran>". Detaljerna: docs/delning.md.
+#
+# med:    mottagarens namn, som det står på knappen ("Dela med Eric").
+# repo:   mottagarens repo på GitHub, konto/namn. Tomt = delningen är inte inställd och knapparna syns inte.
+# fran:   mitt namn, som det står hos mottagaren ("Delat av Louise").
+# adress: min sajts adress – one-pagerns delningslänk skickas med den.
+# stoppord: ord som aldrig får skickas – en delning som innehåller något av dem stoppas och står som stoppad här.
+#   Skriftlägeskänsligt, hela ord. Till exempel fondens interna namn eller annat arbetsgivaren inte vill se utanför.
+#
+# ta_emot: separat (frivilligt) – det som delas med mig läggs i delat/kopior/ och syns bara under Delat, inte bland mina
+#   egna förstudier, djupdykningar och analyser. Den andras arbetsflöde läser fältet. Utan fältet: bland de egna.
+#
+# Nyckeln: arbetsflödet behöver hemligheten DELA_TOKEN i det här repots inställningar på GitHub (Settings → Secrets
+# and variables → Actions) – en fine-grained token som mottagaren skapat för SITT repo med Contents: Read and write,
+# lämnad direkt till mig, aldrig i en chatt.
+med: Eric
+repo: 'ELilliestrom/noterat'
+fran: Louise
+adress: ''
+stoppord: []

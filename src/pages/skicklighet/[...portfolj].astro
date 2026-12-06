@@ -1,0 +1,1651 @@
+---
+// Skicklighet: besluten mätta som Inalytics, Essentia och Cabot mäter förvaltare – hit rate och payoff,
+// nyköp mot tillköp, försäljningar mot ett slumpmässigt alternativ, alfaavklingning och storlekssättning –
+// och det de inte har: motiveringarna, övertygelsen, skälen och flaggan vid beslutet. Räknas ur
+// Beslutsloggen, dagboken, kursfilerna och portföljfilerna vid bygget (src/lib/skicklighet.ts).
+// En sida per portfölj och en för totalen: /skicklighet/ är alla portföljer, där ett bolag är
+// en enhet – tillköp i samma bolag inom 45 dagar i vilken portfölj som helst är ett beslut, och en speglad affär
+// räknas en gång – och /skicklighet/<portfölj>/ är portföljens egna affärer mot dess eget index.
+import { render, getEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import VyVal from '../../components/VyVal.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import { data, url, kort, kortAr, lang, SKAL, VARFOR, INFO_NAMN, FLAGGA_VID_BESLUT, plusDagar, isoVecka, iFacit, type FlaggaVidBeslut } from '../../lib/data';
+import { skicklighet, statistik, utfall, kravdHitRate, byten, HORISONTER, KATEGORI, RAPPORT_LAGE, RIKTMARKEN, type Affar, type HK, type Statistik, type RapportLage } from '../../lib/skicklighet';
+import { arkivet } from '../../lib/analysdatabank';
+
+export async function getStaticPaths() {
+  const d = await data();
+  const s = await skicklighet();
+  // affärer än (Globalfond) står i raden överst men får ingen sida förrän den har affärer.
+  const vyer = d.portfoljer.filter((p) => [...s.affarer, ...s.speglade].some((a) => a.portfolj === p.id)).map((p) => p.id);
+  return [{ params: { portfolj: undefined } }, ...vyer.map((portfolj) => ({ params: { portfolj } }))];
+}
+
+const s = await skicklighet();
+const d = await data();
+// Vyn: null = totalen (alla portföljer, bolaget som enhet), annars portföljens id.
+const vy: string | null = Astro.params.portfolj ?? null;
+const vyNamn = vy ? (d.portfoljer.find((p) => p.id === vy)?.data.namn ?? vy) : 'Totalt';
+const allaAffarer = [...s.affarer, ...s.speglade];
+// Portföljens egna affärer räknar också de speglade (PA-Mini:s affärer gjorda efter PA); totalen räknar dem en gång, i PA.
+const affarerI = (p: string | null) => (p ? allaAffarer.filter((a) => a.portfolj === p) : s.affarer);
+const A = affarerI(vy);
+// Ett beslut: tillköpen i samma bolag inom 45 dagar – i portföljen (episoden), eller över alla portföljer i totalen (enheten).
+const beslutAv = (a: Affar) => (vy ? a.episod : a.enhet);
+const avklingningen = vy ? s.avklingningAv(A) : s.avklingning;
+const storleken = vy ? s.storlek.filter((p) => p.portfolj === vy) : s.storlek;
+const kop = A.filter((a) => a.typ === 'kop');
+const salj = A.filter((a) => a.typ === 'salj');
+const H = HORISONTER;
+const HV = H.filter((h) => h.k !== 'nu');
+const forsta = A.length ? A.reduce((m, a) => (a.datum < m ? a.datum : m), A[0].datum) : null;
+const sista = A.length ? A.reduce((m, a) => (a.datum > m ? a.datum : m), A[0].datum) : null;
+const bolag = new Set(A.map((a) => a.bolagId)).size;
+const episoder = new Set(A.map(beslutAv)).size;
+const portfoljer = [...new Set(A.map((a) => a.portfolj))];
+
+// Format
+const pe = (x: number | null | undefined, dec = 1) => (x == null ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(dec).replace('.', ',')}`);
+const proc = (x: number | null | undefined) => (x == null ? '–' : `${Math.round(x * 100)} %`);
+const kvot = (x: number | null | undefined) => (x == null ? '–' : x.toFixed(2).replace('.', ','));
+const tecken = (x: number | null | undefined) => (x == null ? undefined : x > 0 ? 'pos' : x < 0 ? 'neg' : undefined);
+const ki = (st: Statistik) => (st.ki ? `${Math.round(st.ki[0] * 100)}–${Math.round(st.ki[1] * 100)} %` : '–');
+
+// Statistik per horisont för köp, sälj och alla.
+const perH = H.map((h) => ({
+  h,
+  kop: statistik(kop.map((a) => utfall(a, h.k))),
+  salj: statistik(salj.map((a) => utfall(a, h.k))),
+  alla: statistik(A.map((a) => utfall(a, h.k))),
+  // Per episod: tillköpen i samma bolag räknas som ett beslut (snittet av affärerna).
+  episod: statistik(
+    [...new Set(A.map(beslutAv))].map((e) => {
+      const u = A.filter((a) => beslutAv(a) === e)
+        .map((a) => utfall(a, h.k))
+        .filter((x): x is number => x !== null);
+      return u.length ? u.reduce((x, y) => x + y, 0) / u.length : null;
+    }),
+  ),
+}));
+// Horisonten som har flest beslut bland de fasta – den bär diagrammet och gruppernas tabeller.
+const bast = [...perH].filter((x) => x.h.k !== 'nu').sort((a, b) => b.alla.n - a.alla.n)[0];
+const HK1: HK = bast && bast.alla.n > 0 ? bast.h.k : 'nu';
+const hNamn = (k: HK) => H.find((h) => h.k === k)!.namn;
+// Nejen: bolagen jag avfärdat på analyslistan räknas på träffsäkerhet för sig – aldrig bland köpen
+// och försäljningarna eller i Alla. Utfallet är bolaget mot index sedan nejet med omvänt tecken (plus = rätt nej: bolaget
+// gick sämre än index), ur kursjobbet (bevakning/data/avfardade.yaml). Bara i totalen – ett nej hör inte till en portfölj.
+const nejen = vy ? [] : await arkivet();
+const nejUtfall = (k: HK) =>
+  nejen.map((n) => {
+    const m = k === 'nu' ? n.motIndex : (n.horisonter[k as '1m' | '3m' | '6m' | '12m'] ?? null);
+    return { n, u: m == null ? null : -m };
+  });
+const nejPerH = H.map((h) => {
+  const v = nejUtfall(h.k);
+  return { h, alla: statistik(v.map((x) => x.u)), djup: statistik(v.filter((x) => x.n.efterDjup).map((x) => x.u)), lista: statistik(v.filter((x) => !x.n.efterDjup).map((x) => x.u)) };
+});
+const forstaNadd = (k: HK) => {
+  const h = H.find((x) => x.k === k)!;
+  if (!forsta || h.k === 'nu') return null;
+  // Första dagen då någon affär når horisonten – affärer i en avslutad portfölj når den aldrig efter avslutet.
+  const slut = (portfolj: string) => d.portfoljer.find((p) => p.id === portfolj)?.data.avslutad ?? null;
+  const kandidater = A.map((a) => ({ dag: new Date(a.datum.getTime() + h.dagar * 86400000), slut: slut(a.portfolj) }))
+    .filter((x) => !x.slut || x.dag <= x.slut)
+    .map((x) => x.dag);
+  return kandidater.length ? kandidater.reduce((m, x) => (x < m ? x : m)) : null;
+};
+
+// Omdöme mot riktmärkena.
+function omdome(st: Statistik): { text: string; klass: string } {
+  if (st.n < 10) return { text: 'för få beslut', klass: '' };
+  const h = st.hitRate ?? 0;
+  const p = st.payoff;
+  if (st.bidrag !== null && st.bidrag > 0 && p !== null && p >= RIKTMARKEN.payoff.bra && h >= RIKTMARKEN.hitRate.snitt) return { text: 'bra', klass: 'tagg--ljus' };
+  if (st.bidrag !== null && st.bidrag > 0) return { text: 'tillför värde', klass: 'tagg--ljus' };
+  if (st.bidrag !== null && st.bidrag < 0) return { text: 'förstör värde', klass: 'tagg--varning' };
+  return { text: 'neutralt', klass: '' };
+}
+
+// Grupper: nyköp/tillköp och delförsäljning/slutlig, med före- och efteravkastning.
+const snitt = (xs: (number | null)[]) => {
+  const v = xs.filter((x): x is number => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+const antalMed = (xs: (number | null)[]) => xs.filter((x) => x !== null).length;
+const kategorier = (['ny', 'okning', 'minskning', 'avslut'] as const).map((k) => {
+  const lista = A.filter((a) => a.kategori === k);
+  return {
+    k,
+    namn: KATEGORI[k],
+    lista,
+    fore3: snitt(lista.map((a) => a.fore['3m'])),
+    fore6: snitt(lista.map((a) => a.fore['6m'])),
+    efter: Object.fromEntries(H.map((h) => [h.k, { snitt: snitt(lista.map((a) => a.efter[h.k])), st: statistik(lista.map((a) => utfall(a, h.k))) }])) as Record<HK, { snitt: number | null; st: Statistik }>,
+  };
+});
+const kopKat = kategorier.filter((k) => k.k === 'ny' || k.k === 'okning');
+const saljKat = kategorier.filter((k) => k.k === 'minskning' || k.k === 'avslut');
+// Köper jag på dippar eller på uppgång? Andelen köp där aktien gått sämre än index de tre månaderna före.
+const kopMedFore = kop.filter((a) => a.fore['3m'] !== null);
+const kopPaDipp = kopMedFore.filter((a) => a.fore['3m']! < 0);
+const dippUtfall = statistik(kopPaDipp.map((a) => utfall(a, HK1)));
+const uppUtfall = statistik(kopMedFore.filter((a) => a.fore['3m']! >= 0).map((a) => utfall(a, HK1)));
+
+// Försäljningarna mot det slumpmässiga alternativet: säljvärde = alternativets relativa avkastning minus den såldas.
+const saljVarde = H.map((h) => {
+  const par = salj.filter((a) => a.efter[h.k] !== null && a.alternativ[h.k] !== null);
+  return {
+    h,
+    n: par.length,
+    salda: snitt(par.map((a) => a.efter[h.k])),
+    alternativ: snitt(par.map((a) => a.alternativ[h.k])),
+    varde: snitt(par.map((a) => a.alternativ[h.k]! - a.efter[h.k]!)),
+    ratt: par.filter((a) => a.alternativ[h.k]! - a.efter[h.k]! > 0).length,
+  };
+});
+const saljVidRapport = statistik(salj.filter((a) => a.vidRapport).map((a) => utfall(a, HK1)));
+const saljUtanRapport = statistik(salj.filter((a) => !a.vidRapport).map((a) => utfall(a, HK1)));
+const saljMedFore = salj.filter((a) => a.fore['3m'] !== null);
+const saldaVinnare = saljMedFore.filter((a) => a.fore['3m']! > 0);
+const saldaForlorare = saljMedFore.filter((a) => a.fore['3m']! <= 0);
+const vinnareUtfall = statistik(saldaVinnare.map((a) => utfall(a, HK1)));
+const forlorareUtfall = statistik(saldaForlorare.map((a) => utfall(a, HK1)));
+
+// Byten: varje försäljning mot det jag köpte i samma portfölj inom tre dagar – bytesvärdet är de köptas avkastning
+// mot index minus den såldas, plus = bytet lönade sig (src/lib/skicklighet.ts).
+const bytenLista = byten(A);
+const bytenPerH = H.map((h) => ({ h, st: statistik(bytenLista.map((b) => b.diff[h.k])) }));
+const unikaBolag = (lista: Affar[]) => [...new Map(lista.map((a) => [a.bolagId, a])).values()];
+
+// Processen – det som syns direkt, utan att vänta på utfallen: hur formuläret fylls i och om svaren hänger ihop
+// med mätarna och med det som hänt.
+const VARFOR_START = new Date('2026-10-30T00:00:00Z');
+const nya = A.filter((a) => a.datum >= VARFOR_START);
+const nyaMedVarfor = nya.filter((a) => a.varfor);
+const aldreMedVarfor = A.filter((a) => a.datum < VARFOR_START && a.varfor);
+const medSvar = A.filter((a) => a.varfor);
+// Vad hjälptexten under korten säger om mätarna: vid Bolaget bör övertygelsen ha rört sig, vid Priset risk/reward,
+// vid Portföljen och Byte ingen av dem. Prövas mot min förra bedömning av bolaget i samma portfölj.
+const orord = (a: Affar) => (a.ovAndrad === null && a.rrAndrad === null ? null : a.ovAndrad !== true && a.rrAndrad !== true);
+const matarna: Record<string, { text: string; test: (a: Affar) => boolean | null }> = {
+  bolaget: { text: 'övertygelsen ändrad', test: (a) => a.ovAndrad },
+  priset: { text: 'risk/reward ändrad', test: (a) => a.rrAndrad },
+  portfoljen: { text: 'mätarna orörda', test: orord },
+  byte: { text: 'mätarna orörda', test: orord },
+};
+const processRader = Object.entries(VARFOR).map(([k, namn]) => {
+  const lista = medSvar.filter((a) => a.varfor === k);
+  const provade = lista.filter((a) => a.stod !== null);
+  const m = matarna[k];
+  const mProv = m ? lista.map(m.test).filter((x): x is boolean => x !== null) : [];
+  return {
+    k,
+    namn,
+    lista,
+    perKat: (['ny', 'okning', 'minskning', 'avslut'] as const).map((kat) => lista.filter((a) => a.kategori === kat).length),
+    stod: provade.filter((a) => a.stod).length,
+    provade: provade.length,
+    matText: m?.text ?? null,
+    matRatt: mProv.filter(Boolean).length,
+    matN: mProv.length,
+  };
+});
+const tillkopSvar = medSvar.filter((a) => a.kategori === 'okning');
+const tillkopPris = tillkopSvar.filter((a) => a.varfor === 'priset');
+// Köp mot briefens 🟡/🔴 eller utan tes sedan formuläret började fråga – och hur många som fick den extra meningen.
+const kopMot = nya.filter((a) => a.typ === 'kop' && (a.flagga === 'bevaka' || a.flagga === 'atgard' || !a.medTes));
+const kopMotTrots = kopMot.filter((a) => a.trots);
+// Affärer per vecka, de fyra senaste veckorna, mot snittet för det senaste året.
+const veckor = Array.from({ length: 4 }, (_, i) => {
+  const v = isoVecka(plusDagar(s.nu, -7 * (3 - i)));
+  return { ...v, antal: A.filter((a) => { const x = isoVecka(a.datum); return x.ar === v.ar && x.vecka === v.vecka; }).length };
+});
+const arStart = plusDagar(s.nu, -364);
+const veckorAr = forsta ? Math.max(1, Math.round((s.nu.getTime() - Math.max(arStart.getTime(), forsta.getTime())) / (7 * 86400000))) : 1;
+const perVeckaAr = A.filter((a) => a.datum >= arStart).length / veckorAr;
+
+// Sammanhanget kring affären (räknat i src/lib/skicklighet.ts): underlaget och vikten mot modellens målvikt.
+const medAnalys = (a: Affar) => a.analysLank || (a.analysDagar !== null && a.analysDagar <= 60);
+const medUnderlag = (a: Affar) => medAnalys(a) || (a.oversynDagar !== null && a.oversynDagar <= 30) || a.punkt || a.domInvestera;
+const modellen = (a: Affar): 'med' | 'mot' | null =>
+  a.vikt === null || a.malvikt === null ? null : (a.typ === 'kop' ? a.vikt < a.malvikt : a.vikt > a.malvikt) ? 'med' : 'mot';
+
+// Mina egna lager: övertygelse, skäl, flagga, datapunkt, tes, motivering – vid HK1 och hittills.
+type Grupp = { namn: string; lista: Affar[] };
+const lager: { rubrik: string; fraga: string; grupper: Grupp[] }[] = [
+  {
+    rubrik: 'Övertygelse',
+    fraga: 'Är jag kalibrerad – går besluten med hög övertygelse bättre än de med låg?',
+    grupper: [
+      ...[5, 4, 3, 2, 1].map((n) => ({ namn: `${n} av 5`, lista: A.filter((a) => a.overtygelse === n) })),
+      { namn: 'Ej angiven', lista: A.filter((a) => a.overtygelse == null) },
+    ],
+  },
+  {
+    rubrik: 'Risk/reward',
+    fraga: 'Skild från övertygelsen sedan 29 oktober 2026: går affärerna där jag såg bäst asymmetri också bäst?',
+    grupper: [
+      ...[5, 4, 3, 2, 1].map((n) => ({ namn: `${n} av 5`, lista: A.filter((a) => a.riskReward === n) })),
+      { namn: 'Ej angiven', lista: A.filter((a) => a.riskReward == null) },
+    ],
+  },
+  {
+    rubrik: 'Varför nu',
+    fraga: 'Sedan 30 oktober 2026: vad avgjorde tidpunkten – ny information om bolaget, priset, analysen eller planen, portföljen eller ett byte? Går besluten på en datapunkt bättre än de på kursen?',
+    grupper: [...Object.entries(VARFOR).map(([k, namn]) => ({ namn, lista: A.filter((a) => a.varfor === k) })), { namn: 'Ej angivet', lista: A.filter((a) => !a.varfor) }],
+  },
+  {
+    rubrik: 'Information eller inte',
+    fraga: 'Varför nu i två grupper, för att få tal tidigare: affärer på ny information mot affärer på kursen, vikten eller ett byte. I forskningen är det bara de första som slår slumpen – gäller det mig?',
+    grupper: (['ja', 'nej'] as const).map((k) => ({ namn: INFO_NAMN[k], lista: A.filter((a) => a.info === k) })),
+  },
+  {
+    rubrik: 'Rapporten',
+    fraga: 'Räknat ur rapportkalendern (sedan 8 oktober 2026): handlar jag bäst strax efter en rapport, inför den eller mellan rapporterna?',
+    grupper: (['efter', 'infor', 'mellan', 'okand'] as RapportLage[]).map((k) => ({ namn: RAPPORT_LAGE[k], lista: A.filter((a) => a.rapportLage === k) })),
+  },
+  {
+    rubrik: 'Underlaget',
+    fraga: 'Fanns ett underlag i repot när jag handlade – en egen analys, en översyn, en punkt i rörelse, domen Investera? Går de besluten bättre än de utan? En affär kan stå i flera rader.',
+    grupper: [
+      { namn: 'Egen analys inom 60 dagar eller länkad', lista: A.filter(medAnalys) },
+      { namn: 'Översyn inom 30 dagar', lista: A.filter((a) => a.oversynDagar !== null && a.oversynDagar <= 30) },
+      { namn: 'Punkt i Tes-banken i rörelse', lista: A.filter((a) => a.punkt) },
+      { namn: 'Domen Investera inom 120 dagar', lista: A.filter((a) => a.domInvestera) },
+      { namn: 'Inget av det', lista: A.filter((a) => !medUnderlag(a)) },
+    ],
+  },
+  {
+    rubrik: 'Vikt mot målvikt',
+    fraga: 'Sedan 30 oktober 2026 sparar formuläret vikten och modellens målvikt: går affärerna åt modellens håll (köp under målvikt, försäljning över) bättre än dem emot?',
+    grupper: [
+      { namn: 'Med modellen', lista: A.filter((a) => modellen(a) === 'med') },
+      { namn: 'Mot modellen', lista: A.filter((a) => modellen(a) === 'mot') },
+      { namn: 'Ingen målvikt sparad', lista: A.filter((a) => modellen(a) === null) },
+    ],
+  },
+  {
+    rubrik: 'Säger mot data',
+    fraga: 'Stöder sammanhanget svaret på Varför nu – en rapport, flagga eller översyn vid Bolaget, en kursrörelse vid Priset, en analys eller plan vid Analysen, vikten vid Portföljen, en affär åt andra hållet vid Byte? Sajtens grova prövning, inget facit.',
+    grupper: [
+      { namn: 'Med stöd i data', lista: A.filter((a) => a.stod === true) },
+      { namn: 'Utan stöd', lista: A.filter((a) => a.stod === false) },
+      { namn: 'Går inte att pröva', lista: A.filter((a) => a.varfor && a.stod === null) },
+    ],
+  },
+  ...(A.some((a) => a.skal.length)
+    ? [
+        {
+          rubrik: 'Typ av skäl (till och med 30 oktober 2026)',
+          fraga: 'Det gamla valet, ersatt av Varför nu: vilket slags argument bar – värdering, kvalitet, katalysator, ägare, makro, flöde eller risk?',
+          grupper: [...Object.entries(SKAL).map(([k, namn]) => ({ namn, lista: A.filter((a) => a.skal.includes(k)) })), { namn: 'Inget skäl angivet', lista: A.filter((a) => !a.skal.length) }],
+        },
+      ]
+    : []),
+  {
+    rubrik: 'Flaggan i morgonbriefen',
+    fraga: 'Är besluten vid en 🔴- eller 🟡-flagga bättre än de utan nyhet?',
+    grupper: (['atgard', 'bevaka', 'ingen', 'ingen-brief', 'ej-bevakad', 'okand'] as FlaggaVidBeslut[]).map((f) => ({ namn: FLAGGA_VID_BESLUT[f], lista: A.filter((a) => a.flagga === f) })),
+  },
+  {
+    rubrik: 'Datapunkt, tes och motivering',
+    fraga: 'Hjälper det att ha skrivit ned vad som ska hända, att ha en tes i Tes-banken och att ha motiverat?',
+    grupper: [
+      { namn: 'Egen datapunkt angiven', lista: A.filter((a) => a.egenDatapunkt) },
+      { namn: 'Bara tolkning', lista: A.filter((a) => !a.egenDatapunkt) },
+      { namn: 'Bolag med tes i Tes-banken', lista: A.filter((a) => a.medTes) },
+      { namn: 'Bolag utan tes', lista: A.filter((a) => !a.medTes) },
+      { namn: 'Med motivering', lista: A.filter((a) => a.medMotivering) },
+      { namn: 'Utan motivering', lista: A.filter((a) => !a.medMotivering) },
+    ],
+  },
+];
+const gruppStat = (g: Grupp, k: HK) => statistik(g.lista.map((a) => utfall(a, k)));
+// Kalibreringen i en mening.
+const hog = statistik(A.filter((a) => (a.overtygelse ?? 0) >= 4).map((a) => utfall(a, HK1)));
+const lag = statistik(A.filter((a) => a.overtygelse != null && a.overtygelse <= 3).map((a) => utfall(a, HK1)));
+
+// Affärerna en och en, nyast först, för den som vill se bakom talen.
+const lista = [...A].sort((a, b) => b.datum.getTime() - a.datum.getTime());
+
+// Diagram 1: hit rate × payoff med break-even-kurvan och riktmärkena.
+const D1 = { W: 560, H: 340, V: 44, HO: 14, T: 26, B: 36 };
+const x1 = (h: number) => D1.V + h * (D1.W - D1.V - D1.HO);
+const y1 = (p: number) => D1.T + (1 - Math.min(p, 3) / 3) * (D1.H - D1.T - D1.B);
+const breakEven = Array.from({ length: 81 }, (_, i) => 0.25 + (i * 0.75) / 80).map((h) => `${x1(h).toFixed(1)},${y1((1 - h) / h).toFixed(1)}`);
+const referens = [
+  { namn: 'Snittförvaltaren (Inalytics)', h: RIKTMARKEN.hitRate.snitt, p: RIKTMARKEN.payoff.snitt },
+  { namn: 'Bra förvaltare', h: RIKTMARKEN.hitRate.bra, p: RIKTMARKEN.payoff.bra },
+  { namn: 'Essentia, median 2026', h: RIKTMARKEN.hitRate.essentiaMedian, p: RIKTMARKEN.payoff.essentiaMedian },
+  { namn: 'Topp fem (Essentia)', h: 0.5, p: 2.4 },
+];
+const egna = [
+  { namn: `Köp, ${hNamn(HK1)}`, st: perH.find((x) => x.h.k === HK1)!.kop },
+  { namn: `Sälj, ${hNamn(HK1)}`, st: perH.find((x) => x.h.k === HK1)!.salj },
+  { namn: 'Alla, hittills', st: perH.find((x) => x.h.k === 'nu')!.alla },
+].filter((e) => e.st.hitRate !== null && e.st.payoff !== null);
+
+// Diagram 2: alfaavklingningen.
+const D2 = { W: 560, H: 240, V: 44, HO: 14, T: 14, B: 30 };
+const maxDag = Math.max(90, ...avklingningen.map((p) => p.dagar));
+const yMax = Math.max(2, ...avklingningen.map((p) => Math.abs(p.snitt))) * 1.15;
+const x2 = (d: number) => D2.V + (d / maxDag) * (D2.W - D2.V - D2.HO);
+const y2 = (v: number) => D2.T + (1 - (v + yMax) / (2 * yMax)) * (D2.H - D2.T - D2.B);
+const kurva = avklingningen.map((p) => `${x2(p.dagar).toFixed(1)},${y2(p.snitt).toFixed(1)}`).join(' ');
+
+const nTabell = [20, 50, 100, 200, 500].map((n) => ({ n, kravd: kravdHitRate(n) }));
+// Claudes kommentar och rekommendationer (beslutslogg/kommentar-skicklighet.md), skrivna om vid varje månadsbrev.
+const kommentarPost = vy ? null : await getEntry('beslutsnoteringar', 'kommentar-skicklighet');
+
+// Per portfölj och totalt: samma mått sida vid sida – hit rate och snitt per beslut vid den bärande horisonten och
+// hittills, och payoff hittills. Varje portfölj mot sitt eget index; totalen räknar bolaget som en enhet.
+// Portföljerna i ordning: de aktiva (PA, Globalfond) först, de avslutade sist.
+const ORDNING = ['fond1', 'fond2', 'fond3', 'pa', 'pa-mini', 'globalfond'];
+const ordnade = [...d.portfoljer].sort(
+  (a, b) => Number(Boolean(a.data.avslutad)) - Number(Boolean(b.data.avslutad)) || (ORDNING.indexOf(a.id) + 1 || 99) - (ORDNING.indexOf(b.id) + 1 || 99),
+);
+// Horisonten i jämförelsen är totalens bärande horisont – samma på alla sidor.
+const hkJamfor: HK = (() => {
+  const b = HV.map((h) => ({ k: h.k, n: s.affarer.filter((a) => a.efter[h.k] !== null).length })).sort((a, b) => b.n - a.n)[0];
+  return b && b.n > 0 ? b.k : 'nu';
+})();
+const jamforVyer = [null, ...ordnade.map((p) => p.id)]
+  .map((p) => {
+    const lista = affarerI(p);
+    const nyckel = (a: Affar) => (p ? a.episod : a.enhet);
+    const perBeslut = (k: HK) =>
+      statistik(
+        [...new Set(lista.map(nyckel))].map((e) => {
+          const u = lista.filter((a) => nyckel(a) === e).map((a) => utfall(a, k)).filter((x): x is number => x !== null);
+          return u.length ? u.reduce((x, y) => x + y, 0) / u.length : null;
+        }),
+      );
+    return {
+      id: p,
+      namn: p ? (d.portfoljer.find((x) => x.id === p)?.data.namn ?? p) : 'Totalt',
+      index: p ? s.indexNamn[p] : 'respektive index',
+      affarer: lista.length,
+      beslut: new Set(lista.map(nyckel)).size,
+      nykop: lista.filter((a) => a.kategori === 'ny').length,
+      hk: perBeslut(hkJamfor),
+      nu: perBeslut('nu'),
+      affarNu: statistik(lista.map((a) => utfall(a, 'nu'))),
+    };
+  })
+  .filter((x) => x.id === null || x.affarer > 0);
+const vyLankar = [{ id: null as string | null, namn: 'Totalt' }, ...ordnade.filter((p) => !p.data.avslutad || jamforVyer.some((x) => x.id === p.id)).map((p) => ({ id: p.id as string | null, namn: p.data.namn }))].map((x) => ({
+  href: !x.id ? '/skicklighet/' : jamforVyer.some((v) => v.id === x.id) ? `/skicklighet/${x.id}/` : null,
+  namn: x.namn,
+  aktiv: x.id === vy,
+}));
+const kommentar = kommentarPost ? await render(kommentarPost) : null;
+---
+<Base titel={vy ? `Skicklighet – ${vyNamn}` : 'Skicklighet'} aktiv="skicklighet" bred>
+  <h1>Skicklighet{vy && <span class="meta"> · {vyNamn}</span>}</h1>
+  <VyVal lankar={vyLankar} />
+  <p class="sans ingress">
+    Besluten mätta som Inalytics, Essentia och Cabot mäter förvaltare – och därtill det de inte har: mina motiveringar, övertygelsen, skälen och flaggan
+    när beslutet togs.
+  </p>
+  <SaRaknas>
+    <p>
+    {vy ? <>{A.length} affärer i {vyNamn} i Beslutsloggen ({episoder} beslut när tillköp i samma bolag räknas som ett, {bolag} bolag)</> : <>{A.length} affärer i alla portföljer i Beslutsloggen ({episoder} beslut när tillköp i samma bolag räknas som ett – i vilken portfölj som helst, eftersom bolaget är en enhet över portföljerna – {bolag} bolag)</>}{forsta && sista && `, ${kortAr(forsta)} – ${kortAr(sista)}`},
+    mot stängningskurserna till och med {kortAr(s.senasteFil)} och {portfoljer.map((p) => `${s.indexNamn[p]} (${d.portfoljer.find((x) => x.id === p)?.data.namn ?? p})`).join(', ')}. Avkastning
+    i kronor, relativt index, från stängningen på beslutsdagen. En horisont räknas först när den passerats; "hittills" är till senaste kurs.
+    {d.portfoljer.filter((p) => p.data.avslutad && (!vy || p.id === vy)).map((p) => (
+      <> {p.data.namn} är avslutad – allt såldes eller köptes tillbaka {kortAr(p.data.avslutad!)} – och dess affärer mäts bara till den dagen; längre horisonter räknas inte.</>
+    ))}
+    {d.beslut.some((b) => b.data.hedge && (!vy || b.data.portfolj === vy)) && (
+      <> Motvikter i loggen (hedge – t.ex. en indextermin som bara håller fonden marknadsneutral) räknas inte.</>
+    )}
+    {d.portfoljer.filter((p) => p.data.facit_fran && (!vy || p.id === vy)).map((p) => {
+      const n = d.beslut.filter((b) => b.data.portfolj === p.id && !iFacit(b, d.portfoljer)).length;
+      return n > 0 && <> {n} affärer i {p.data.namn} före {kortAr(p.data.facit_fran!)} räknas inte – då fick jag inte handla som jag ville.</>;
+    })}
+    {!vy && s.speglade.length > 0 && (
+      <> {s.speglade.length} affärer som speglar en affär i en annan portfölj (samma bolag, riktning och vecka – oftast PA-Mini efter PA) är samma beslut och räknas här en gång, i affären de speglar – men med i sin egen portföljs sida.</>
+    )}
+    {vy && A.some((a) => a.speglar) && (
+      <> {A.filter((a) => a.speglar).length} av affärerna speglar en affär i en annan portfölj – de räknas här, men bara en gång i totalen.</>
+    )}
+    {A.some((a) => a.nyIPortfoljen.length) && (
+      <> {A.filter((a) => a.nyIPortfoljen.length).length} köp var en ny post i portföljen i ett bolag som en annan portfölj redan ägde – de räknas som tillköp, inte nyköp, eftersom bolaget är en enhet över portföljerna.</>
+    )}
+  </p>
+  </SaRaknas>
+
+  {
+    jamforVyer.length > 2 && (
+      <section class="sektion" id="per-portfolj">
+        <div class="sektion-huvud">
+          <h2>Per portfölj och totalt</h2>
+          <span class="antal">per beslut · {hNamn(hkJamfor)} och hittills</span>
+        </div>
+        <div class="tabell-ram">
+          <table class="tabell">
+            <thead>
+              <tr>
+                <th>Portfölj</th>
+                <th class="num">Affärer</th>
+                <th class="num">Beslut</th>
+                <th class="num">Nyköp</th>
+                <th class="num">Hit rate {hNamn(hkJamfor)}</th>
+                <th class="num">Snitt {hNamn(hkJamfor)}</th>
+                <th class="num">Hit rate hittills</th>
+                <th class="num">Snitt hittills</th>
+                <th class="num">Payoff hittills</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jamforVyer.map((r) => (
+                <tr class:list={[r.id === vy && 'vald', r.id === null && 'summa']}>
+                  <td>
+                    {r.id ? <><PortfoljMarke portfolj={r.id} /> <a href={`/skicklighet/${r.id}/`}>{r.namn}</a></> : <a href="/skicklighet/"><strong>Totalt</strong></a>}
+                    <span class="meta"> mot {r.index}</span>
+                  </td>
+                  <td class="num siffra">{r.affarer}</td>
+                  <td class="num siffra">{r.beslut}</td>
+                  <td class="num siffra">{r.nykop}</td>
+                  <td class="num siffra">{r.hk.n ? <>{proc(r.hk.hitRate)} <span class="meta">(n {r.hk.n})</span></> : '–'}</td>
+                  <td class:list={['num siffra', tecken(r.hk.snitt)]}>{r.hk.n ? `${pe(r.hk.snitt)} pe` : '–'}</td>
+                  <td class="num siffra">{r.nu.n ? <>{proc(r.nu.hitRate)} <span class="meta">(n {r.nu.n})</span></> : '–'}</td>
+                  <td class:list={['num siffra', tecken(r.nu.snitt)]}>{r.nu.n ? `${pe(r.nu.snitt)} pe` : '–'}</td>
+                  <td class="num siffra">{kvot(r.nu.payoff)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="liten meta">
+          Utfallet räknat så att plus är rätt (köp som slagit index, försäljningar av aktier som gått sämre), varje portfölj mot sitt eget index. Ett beslut är tillköpen i samma bolag inom 45 dagar
+          – i portföljen, och i totalen i vilken portfölj som helst: bolaget är en enhet, så ett köp i en annan portfölj i ett bolag jag redan äger är ett tillköp, inte ett nyköp, och en speglad affär räknas en gång.
+          Därför är totalen inte summan av raderna. Tryck på en portfölj för hela sidan för den.
+        </p>
+      </section>
+    )
+  }
+
+  {
+    kommentar && (
+      <section class="sektion prosa kommentar" id="kommentar">
+        <div class="sektion-huvud">
+          <h2>Kommentar och rekommendationer</h2>
+          <span class="antal">{kommentarPost!.data.av ?? 'Claude'} · {kortAr(new Date(kommentarPost!.data.datum as string))}</span>
+        </div>
+        <kommentar.Content />
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Hit rate och payoff</h2>
+      <span class="antal">{A.length} affärer</span>
+    </div>
+    <p class="liten">
+      <b>Hit rate</b>: andelen beslut som gått rätt – köp som slagit index, försäljningar där aktien sedan gått sämre än index. <b>Payoff</b> (win/loss):
+      den genomsnittliga vinsten delad med den genomsnittliga förlusten; 1,0 är neutralt. Snittförvaltaren ligger på {proc(RIKTMARKEN.hitRate.snitt)} och{' '}
+      {kvot(RIKTMARKEN.payoff.snitt)}, en bra på {proc(RIKTMARKEN.hitRate.bra)} och {kvot(RIKTMARKEN.payoff.bra)}, de bästa på 1,3–1,4 (Inalytics). Hit rate under 50 % är
+      normalt – det är payoff som avgör, och break-even-payoff är (1 − hit rate) ÷ hit rate. Konfidensintervallet (95 %) visar hur lite {A.length} affärer säger.
+    </p>
+    <div class="tabell-ram">
+      <table class="tabell stat">
+        <thead>
+          <tr>
+            <th>Horisont</th>
+            <th colspan="4" class="grupp">Köp</th>
+            <th colspan="4" class="grupp">Försäljningar</th>
+            <th colspan="4" class="grupp">Alla</th>
+            <th class="grupp">Per beslut</th>
+          </tr>
+          <tr class="under">
+            <th></th>
+            <th class="num">n</th>
+            <th class="num">hit rate</th>
+            <th class="num">payoff</th>
+            <th class="num">snitt</th>
+            <th class="num">n</th>
+            <th class="num">hit rate</th>
+            <th class="num">payoff</th>
+            <th class="num">snitt</th>
+            <th class="num">n</th>
+            <th class="num">hit rate <span class="meta">(95 % KI)</span></th>
+            <th class="num">payoff <span class="meta">(break-even)</span></th>
+            <th>omdöme</th>
+            <th class="num">hit rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            perH.map(({ h, kop: k, salj: sj, alla, episod }) =>
+              alla.n === 0 ? (
+                <tr class="tom">
+                  <td>{h.namn}</td>
+                  <td colspan="13" class="meta">
+                    Ännu inte nådd{forstaNadd(h.k) && ` – första beslutet passerar ${h.kort} ${kortAr(forstaNadd(h.k)!)}`}.
+                  </td>
+                </tr>
+              ) : (
+                <tr>
+                  <td>{h.namn}</td>
+                  <td class="num siffra">{k.n}</td>
+                  <td class="num siffra">{proc(k.hitRate)}</td>
+                  <td class="num siffra">{kvot(k.payoff)}</td>
+                  <td class:list={['num', 'siffra', tecken(k.snitt)]}>{pe(k.snitt)} pe</td>
+                  <td class="num siffra">{sj.n}</td>
+                  <td class="num siffra">{proc(sj.hitRate)}</td>
+                  <td class="num siffra">{kvot(sj.payoff)}</td>
+                  <td class:list={['num', 'siffra', tecken(sj.snitt)]}>{pe(sj.snitt)} pe</td>
+                  <td class="num siffra">{alla.n}</td>
+                  <td class="num siffra">
+                    {proc(alla.hitRate)} <span class="meta">({ki(alla)})</span>
+                  </td>
+                  <td class="num siffra">
+                    {kvot(alla.payoff)} <span class="meta">({kvot(alla.breakEven)})</span>
+                  </td>
+                  <td>
+                    <span class:list={['tagg', omdome(alla).klass]}>{omdome(alla).text}</span>
+                  </td>
+                  <td class="num siffra">
+                    {proc(episod.hitRate)} <span class="meta">(n {episod.n})</span>
+                  </td>
+                </tr>
+              ),
+            )
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="liten">
+      "Per beslut" slår ihop tillköpen i samma bolag inom 45 dagar till ett beslut – {A.length} affärer är {episoder} beslut. Det är det antalet som styr hur mycket
+      talen säger: vid {episoder} beslut måste hit rate nå {proc(kravdHitRate(episoder))} för att skilja sig från slumpen (p &lt; 0,05).
+    </p>
+
+    {
+      egna.length > 0 && (
+        <figure class="diagram">
+          <svg viewBox={`0 0 ${D1.W} ${D1.H}`} role="img" aria-label="Hit rate mot payoff med break-even-kurvan och riktmärken">
+            <line x1={D1.V} x2={D1.W - D1.HO} y1={y1(1)} y2={y1(1)} class="hjalp" />
+            <line x1={x1(0.5)} x2={x1(0.5)} y1={D1.T} y2={D1.H - D1.B} class="hjalp" />
+            <polyline points={breakEven.join(' ')} class="breakeven" />
+            <text x={x1(0.3) + 8} y={y1((1 - 0.3) / 0.3) + 4} class="dtext">break-even</text>
+            {[0, 0.2, 0.4, 0.6, 0.8, 1].map((h) => (
+              <text x={x1(h)} y={D1.H - D1.B + 16} class="daxel" text-anchor="middle">
+                {Math.round(h * 100)} %
+              </text>
+            ))}
+            {[0, 1, 2, 3].map((p) => (
+              <text x={D1.V - 6} y={y1(p) + 4} class="daxel" text-anchor="end">
+                {p.toFixed(1).replace('.', ',')}
+              </text>
+            ))}
+            <text x={(D1.V + D1.W - D1.HO) / 2} y={D1.H - 4} class="daxel" text-anchor="middle">
+              hit rate
+            </text>
+            <text x={D1.V - 6} y={D1.T - 10} class="daxel" text-anchor="end">
+              payoff
+            </text>
+            {referens.map((r) => (
+              <g>
+                <circle cx={x1(r.h)} cy={y1(r.p)} r="5" class="referens" />
+                <text x={x1(r.h) + (r.h > 0.62 ? -8 : 8)} y={y1(r.p) + 4} class="dtext" text-anchor={r.h > 0.62 ? 'end' : 'start'}>
+                  {r.namn}
+                </text>
+              </g>
+            ))}
+            {egna.map((e) => (
+              <g>
+                <circle cx={x1(e.st.hitRate!)} cy={y1(e.st.payoff!)} r="6" class="egen" />
+                <text
+                  x={x1(e.st.hitRate!) + (e.st.hitRate! > 0.62 ? -9 : 9)}
+                  y={y1(e.st.payoff!) - 9}
+                  class="dtext egen-text"
+                  text-anchor={e.st.hitRate! > 0.62 ? 'end' : 'start'}
+                >
+                  {e.namn} (n {e.st.n})
+                </text>
+              </g>
+            ))}
+          </svg>
+          <figcaption class="meta">
+            Hit rate mot payoff. Ovanför break-even-kurvan tillför besluten värde. Gröna punkter: mina; bruna: riktmärkena (Inalytics 2009, Essentia 2026 – branschdata,
+            inte referentgranskat).
+          </figcaption>
+        </figure>
+      )
+    }
+  </section>
+
+  {
+    !vy && (
+      <section class="sektion" id="nejen">
+        <div class="sektion-huvud">
+          <h2>Nejen: bolagen jag avfärdade</h2>
+          <span class="antal">{nejen.length} avfärdade · räknas för sig</span>
+        </div>
+        <p class="liten">
+          Träffsäkerheten på nejen, räknad för sig och aldrig med köpen och försäljningarna ovan. Ett nej har gått rätt när bolaget gått sämre än index sedan stängningen
+          den dag jag sa nej – OMXSPI för svenska bolag, MSCI ACWI för övriga, båda i kronor – och utfallet räknas så att plus är rätt. Från listan är bolag jag
+          avfärdade utan djupanalys; efter djupanalys de jag avfärdade efter den fullständiga genomgången. Varje bolag står under{' '}
+          <a href="/analysdatabank/#nejen">Nejen i Analysdatabanken</a>.
+        </p>
+        {nejPerH.every((r) => r.alla.n === 0) ? (
+          <p class="meta">{nejen.length ? 'Kursjobbet har inte räknat nejen mot index än.' : 'Inga avfärdade bolag ännu.'}</p>
+        ) : (
+          <div class="tabell-ram">
+            <table class="tabell stat">
+              <thead>
+                <tr>
+                  <th>Horisont</th>
+                  <th colspan="4" class="grupp">Alla nej</th>
+                  <th colspan="2" class="grupp">Från listan</th>
+                  <th colspan="2" class="grupp">Efter djupanalys</th>
+                </tr>
+                <tr class="under">
+                  <th></th>
+                  <th class="num">n</th>
+                  <th class="num">hit rate <span class="meta">(95 % KI)</span></th>
+                  <th class="num">payoff</th>
+                  <th class="num">snitt</th>
+                  <th class="num">n</th>
+                  <th class="num">hit rate</th>
+                  <th class="num">n</th>
+                  <th class="num">hit rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {nejPerH.map(({ h, alla, lista, djup }) =>
+                  alla.n === 0 ? (
+                    <tr class="tom">
+                      <td>{h.namn}</td>
+                      <td colspan="8" class="meta">Ännu inte nådd.</td>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <td>{h.namn}</td>
+                      <td class="num siffra">{alla.n}</td>
+                      <td class="num siffra">
+                        {proc(alla.hitRate)} <span class="meta">({ki(alla)})</span>
+                      </td>
+                      <td class="num siffra">{kvot(alla.payoff)}</td>
+                      <td class:list={['num', 'siffra', tecken(alla.snitt)]}>{pe(alla.snitt)} pe</td>
+                      <td class="num siffra">{lista.n || '–'}</td>
+                      <td class="num siffra">{lista.n ? proc(lista.hitRate) : '–'}</td>
+                      <td class="num siffra">{djup.n || '–'}</td>
+                      <td class="num siffra">{djup.n ? proc(djup.hitRate) : '–'}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Köpen: nyköp och tillköp</h2>
+      <span class="antal">{kop.length} köp</span>
+    </div>
+    <p class="liten">
+      Forskningen säger att köp är förvaltarnas starka sida (+100–120 punkter per år mot alternativet, Akepanidtaworn m.fl. 2023), men att tillköp är svagare än
+      nyköp och att bara 39 % av portföljerna tjänar på sitt inskalande (Essentia 2026). "Före" visar om jag köper på dippar (minus) eller på uppgång (plus).
+    </p>
+    <div class="tabell-ram">
+      <table class="tabell stat">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="num">n</th>
+            <th class="num">före 3 mån</th>
+            <th class="num">före 6 mån</th>
+            {H.map((h) => (
+              <th class="num">efter {h.kort}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            kopKat.map((k) => (
+              <tr>
+                <td>{k.namn}</td>
+                <td class="num siffra">{k.lista.length}</td>
+                <td class:list={['num', 'siffra', tecken(k.fore3)]}>{pe(k.fore3)} pe</td>
+                <td class:list={['num', 'siffra', tecken(k.fore6)]}>{pe(k.fore6)} pe</td>
+                {H.map((h) => (
+                  <td class:list={['num', 'siffra', tecken(k.efter[h.k].snitt)]}>
+                    {k.efter[h.k].st.n ? (
+                      <>
+                        {pe(k.efter[h.k].snitt)} pe <span class="meta">{proc(k.efter[h.k].st.hitRate)} rätt, n {k.efter[h.k].st.n}</span>
+                      </>
+                    ) : (
+                      <span class="meta">–</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    {
+      kopMedFore.length > 0 && (
+        <p class="liten">
+          <b>Dippar eller uppgång:</b> {kopPaDipp.length} av {kopMedFore.length} köp gjordes i aktier som gått sämre än index de tre månaderna före.
+          {dippUtfall.n > 0 && ` Köpen på dippar: ${pe(dippUtfall.snitt)} pe efter ${hNamn(HK1)} (${proc(dippUtfall.hitRate)} rätt, n ${dippUtfall.n}).`}
+          {uppUtfall.n > 0 && ` Köpen på uppgång: ${pe(uppUtfall.snitt)} pe (${proc(uppUtfall.hitRate)} rätt, n ${uppUtfall.n}).`}
+        </p>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Försäljningarna: mot ett slumpmässigt alternativ</h2>
+      <span class="antal">{salj.length} försäljningar</span>
+    </div>
+    <p class="liten">
+      Det mest belagda felet: förvaltare säljer sämre än slumpen. I Journal of Finance 2023 gav försäljningarna upp 80 punkter per år mot att sälja ett
+      slumpmässigt annat innehav samma dag; 79 % av portföljerna förlorade på sina försäljningar (Inalytics 2020). Här jämförs varje såld aktie med snittet av
+      de andra innehaven i portföljen samma dag: <b>säljvärdet</b> är alternativets relativa avkastning minus den såldas – plus betyder att jag sålde rätt aktie.
+    </p>
+    <div class="tabell-ram">
+      <table class="tabell stat">
+        <thead>
+          <tr>
+            <th>Horisont</th>
+            <th class="num">n</th>
+            <th class="num">sålda mot index</th>
+            <th class="num">alternativet mot index</th>
+            <th class="num">säljvärde</th>
+            <th class="num">rätt aktie</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            saljVarde.map((r) =>
+              r.n === 0 ? (
+                <tr class="tom">
+                  <td>{r.h.namn}</td>
+                  <td colspan="5" class="meta">Ännu inte nådd.</td>
+                </tr>
+              ) : (
+                <tr>
+                  <td>{r.h.namn}</td>
+                  <td class="num siffra">{r.n}</td>
+                  <td class:list={['num', 'siffra', tecken(r.salda === null ? null : -r.salda)]}>{pe(r.salda)} pe</td>
+                  <td class="num siffra">{pe(r.alternativ)} pe</td>
+                  <td class:list={['num', 'siffra', tecken(r.varde)]}>{pe(r.varde)} pe</td>
+                  <td class="num siffra">
+                    {r.ratt} av {r.n}
+                  </td>
+                </tr>
+              ),
+            )
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="tabell-ram">
+      <table class="tabell stat">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="num">n</th>
+            <th class="num">före 3 mån</th>
+            <th class="num">före 6 mån</th>
+            {H.map((h) => (
+              <th class="num">efter {h.kort}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            saljKat.map((k) => (
+              <tr>
+                <td>{k.namn}</td>
+                <td class="num siffra">{k.lista.length}</td>
+                <td class:list={['num', 'siffra', tecken(k.fore3)]}>{pe(k.fore3)} pe</td>
+                <td class:list={['num', 'siffra', tecken(k.fore6)]}>{pe(k.fore6)} pe</td>
+                {H.map((h) => (
+                  <td class:list={['num', 'siffra', tecken(k.efter[h.k].snitt === null ? null : -k.efter[h.k].snitt!)]}>
+                    {k.efter[h.k].st.n ? (
+                      <>
+                        {pe(k.efter[h.k].snitt)} pe <span class="meta">{proc(k.efter[h.k].st.hitRate)} rätt, n {k.efter[h.k].st.n}</span>
+                      </>
+                    ) : (
+                      <span class="meta">–</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="liten">
+      "Efter" är den sålda aktiens avkastning mot index – minus är bra. Färgen visar om beslutet var rätt.
+      {saljMedFore.length > 0 && (
+        <>
+          {' '}
+          <b>Vinnare eller förlorare:</b> {saldaVinnare.length} av {saljMedFore.length} försäljningar gällde aktier som slagit index de tre månaderna före
+          {vinnareUtfall.n > 0 && ` – de gick ${pe(vinnareUtfall.snitt)} pe rätt efter ${hNamn(HK1)} (${proc(vinnareUtfall.hitRate)} rätt)`}
+          {forlorareUtfall.n > 0 && `; förlorarna ${pe(forlorareUtfall.snitt)} pe (${proc(forlorareUtfall.hitRate)} rätt, n ${forlorareUtfall.n})`}. Dispositionseffekten
+          är att sälja vinnare och behålla förlorare; den syns här om vinnarna fortsätter slå index efter försäljningen.
+        </>
+      )}
+      {salj.length > 0 && (
+        <>
+          {' '}
+          <b>Vid rapport:</b> {salj.filter((a) => a.vidRapport).length} av {salj.length} försäljningar gjordes inom tre dagar från en rapport
+          {saljVidRapport.n > 0 && ` (${pe(saljVidRapport.snitt)} pe rätt efter ${hNamn(HK1)})`}
+          {saljUtanRapport.n > 0 && `, övriga ${pe(saljUtanRapport.snitt)} pe`}. Försäljningar på ny information är de enda som i forskningen slår slumpen (+154 punkter på ett år).
+        </>
+      )}
+      {' '}
+      Helt sålda innehav följs vidare på <a href="/salda/">Sålda</a>.
+    </p>
+  </section>
+
+  <section class="sektion" id="byten">
+    <div class="sektion-huvud">
+      <h2>Byten: det köpta mot det sålda</h2>
+      <span class="antal">{bytenLista.length} byten</span>
+    </div>
+    <p class="liten">
+      Säljvärdet ovan jämför med ett slumpmässigt innehav; här jämförs med det jag faktiskt köpte i stället. Varje försäljning ställs mot köpen i samma
+      portfölj inom tre dagar, och en försäljning i flera omgångar räknas som ett byte. <b>Bytesvärdet</b> är de köptas avkastning mot index minus den
+      såldas – plus betyder att bytet lönade sig. Jag handlar ofta, så köpen är inte alltid betalda med just den försäljningen, men de är det jag valde
+      samtidigt. Räknas ur Beslutsloggen; inget fylls i.
+    </p>
+    {
+      bytenLista.length === 0 ? (
+        <p class="meta">Inga försäljningar med köp inom tre dagar än.</p>
+      ) : (
+        <>
+          <div class="tabell-ram">
+            <table class="tabell stat">
+              <thead>
+                <tr>
+                  <th>Horisont</th>
+                  <th class="num">n</th>
+                  <th class="num">bytesvärde</th>
+                  <th class="num">lönade sig</th>
+                  <th class="num">snitt när rätt / fel</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bytenPerH.map((r) =>
+                  r.st.n === 0 ? (
+                    <tr class="tom">
+                      <td>{r.h.namn}</td>
+                      <td colspan="4" class="meta">Ännu inte nådd.</td>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <td>{r.h.namn}</td>
+                      <td class="num siffra">{r.st.n}</td>
+                      <td class:list={['num', 'siffra', tecken(r.st.snitt)]}>{pe(r.st.snitt)} pe</td>
+                      <td class="num siffra">
+                        {r.st.traffar} av {r.st.n} <span class="meta">({proc(r.st.hitRate)})</span>
+                      </td>
+                      <td class="num siffra">
+                        {pe(r.st.snittVinst)} / {pe(r.st.snittForlust)} pe
+                      </td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+          <details class="affarer">
+            <summary class="sans">Bytena ett och ett – {bytenLista.length} rader</summary>
+            <div class="tabell-ram">
+              <table class="tabell stat">
+                <thead>
+                  <tr>
+                    <th>Dag</th>
+                    <th>Sålt</th>
+                    <th>Köpt inom tre dagar</th>
+                    {H.map((h) => (
+                      <th class="num">{h.kort}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {bytenLista.map((b) => (
+                    <tr>
+                      <td class="siffra">
+                        <a href={url.beslut(b.id)}>{kort(b.datum)}</a>
+                      </td>
+                      <td>
+                        {unikaBolag(b.salj).map((a, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <a href={url.bolag(a.bolagId)}>{a.bolag}</a>
+                          </>
+                        ))}{' '}
+                        <PortfoljMarke portfolj={b.portfolj} />
+                      </td>
+                      <td>
+                        {unikaBolag(b.kop)
+                          .slice(0, 5)
+                          .map((a, i) => (
+                            <>
+                              {i > 0 && ', '}
+                              <a href={url.bolag(a.bolagId)}>{a.bolag}</a>
+                            </>
+                          ))}
+                        {unikaBolag(b.kop).length > 5 && <span class="meta"> och {unikaBolag(b.kop).length - 5} till</span>}
+                      </td>
+                      {H.map((h) => (
+                        <td class:list={['num', 'siffra', tecken(b.diff[h.k])]}>{b.diff[h.k] === null ? <span class="meta">–</span> : pe(b.diff[h.k])}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p class="meta">Horisontkolumnerna: bytesvärdet i procentenheter – de köpta mot index minus den sålda mot index, snitt när de är flera.</p>
+          </details>
+        </>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Alfaavklingningen</h2>
+      <span class="antal">{kop.length} köp</span>
+    </div>
+    <p class="liten">
+      Hur den relativa avkastningen efter ett köp utvecklas med tiden, i genomsnitt. Riktmärket (Di Mascio, Lines &amp; Naik): alfan är störst första månaden,
+      hälften har kommit efter fyra månader och den är slut efter tolv – men förvaltarna behåller positionerna i snitt över två år.
+    </p>
+    {
+      avklingningen.length >= 2 ? (
+        <figure class="diagram">
+          <svg viewBox={`0 0 ${D2.W} ${D2.H}`} role="img" aria-label="Genomsnittlig relativ avkastning efter köp per antal dagar">
+            <line x1={D2.V} x2={D2.W - D2.HO} y1={y2(0)} y2={y2(0)} class="hjalp" />
+            {[120, 365].filter((d) => d <= maxDag).map((d) => (
+              <g>
+                <line x1={x2(d)} x2={x2(d)} y1={D2.T} y2={D2.H - D2.B} class="hjalp streck" />
+                <text x={x2(d) + 4} y={D2.T + 10} class="dtext">
+                  {d === 120 ? 'halveringstid 4 mån' : 'alfan slut 12 mån'}
+                </text>
+              </g>
+            ))}
+            {[0, 30, 90, 180, 270, 365].filter((d) => d <= maxDag).map((d) => (
+              <text x={x2(d)} y={D2.H - D2.B + 16} class="daxel" text-anchor="middle">
+                {d}
+              </text>
+            ))}
+            {[-yMax, 0, yMax].map((v) => (
+              <text x={D2.V - 6} y={y2(v) + 4} class="daxel" text-anchor="end">
+                {pe(v, 0)}
+              </text>
+            ))}
+            <text x={(D2.V + D2.W - D2.HO) / 2} y={D2.H - 4} class="daxel" text-anchor="middle">
+              dagar efter köpet
+            </text>
+            <polyline points={kurva} class="kurva" />
+            {avklingningen.map((p) => (
+              <g>
+                <circle cx={x2(p.dagar)} cy={y2(p.snitt)} r="3.5" class="egen" />
+                <text x={x2(p.dagar)} y={y2(p.snitt) - 8} class="dtext" text-anchor="middle">
+                  {pe(p.snitt)} <tspan class="dmeta">(n {p.n})</tspan>
+                </text>
+              </g>
+            ))}
+          </svg>
+          <figcaption class="meta">Genomsnittlig relativ avkastning i procentenheter per antal dagar efter köpet, bara köp som nått dagen (n per punkt).</figcaption>
+        </figure>
+      ) : (
+        <p class="meta">Kurvan ritas när minst tre köp passerat två mätpunkter – i dag räcker det till {avklingningen.length === 1 ? 'en' : 'ingen'}.</p>
+      )
+    }
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Storlekssättningen</h2>
+    </div>
+    <p class="liten">
+      Tar jag störst position i det som går bäst? Innehaven i viktgrupper mot det likaviktade snittet av samma innehav, bakåt från senaste kurs. Riktmärkena:
+      "best ideas" slår marknaden med 2,8–4,5 % per år (Antón, Cohen &amp; Polk), men storlekssättningen i stort kostade snittförvaltaren 11 punkter och bara 46 %
+      tjänade på den (Inalytics). <b>Förbehåll:</b> vikterna är dagens – vinnare har växt in i de stora grupperna, så en positiv siffra överdriver skickligheten.
+    </p>
+    {
+      storleken.map((p) => (
+        <div class="storlek">
+          <h3>
+            <PortfoljMarke portfolj={p.portfolj} /> {p.namn} <span class="meta">– {p.antal} innehav{p.per && `, vikter per ${kortAr(p.per)}`}</span>
+          </h3>
+          <div class="tabell-ram">
+            <table class="tabell stat">
+              <thead>
+                <tr>
+                  <th>Viktgrupp</th>
+                  <th class="num">innehav</th>
+                  <th class="num">vikt</th>
+                  {HV.map((h) => (
+                    <th class="num">{h.kort}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {p.grupper.map((g) => (
+                  <tr>
+                    <td>{g.namn}</td>
+                    <td class="num siffra">{g.antal}</td>
+                    <td class="num siffra">{g.vikt.toFixed(0)} %</td>
+                    {HV.map((h) => (
+                      <td class:list={['num', 'siffra', tecken(g.avk[h.k])]}>{pe(g.avk[h.k])} pe</td>
+                    ))}
+                  </tr>
+                ))}
+                <tr class="summa">
+                  <td>Fem största mot resten</td>
+                  <td class="num siffra">{p.basta.antal}</td>
+                  <td></td>
+                  {HV.map((h) => (
+                    <td class:list={['num', 'siffra', tecken(p.basta.avk[h.k])]}>{pe(p.basta.avk[h.k])} pe</td>
+                  ))}
+                </tr>
+                <tr class="summa">
+                  <td>Viktad portfölj mot likaviktad</td>
+                  <td class="num siffra">{p.antal}</td>
+                  <td></td>
+                  {HV.map((h) => (
+                    <td class:list={['num', 'siffra', tecken(p.viktat[h.k] === null || p.likaviktat[h.k] === null ? null : p.viktat[h.k]! - p.likaviktat[h.k]!)]}>
+                      {pe(p.viktat[h.k] === null || p.likaviktat[h.k] === null ? null : p.viktat[h.k]! - p.likaviktat[h.k]!)} pe
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))
+    }
+    <p class="liten">
+      "Fem största mot resten" är de fem största innehavens snitt minus de övrigas. "Viktad portfölj mot likaviktad" är storleksalfan: det vikterna tillför
+      utöver att äga samma aktier lika mycket var. Sålda innehav är inte med, och vikterna är de i portföljfilen.
+    </p>
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Mina egna lager – det Inalytics inte har</h2>
+    </div>
+    <p class="liten">
+      Utfallet per övertygelse, skäl, flagga och dokumentation, efter {hNamn(HK1)} och hittills. Plus är rätt (köp över index, försäljning under). Ingen
+      publicerad studie jämför förvaltares egen övertygelse per affär med utfallet – det här är den.
+      {hog.n >= 3 && lag.n >= 3 && (
+        <>
+          {' '}
+          <b>Kalibrering just nu:</b> besluten med övertygelse 4–5 gick {pe(hog.snitt)} pe ({proc(hog.hitRate)} rätt, n {hog.n}), de med 1–3 {pe(lag.snitt)} pe (
+          {proc(lag.hitRate)} rätt, n {lag.n}) –{' '}
+          {hog.snitt! > lag.snitt! && hog.hitRate! >= lag.hitRate!
+            ? 'övertygelsen pekar åt rätt håll'
+            : hog.snitt! <= lag.snitt! && hog.hitRate! <= lag.hitRate!
+              ? 'övertygelsen har inte hjälpt än'
+              : hog.snitt! > lag.snitt!
+                ? 'blandat: högre snitt men lägre hit rate'
+                : 'blandat: högre hit rate men lägre snitt'}
+          .
+        </>
+      )}
+    </p>
+    <div class="lager">
+      {
+        lager.map((l) => {
+          const grupper = l.grupper.filter((g) => g.lista.length > 0);
+          return (
+            <div class="lager-del">
+              <h3>{l.rubrik}</h3>
+              <p class="meta fraga">{l.fraga}</p>
+              <div class="tabell-ram">
+                <table class="tabell stat">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th class="num">n</th>
+                      <th class="num">{hNamn(HK1)}</th>
+                      <th class="num">hit rate</th>
+                      <th class="num">hittills</th>
+                      <th class="num">hit rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grupper.length === 0 && (
+                      <tr class="tom">
+                        <td colspan="6" class="meta">Inga affärer med uppgiften än.</td>
+                      </tr>
+                    )}
+                    {grupper.map((g) => {
+                      const a = gruppStat(g, HK1);
+                      const b = gruppStat(g, 'nu');
+                      return (
+                        <tr>
+                          <td>{g.namn}</td>
+                          <td class="num siffra">{g.lista.length}</td>
+                          <td class:list={['num', 'siffra', tecken(a.snitt)]}>{a.n ? `${pe(a.snitt)} pe` : '–'}</td>
+                          <td class="num siffra">
+                            {a.n ? proc(a.hitRate) : '–'}
+                            {a.n > 0 && (
+                              <span class="stapel" aria-hidden="true">
+                                <span style={`width:${Math.round((a.hitRate ?? 0) * 100)}%`} />
+                              </span>
+                            )}
+                          </td>
+                          <td class:list={['num', 'siffra', tecken(b.snitt)]}>{b.n ? `${pe(b.snitt)} pe` : '–'}</td>
+                          <td class="num siffra">{b.n ? proc(b.hitRate) : '–'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })
+      }
+    </div>
+    <p class="liten">
+      Övertygelse, risk/reward och Varför nu kommer ur dagbokens beslut och kompletteringarna; det som saknas fylls i under{' '}
+      <a href="/folj-upp/">Att göra → Komplettera</a>. Rapporten, underlaget och säger mot data räknas ur rapportkalendern, analyserna, dagboken och
+      briefernas flaggor, och vikten mot målvikten är den formuläret sparade när beslutet skrevs – inget av det fylls i. Ju fler beslut som har uppgifterna,
+      desto mer säger tabellerna; Information eller inte ger tal först, eftersom den slår ihop svaren.
+    </p>
+  </section>
+
+  <section class="sektion" id="processen">
+    <div class="sektion-huvud">
+      <h2>Processen – det som syns direkt</h2>
+      <span class="antal">{medSvar.length} affärer med Varför nu</span>
+    </div>
+    <p class="liten">
+      Utfallen tar månader; det här syns så snart besluten står i Beslutsloggen (dagbokens beslut förs in på söndagarna). Hur formuläret fylls i och om
+      svaren hänger ihop med mätarna och med det som hänt – sajtens prövning, inte ett facit.{' '}
+      {nya.length > 0 ? (
+        <>
+          <b>Varför nu</b> är ifyllt på {nyaMedVarfor.length} av {nya.length} affärer sedan 30 oktober 2026
+          {aldreMedVarfor.length > 0 && ` och på ${aldreMedVarfor.length} äldre genom kompletteringar`}.
+        </>
+      ) : (
+        <>
+          Inga affärer sedan 30 oktober 2026 i Beslutsloggen än
+          {aldreMedVarfor.length > 0 && `; ${aldreMedVarfor.length} äldre har fått Varför nu genom kompletteringar`}.
+        </>
+      )}
+    </p>
+    {
+      medSvar.length === 0 ? (
+        <p class="meta">Inga affärer med Varför nu än.</p>
+      ) : (
+        <div class="tabell-ram">
+          <table class="tabell stat">
+            <thead>
+              <tr>
+                <th>Varför nu</th>
+                <th class="num">nyköp</th>
+                <th class="num">tillköp</th>
+                <th class="num">delförs.</th>
+                <th class="num">slutlig</th>
+                <th class="num">stöd i data</th>
+                <th>mätarna som hjälptexten säger</th>
+              </tr>
+            </thead>
+            <tbody>
+              {processRader.map((r) => (
+                <tr>
+                  <td>{r.namn}</td>
+                  {r.perKat.map((n) => (
+                    <td class="num siffra">{n || <span class="meta">–</span>}</td>
+                  ))}
+                  <td class="num siffra">{r.provade ? `${r.stod} av ${r.provade}` : <span class="meta">–</span>}</td>
+                  <td class="meta">{r.matText ? (r.matN ? `${r.matRatt} av ${r.matN}: ${r.matText}` : `${r.matText} – inget att jämföra med än`) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+    <p class="liten">
+      <b>Stöd i data</b> är samma prövning som i lagret Säger mot data ovan, och <b>mätarna</b> jämförs med min förra bedömning av bolaget i samma
+      portfölj (beslut, komplettering eller bedömning).
+      {tillkopSvar.length > 0 && (
+        <>
+          {' '}
+          <b>Tillköp på Priset:</b> {tillkopPris.length} av {tillkopSvar.length} tillköp med Varför nu gjordes på kursen – följ andelen mot utfallen för
+          tillköpen under Köpen.
+        </>
+      )}
+      {kopMot.length > 0 && (
+        <>
+          {' '}
+          <b>Köp mot briefen eller utan tes:</b> {kopMotTrots.length} av {kopMot.length} med den extra meningen.
+        </>
+      )}
+      {' '}
+      <b>Affärer per vecka:</b>{' '}
+      {veckor.map((v, i) => (
+        <>
+          {i > 0 && ', '}v. {v.vecka}: {v.antal}
+        </>
+      ))}{' '}
+      – snitt {perVeckaAr.toFixed(1).replace('.', ',')} per vecka det senaste året.
+    </p>
+  </section>
+
+  <section class="sektion">
+    <details class="affarer">
+      <summary class="sans">Affärerna bakom talen – {A.length} rader</summary>
+      <div class="tabell-ram">
+        <table class="tabell stat">
+          <thead>
+            <tr>
+              <th>Dag</th>
+              <th>Bolag</th>
+              <th>Affär</th>
+              <th class="num">övert.</th>
+              <th>varför nu</th>
+              <th class="num">före 3 mån</th>
+              {H.map((h) => (
+                <th class="num">{h.kort}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {
+              lista.map((a) => (
+                <tr>
+                  <td class="siffra">
+                    <a href={url.beslut(a.id)}>{kort(a.datum)}</a>
+                  </td>
+                  <td>
+                    <a href={url.bolag(a.bolagId)}>{a.bolag}</a> <PortfoljMarke portfolj={a.portfolj} />
+                  </td>
+                  <td>
+                    {KATEGORI[a.kategori]}
+                    {a.nyIPortfoljen.length > 0 && (
+                      <span class="meta" title={`Ny post i portföljen, men ${a.nyIPortfoljen.map((p) => d.portfoljer.find((x) => x.id === p)?.data.namn ?? p).join(' och ')} ägde redan bolaget – bolaget är en enhet över portföljerna.`}>
+                        {' '}· ny i portföljen
+                      </span>
+                    )}
+                    {a.speglar && (
+                      <span class="meta" title="Speglar en affär i en annan portfölj – räknas här men en gång i totalen.">
+                        {' '}· speglar
+                      </span>
+                    )}
+                    {a.vidRapport && (
+                      <>
+                        {' '}
+                        <span class="tagg tagg--massing">rapport</span>
+                      </>
+                    )}
+                    {a.par.length > 0 && (
+                      <>
+                        {' '}
+                        <span class="tagg">byte</span>
+                      </>
+                    )}
+                    {medAnalys(a) && (
+                      <>
+                        {' '}
+                        <span class="tagg">analys</span>
+                      </>
+                    )}
+                  </td>
+                  <td class="num siffra">{a.overtygelse ?? '–'}</td>
+                  <td class="meta">
+                    {a.varfor ? VARFOR[a.varfor] : a.skal.map((k) => SKAL[k]).join(', ') || '–'}
+                    {a.stod !== null && (
+                      <span class:list={['stod', a.stod ? 'pos' : 'neg']} title={a.stodText}>
+                        {' '}
+                        {a.stod ? '✓' : '✗'}
+                      </span>
+                    )}
+                  </td>
+                  <td class:list={['num', 'siffra', tecken(a.fore['3m'])]}>{pe(a.fore['3m'])}</td>
+                  {H.map((h) => (
+                    <td class:list={['num', 'siffra', tecken(utfall(a, h.k))]}>{a.efter[h.k] === null ? <span class="meta">–</span> : pe(a.efter[h.k])}</td>
+                  ))}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">
+        Horisontkolumnerna: aktiens avkastning mot index i procentenheter; färgen visar om beslutet var rätt. <b>byte</b>: en affär åt andra hållet i samma
+        portfölj inom tre dagar. <b>analys</b>: en egen analys av bolaget inom 60 dagar, eller länkad i beslutet. ✓/✗ efter Varför nu: sammanhanget stöder
+        svaret eller inte (håll pekaren över för vad sajten såg).
+      </p>
+    </details>
+  </section>
+
+  <section class="sektion riktmarken">
+    <h2>Riktmärken – vad förvaltare brukar göra bra och dåligt</h2>
+    <p class="liten">
+      Ur forskningen och branschdata, för att läsa talen ovan. Referentgranskat väger tyngre än bolagens egna rapporter.
+    </p>
+    <div class="tabell-ram">
+      <table class="tabell stat">
+        <thead>
+          <tr>
+            <th>Mått</th>
+            <th>Svag</th>
+            <th>Snitt</th>
+            <th>Bra</th>
+            <th>Bäst</th>
+            <th>Källa</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Hit rate, alla beslut</td>
+            <td>&lt; 48 %</td>
+            <td>49,6 %</td>
+            <td>~53 %</td>
+            <td>&gt; 53 %</td>
+            <td class="meta">Inalytics, 215 portföljer (2009; branschdata)</td>
+          </tr>
+          <tr>
+            <td>Hit rate, aktieval 2023–26</td>
+            <td>&lt; 30 %</td>
+            <td>median 36 %</td>
+            <td>≥ 45 %</td>
+            <td>≥ 50 % (6 % av portföljerna)</td>
+            <td class="meta">Essentia, 207 portföljer (2026; branschdata)</td>
+          </tr>
+          <tr>
+            <td>Payoff (win/loss)</td>
+            <td>&lt; 0,95</td>
+            <td>1,02 (Inalytics); median 1,08–1,16 (Essentia)</td>
+            <td>~1,2</td>
+            <td>1,3–1,4; topp fem &gt; 2,0</td>
+            <td class="meta">Inalytics 2009; Essentia 2025–26 (branschdata)</td>
+          </tr>
+          <tr>
+            <td>Försäljningar mot slumpmässig försäljning</td>
+            <td>&lt; −100 punkter/år</td>
+            <td>−80 punkter/år</td>
+            <td>≥ 0</td>
+            <td>sålda aktier −5 % mot index på 12 mån</td>
+            <td class="meta">Akepanidtaworn, Di Mascio, Imas &amp; Schmidt, Journal of Finance 2023 (referentgranskat); Inalytics 2020</td>
+          </tr>
+          <tr>
+            <td>Storleksalfa</td>
+            <td>&lt; −90 punkter</td>
+            <td>−11 punkter (46 % positiva)</td>
+            <td>&gt; 0</td>
+            <td>best ideas +2,8–4,5 %/år</td>
+            <td class="meta">Inalytics, 752 portföljer (branschdata); Antón, Cohen &amp; Polk 2021 (arbetspapper)</td>
+          </tr>
+          <tr>
+            <td>Aktievalsalfa (research)</td>
+            <td>&lt; 0</td>
+            <td>+319 punkter/år</td>
+            <td>+383 punkter</td>
+            <td>–</td>
+            <td class="meta">Inalytics, 752 portföljer (branschdata)</td>
+          </tr>
+          <tr>
+            <td>Utfasning (scaling out)</td>
+            <td>förstör värde (81 % av portföljerna)</td>
+            <td>förstör värde</td>
+            <td>positiv</td>
+            <td>positiv (17 %)</td>
+            <td class="meta">Essentia 2026 (branschdata)</td>
+          </tr>
+          <tr>
+            <td>Alfaavklingning efter köp</td>
+            <td>slut inom 3 mån</td>
+            <td>halveringstid ~4 mån, slut ~12 mån</td>
+            <td>–</td>
+            <td>–</td>
+            <td class="meta">Di Mascio, Lines &amp; Naik, "Alpha Decay" (arbetspapper; 692 portföljer)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>De mest robusta fynden</h3>
+    <ol class="fynd">
+      <li>
+        <b>Köpskicklighet finns.</b> Köpen slår alternativet med över 100 punkter per år; 88 % av portföljerna har positiv alfa från aktieval. <span class="meta">JF 2023; Inalytics.</span>
+      </li>
+      <li>
+        <b>Försäljningarna är systematiskt dåliga.</b> −80 punkter per år mot att sälja slumpmässigt; 79 % av portföljerna förlorar på dem. Mekanismen: man säljer det som
+        sticker ut (stora vinnare och förlorare) och det man bryr sig minst om. <span class="meta">JF 2023; Inalytics 2020.</span>
+      </li>
+      <li>
+        <b>Försäljningar på ny information är bra.</b> Säljbeslut på rapportdagar slår övriga med 154 punkter på ett år. <span class="meta">NBER w29076.</span>
+      </li>
+      <li>
+        <b>Alfan avklingar.</b> Det mesta kommer de första 3–6 månaderna och är slut efter tolv; positionerna hålls i snitt över två år. <span class="meta">Di Mascio, Lines &amp; Naik.</span>
+      </li>
+      <li>
+        <b>Toppkonviktion fungerar, finjustering gör det inte.</b> Best ideas +2,8–4,5 % per år; aktiv storleksjustering kostar i snitt. <span class="meta">Antón, Cohen &amp; Polk; Inalytics; Cabot.</span>
+      </li>
+      <li>
+        <b>Utfasning är den svagaste beslutstypen.</b> Bara 17 % tillför värde när de skalar ut, trots att den slutliga exiten oftast är rätt. <span class="meta">Essentia 2026.</span>
+      </li>
+      <li>
+        <b>Hit rate under 50 % är normalt – payoff avgör.</b> 94 % av portföljerna låg under 50 % i aktieval, men 42 % tillförde ändå värde. <span class="meta">Essentia 2026.</span>
+      </li>
+    </ol>
+    <h3>Hur många beslut krävs?</h3>
+    <p class="liten">
+      Hit rate som behövs för att skilja sig från 50 % (tvåsidigt binomialtest, p &lt; 0,05), om besluten vore oberoende – tillköp i samma bolag och beslut i samma
+      marknadsregim hänger ihop, så kraven är i verkligheten högre. Inalytics "bra" nivå 53 % blir statistiskt säker först vid omkring tusen beslut.
+    </p>
+    <p class="sans n-tabell">
+      {nTabell.map((r, i) => (
+        <>
+          {i > 0 && ' · '}
+          <span>
+            n {r.n}: <b>{proc(r.kravd)}</b>
+          </span>
+        </>
+      ))}
+    </p>
+    <details>
+      <summary class="sans">Källor</summary>
+      <ul class="kallor liten">
+        <li>
+          Akepanidtaworn, Di Mascio, Imas &amp; Schmidt, "Selling Fast and Buying Slow", <i>Journal of Finance</i> 78(6), 2023 (<a href="https://www.nber.org/system/files/working_papers/w29076/w29076.pdf">NBER w29076</a>).
+        </li>
+        <li>
+          Di Mascio, Lines &amp; Naik, "Alpha Decay" (<a href="https://jhfinance.web.unc.edu/wp-content/uploads/sites/12369/2016/02/Alpha-Decay.pdf">arbetspapper</a>).
+        </li>
+        <li>
+          Di Mascio &amp; Savage, "Identifying Manager Skill", <a href="https://thehedgefundjournal.com/identifying-manager-skill/">The Hedge Fund Journal</a>, 2009.
+        </li>
+        <li>
+          Inalytics, Research Paper 11 (<a href="https://inalytics.com/2020/09/research-paper-11-selling-over-earnings-announcements/">försäljningar vid rapporter</a>, 2020);
+          <a href="https://europeanpensions.net/ep/88pc-of-institutional-investor-portfolios-generating-positive-alpha-from-stock-picking-Inalytics.php">alfakällor i 752 portföljer</a>.
+        </li>
+        <li>
+          Antón, Cohen &amp; Polk, "Best Ideas", <a href="https://www.hbs.edu/ris/download.aspx?name=21-004.pdf">HBS Working Paper 21-004</a>, 2021.
+        </li>
+        <li>
+          Essentia Analytics, <a href="https://www.essentia-analytics.com/26q2-ebab-insights/">Behavioral Alpha Benchmark Q2 2026</a> och{' '}
+          <a href="https://www.essentia-analytics.com/the-power-of-payoff/">The Power of Payoff</a>.
+        </li>
+        <li>
+          Odean, "Are Investors Reluctant to Realize Their Losses?", <i>Journal of Finance</i> 1998; Frazzini, <i>Journal of Finance</i> 2006; Cici, <i>JFQA</i> 2012.
+        </li>
+        <li>
+          Fondtorgsnämndens val av Inalytics: <a href="https://www.ipe.com/news/swedens-ftn-picks-inalytics-as-one-of-its-equity-selection-tools/10071023.article">IPE, januari 2024</a>.
+        </li>
+      </ul>
+    </details>
+  </section>
+</Base>
+
+<style>
+  .ingress {
+    font-size: 1.05rem;
+    margin: 0.2rem 0 0.4rem;
+  }
+  .sektion {
+    max-width: var(--wide);
+  }
+  table.stat th.grupp {
+    text-align: center;
+    border-bottom: 0;
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  table.stat tr.under th {
+    font-weight: 500;
+  }
+  table.stat td .meta {
+    font-weight: 400;
+    font-size: 0.78rem;
+  }
+  table.stat tr.tom td {
+    font-style: italic;
+  }
+  table.stat tr.summa td {
+    border-top: 2px solid var(--line-strong);
+    font-weight: 600;
+  }
+  .diagram {
+    margin: 1rem 0 0.4rem;
+    max-width: 40rem;
+  }
+  .diagram svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .diagram figcaption {
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .diagram .hjalp {
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .diagram .streck {
+    stroke-dasharray: 3 4;
+    stroke: var(--massing);
+  }
+  .diagram .breakeven {
+    fill: none;
+    stroke: var(--massing);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+  }
+  .diagram .kurva {
+    fill: none;
+    stroke: var(--gron);
+    stroke-width: 2;
+  }
+  .diagram .referens {
+    fill: #fff;
+    stroke: var(--brun);
+    stroke-width: 1.5;
+  }
+  .diagram .egen {
+    fill: var(--gron);
+    stroke: #fff;
+    stroke-width: 1.5;
+  }
+  .diagram .daxel,
+  .diagram .dtext {
+    font-family: var(--sans);
+    font-size: 10.5px;
+    fill: var(--ink-2);
+  }
+  .diagram .egen-text {
+    fill: var(--gron);
+    font-weight: 600;
+  }
+  .diagram .dtext {
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .diagram .dmeta {
+    fill: var(--ink-3);
+    font-weight: 400;
+  }
+  .storlek h3 {
+    font-size: 1rem;
+    margin: 1rem 0 0.2rem;
+  }
+  .lager {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    gap: 0 2rem;
+  }
+  .lager-del h3 {
+    font-size: 1rem;
+    margin: 0.8rem 0 0;
+  }
+  .fraga {
+    margin: 0 0 0.3rem;
+    font-size: 0.82rem;
+  }
+  .stapel {
+    display: inline-block;
+    vertical-align: middle;
+    width: 3rem;
+    height: 6px;
+    margin-left: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .stapel span {
+    display: block;
+    height: 100%;
+    background: var(--gron);
+  }
+  .affarer summary,
+  .riktmarken summary {
+    cursor: pointer;
+    color: var(--gron);
+    font-size: 0.92rem;
+  }
+  .affarer[open] summary {
+    margin-bottom: 0.6rem;
+  }
+  .riktmarken h3 {
+    font-size: 1rem;
+    margin: 1.2rem 0 0.3rem;
+  }
+  .fynd {
+    padding-left: 1.2rem;
+    font-size: 0.95rem;
+  }
+  .fynd li {
+    margin: 0.35rem 0;
+  }
+  .n-tabell {
+    font-size: 0.9rem;
+  }
+  .kallor {
+    padding-left: 1.2rem;
+  }
+  .kallor li {
+    margin: 0.25rem 0;
+  }
+</style>

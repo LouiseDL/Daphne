@@ -1,0 +1,73 @@
+---
+// Mina frågor och teser om ett bolag (bolagssidan, fliken Beslut och dagbok): kommentarerna till mina markeringar på
+// alla sidor – förstudier, analyser, briefer och brev, rapportsäsongen – och mina tankar i dagboken, med
+// Sparringpartnerns svar (slag, status och länk). Bara det som har ord: rena färgmarkeringar stannar på sina sidor och
+// på /markeringar/. Öppet först – det som ännu inte fått svar eller fått ett öppet svar – sedan senaste först; fem
+// rader synliga, resten bakom "Visa alla". Så går det att komma tillbaka ett år senare och se vad jag undrade, vad
+// svaret blev och vad som står kvar. Raderna räknas i src/lib/fragor.ts. Länken Svaren på Sparring visar alla svar om
+// bolaget, också de lästa (Sparring öppnas annars med de olästa).
+import { fragorFor } from '../lib/fragor';
+import FragaRad from './FragaRad.astro';
+
+interface Props {
+  bolagId: string;
+  namn: string;
+  /** Hur många rader som visas innan "Visa alla". */
+  synliga?: number;
+}
+const { bolagId, namn, synliga = 5 } = Astro.props;
+const rader = await fragorFor(bolagId);
+const oppna = rader.filter((r) => r.oppen).length;
+const forsta = rader.slice(0, synliga);
+const resten = rader.slice(synliga);
+---
+{
+  rader.length > 0 && (
+    <section class="sektion fot" id="fragor">
+      <div class="sektion-huvud">
+        <h2>Mina frågor och teser</h2>
+        <a class="antal" href={`/sparring/?bolag=${bolagId}&visa=alla`}>
+          Svaren på Sparring
+        </a>
+      </div>
+      <p class="meta">
+        {rader.length === 1 ? 'En fråga eller tes' : `${rader.length} frågor och teser`} om {namn} – kommentarerna till mina markeringar, mina tankar och anteckningarna jag bett Sparringpartnern pröva, med
+        Sparringpartnerns svar.{oppna > 0 && ` ${oppna === 1 ? 'En väntar på svar eller är öppen' : `${oppna} väntar på svar eller är öppna`}.`}{' '}
+        <a href={`/markeringar/?bolag=${bolagId}`}>Alla markeringar om {namn}</a>.
+      </p>
+      <ul class="rader fot-rader">
+        {forsta.map((r) => (
+          <FragaRad r={r} />
+        ))}
+      </ul>
+      {resten.length > 0 && (
+        <details class="fot-fler">
+          <summary>Visa alla {rader.length}</summary>
+          <ul class="rader fot-rader">
+            {resten.map((r) => (
+              <FragaRad r={r} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+<style>
+  .fot .meta {
+    margin: 0 0 0.6rem;
+  }
+  .fot-fler {
+    margin-top: 10px;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+  }
+  .fot-fler > summary {
+    cursor: pointer;
+    color: var(--gron);
+  }
+  .fot-fler[open] > summary {
+    margin-bottom: 8px;
+  }
+</style>

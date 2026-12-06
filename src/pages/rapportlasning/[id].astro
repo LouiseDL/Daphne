@@ -1,0 +1,10 @@
+---
+import RapportVy from '../../components/vy/RapportVy.astro';
+import { rapportsidor, type RapportSida } from '../../lib/rapportlasning';
+
+export async function getStaticPaths() {
+  return (await rapportsidor()).map((s) => ({ params: { id: s.id }, props: { s } }));
+}
+const { s } = Astro.props as { s: RapportSida };
+---
+<RapportVy s={s} lage="eric" />

@@ -1,0 +1,199 @@
+---
+// Idégenereringens facit (ideer/_om-ideer.md, src/lib/idefacit.ts): varje bolag som stått på en långlista – föreslaget,
+// läst men bortvalt eller oläst – följs mot index från körningen (kursjobbets del ideer, bevakning/data/ideer.yaml).
+// Sidan grupperar dem per utfall, per väg in, per typ och per min dom, så att jag ser vilka vägar som ger något.
+import Base from '../../layouts/Base.astro';
+import { kortAr } from '../../lib/data';
+import { ideUrl } from '../../lib/ideer';
+import { facit, HORISONTER, MIN_ANTAL, SLAG, vagNamn, type Grupp } from '../../lib/idefacit';
+
+const f = await facit();
+const tal = (x: number | null | undefined, dec = 1) => (x == null || !Number.isFinite(x) ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(dec).replace('.', ',')}`);
+const klass = (x: number | null | undefined) => (x == null || Math.abs(x) < 0.05 ? '' : x > 0 ? 'if-pos' : 'if-neg');
+const dag = (d: string | null) => (d ? kortAr(new Date(`${d}T12:00:00Z`)) : '');
+const dagar = f.dag && f.forsta ? Math.round((Date.parse(f.dag) - Date.parse(f.forsta)) / 86_400_000) : 0;
+const tabeller: { rubrik: string; ingress: string; grupper: Grupp[]; id: string }[] = [
+  { id: 'utfall', rubrik: 'Lägger läsningen till något?', ingress: 'De föreslagna mot de bortvalda och mot resten av långlistan. Går de föreslagna inte bättre än de olästa ger det mekaniska urvalet lika mycket som läsningen.', grupper: f.utfall },
+  { id: 'prio', rubrik: 'Håller rangordningen?', ingress: 'De föreslagna efter förslaget till prioritet.', grupper: f.prio },
+  { id: 'vagar', rubrik: 'Vilka vägar ger något?', ingress: 'Alla bolag på långlistan efter vägen in. Ett bolag med flera vägar räknas under var och en.', grupper: f.vagar },
+  { id: 'kort', rubrik: 'Vilken del av poängkortet förutsade något?', ingress: 'De föreslagna med högt betyg mot lågt på var och en av de fem sakerna rangordningen vilar på. Skiljer sig högt och lågt inte åt säger betyget inget om utfallet.', grupper: f.kort },
+  { id: 'typer', rubrik: 'Vilka typer av idéer?', ingress: 'De föreslagna efter typen i körningen.', grupper: f.typer },
+  { id: 'domar', rubrik: 'Mina domar', ingress: 'De föreslagna efter vad jag gjorde med dem. Går mina nej bättre än det jag tog vidare sållar jag fel.', grupper: f.domar },
+].filter((t) => t.grupper.length > 0);
+const lista = [...f.alla].sort((a, b) => ['ide', 'bortvald', 'olast'].indexOf(a.slag) - ['ide', 'bortvald', 'olast'].indexOf(b.slag) || (b.nu?.mot_index ?? -999) - (a.nu?.mot_index ?? -999));
+---
+<Base titel="Idégenereringens facit" aktiv="ideer">
+  <p class="sans tillbaka"><a href="/ideer/">Idégenerering</a></p>
+  <h1>Facit: vilka vägar ger något?</h1>
+  <p class="meta">
+    Varje bolag som stått på en långlista följs från körningen mot index, i kronor: OMXSPI för bolag med kursen i kronor, annars MSCI ACWI. Kursjobbet räknar om talen varje
+    handelsdag.
+  </p>
+  {
+    f.alla.length === 0 && (
+      <p>
+        Inga kurser än. Kursjobbet hämtar dem nästa gång det går, och sidan fylls då med bolagen från den första körningen.
+      </p>
+    )
+  }
+  {
+    f.alla.length > 0 && (
+      <>
+        <p class="if-lage sans">
+          {f.alla.length} bolag sedan {dag(f.forsta)}, kurser till {dag(f.dag)}.{' '}
+          {dagar < 30 && <strong>Mätningen är {dagar} dagar gammal. Talen nedan är brus tills en månad har gått, och säger först något säkert efter ett halvår.</strong>}
+        </p>
+        {tabeller.map((t) => (
+          <section id={t.id}>
+            <h2>{t.rubrik}</h2>
+            <p class="meta">{t.ingress}</p>
+            <div class="if-rulla">
+              <table class="if-tabell sans">
+                <thead>
+                  <tr>
+                    <th>Grupp</th>
+                    <th class="if-tal">Bolag</th>
+                    <th class="if-tal">Mot index, snitt</th>
+                    <th class="if-tal">Median</th>
+                    <th class="if-tal">Över index</th>
+                    {HORISONTER.map((h) => (
+                      <th class="if-tal">{h.replace('m', ' mån')}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.grupper.map((g) => (
+                    <tr class:list={{ 'if-fa': g.medKurs < MIN_ANTAL }}>
+                      <th scope="row">{g.namn}</th>
+                      <td class="if-tal">{g.antal}</td>
+                      <td class:list={['if-tal', klass(g.snitt)]}>{tal(g.snitt)}</td>
+                      <td class:list={['if-tal', klass(g.median)]}>{tal(g.median)}</td>
+                      <td class="if-tal">{g.over == null ? '–' : `${Math.round(g.over * 100)} %`}</td>
+                      {HORISONTER.map((h) => (
+                        <td class:list={['if-tal', klass(g.horisont[h]?.snitt)]}>{g.horisont[h] ? `${tal(g.horisont[h]!.snitt)} (${g.horisont[h]!.antal})` : '–'}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
+        <p class="if-lage sans">
+          Vikterna – Samlat (kvalitet 40, värdering 40, tillväxt 20) och betygen på korten (kvalitet 30, värdering 30, övergående problem 20, svar inom ett år 10, nytt i portföljen 10) – ändras inte på utfall förrän facit har ett halvårs data, tidigast{' '}
+          {f.forsta ? dag(new Date(Date.parse(f.forsta) + 183 * 86_400_000).toISOString().slice(0, 10)) : ''}. Med ett tjugotal bolag och några veckor vore det att anpassa till brus.
+        </p>
+        <p class="meta">
+          Procentenheter mot index sedan körningen. Grå rader har färre än {MIN_ANTAL} bolag med kurs. Under 1, 3, 6 och 12 månader står snittet vid horisonten och inom parentes hur
+          många bolag som passerat den.
+        </p>
+        {f.skal.length > 0 && (
+          <section id="skal">
+            <h2>Varför jag säger nej</h2>
+            <ul class="sans">
+              {f.skal.map((s) => (
+                <li>
+                  {s.namn}: {s.antal}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section id="bolagen">
+          <h2>Bolagen</h2>
+          <div class="if-rulla">
+            <table class="if-tabell sans">
+              <thead>
+                <tr>
+                  <th>Bolag</th>
+                  <th>Utfall</th>
+                  <th>Väg in</th>
+                  <th>Körning</th>
+                  <th class="if-tal">Kurs, kr</th>
+                  <th class="if-tal">Index, kr</th>
+                  <th class="if-tal">Mot index</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((b) => (
+                  <tr>
+                    <th scope="row">{b.namn}</th>
+                    <td>{b.slag === 'ide' ? `Föreslagen${b.prio ? `, prio ${b.prio}` : ''}` : b.slag === 'bortvald' ? 'Bortvald' : 'Inte läst'}</td>
+                    <td>{[...new Set(b.vagar.map(vagNamn))].join(', ') || '–'}</td>
+                    <td>{b.korning ? <a href={ideUrl(b.korning)}>{dag(b.korning)}</a> : dag(b.foreslagen)}</td>
+                    <td class:list={['if-tal', klass(b.nu?.utv_kr)]}>{tal(b.nu?.utv_kr)}</td>
+                    <td class="if-tal">{tal(b.nu?.index_kr)}</td>
+                    <td class:list={['if-tal', klass(b.nu?.mot_index)]}>{tal(b.nu?.mot_index)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </>
+    )
+  }
+  {
+    f.alla.length > 0 && f.utanKurs.length > 0 && (
+      <p class="meta">
+        Utan kurs: {f.utanKurs.map((b) => `${b.namn} (${b.ticker})`).join(', ')}. Tickern rättas i <code>ideer/tickrar.yaml</code>.
+      </p>
+    )
+  }
+  <p class="meta">
+    {Object.values(SLAG).join(' · ')}. En idé räknas från körningen där den först föreslogs. Det här mäter kursen, inte analysen: en idé kan vara rätt och ändå gå dåligt på ett halvår.
+  </p>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .if-lage {
+    border-left: 3px solid var(--massing);
+    background: var(--ground);
+    padding: 8px 14px;
+    font-size: 0.92rem;
+  }
+  .if-rulla {
+    overflow-x: auto;
+  }
+  .if-tabell {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    margin: 0.5rem 0 1rem;
+  }
+  .if-tabell th,
+  .if-tabell td {
+    text-align: left;
+    vertical-align: top;
+    padding: 5px 12px 5px 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: normal;
+  }
+  .if-tabell thead th {
+    color: var(--dampat);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .if-tabell tbody th {
+    font-weight: 600;
+  }
+  .if-tal {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .if-fa td,
+  .if-fa th {
+    color: var(--dampat);
+  }
+  .if-pos {
+    color: var(--gron, #1f3d31);
+  }
+  .if-neg {
+    color: var(--rod, #9b2c2c);
+  }
+</style>

@@ -1,0 +1,43 @@
+# Bloomberg-tickrar för bolagen i bladet Mina bolag i screenfilen (scripts/bloomberg.py bygg).
+# Innehaven räknas om ur portföljfilernas ticker och börs (borser nedan), bevakningslistan ur sin ticker i Yahoos
+# form (yahoo nedan). Det som inte går att räkna fram, och analyslistans bolag, står under bolag – id på sajten ->
+# ticker utan "Equity". En ticker Louise ändrat i filens gula cell gäller före allt här (bygget behåller den).
+borser:
+  Nasdaq Stockholm: SS
+  First North: SS
+  Nasdaq Helsinki: FH
+  NYSE: US
+  Nasdaq (USA): US
+  London Stock Exchange: LN
+  Euronext Paris: FP
+  Xetra: GY
+  Tokyo: JT
+  Euronext Amsterdam: NA
+  Toronto (TSX): CN
+  Toronto (TSX) och NYSE: CN
+  Euronext Dublin: ID
+  Euronext Milano: IM
+  SIX Swiss Exchange: SW
+  B3 (São Paulo): BZ
+yahoo:   # ändelsen i Yahoos ticker -> Bloombergs börskod (ingen ändelse: US)
+  ST: SS
+  HE: FH
+  OL: 'NO'
+  CO: DC
+  MI: IM
+  WA: PW
+  MC: SM
+  L: LN
+  PA: FP
+  AS: NA
+  BR: BB
+  VI: AV
+  SW: SW
+  F: GY
+  DE: GY
+  T: JT
+  HK: HK
+  KS: KS
+  AX: AU
+  TO: CN
+bolag: {}   # id på sajten -> ticker utan "Equity", för det som inte går att räkna fram

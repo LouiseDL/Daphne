@@ -1,0 +1,293 @@
+---
+// Tes-banken: läget i en rad överst (teserna, punkterna som rör sig, förslagen och nästa prövning), teserna och läget
+// i lässpalten, de kommande prövningarna och förslagen som väntar i en spalt bredvid (som startsidan; på mobilen under
+// varandra) – med innehållsförteckningen överst i spalten, kvar när man rullar.
+import { lankaPunkterHtml } from '../../lib/md';
+import { punktKarta } from '../../lib/punkter';
+import Base from '../../layouts/Base.astro';
+import Skold from '../../components/Skold.astro';
+import Md from '../../components/Md.astro';
+import LageRad, { type Ruta } from '../../components/LageRad.astro';
+import { data, url, lang, kort, iso, relativ, idag, kortLage, senasteBesked, beskedSomVantar, STATUS_ORDNING, type Status } from '../../lib/data';
+
+const d = await data();
+const o = d.oversikt;
+// Prosan (Läget just nu, det som binder ihop teserna, bilagan) med punkterna utskrivna i stället för ID:n.
+const karta = await punktKarta();
+const prosa = lankaPunkterHtml(o.rendered?.html ?? '', karta);
+const bilaga = d.bilaga ? lankaPunkterHtml(d.bilaga.rendered?.html ?? '', karta) : null;
+const alla = d.allaPunkter;
+const rakna = (s: Status) => alla.filter((p) => p.status === s).length;
+const nu = idag();
+const vikt = (id?: string) => Math.max(-1, ...d.innehav.filter((i) => i.data.bolag_id === id).map((i) => i.data.vikt ?? -1));
+const teser = [...d.teser].sort((a, b) => vikt(b.data.innehav_id) - vikt(a.data.innehav_id) || a.data.bolag.localeCompare(b.data.bolag, 'sv'));
+const kalender = [...(o.data.kalender ?? [])].sort(
+  (a, b) => (a.datum ?? a.sortering ?? new Date('2999-01-01')).getTime() - (b.datum ?? b.sortering ?? new Date('2999-01-01')).getTime(),
+);
+// Förslagen som väntar på mitt ok – de jag redan gett besked om på sajten väntar i stället på veckokörningen.
+const besked = await senasteBesked();
+const vantar = (o.data.forslag ?? []).filter((f) => f.status === 'vantar' && !beskedSomVantar(f, besked));
+const medBesked = (o.data.forslag ?? []).filter((f) => beskedSomVantar(f, besked));
+// Läget i en rad.
+const svarade = new Set(d.dagbok.filter((x) => x.data.typ === 'atgard').map((x) => x.data.punkt));
+const utanSvar = alla.filter((x) => x.status === 'utlost' && !svarade.has(x.id));
+const VECKODAG = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
+const nastaProvning = kalender.find((k) => k.datum && k.datum >= nu) ?? null;
+const rutor: Ruta[] = [
+  { namn: 'Teser', tal: d.teser.length, not: `${alla.length} bevakningspunkter`, href: '#teserna' },
+  {
+    namn: 'Utlösta',
+    tal: rakna('utlost'),
+    klass: rakna('utlost') > 0 ? 'neg' : undefined,
+    not: rakna('utlost') === 0 ? 'ingen punkt utlöst' : utanSvar.length > 0 ? `${utanSvar.length} utan svar – svara` : 'alla besvarade',
+    href: utanSvar.length > 0 ? url.skriv({ typ: 'atgard', punkt: utanSvar[0].id }) : '/folj-upp/#punkter',
+  },
+  { namn: 'Nära tröskeln', tal: rakna('nara'), not: 'punkter som rör sig', href: '/folj-upp/#punkter' },
+  { namn: 'Bekräftade', tal: rakna('bekraftad'), klass: rakna('bekraftad') > 0 ? 'pos' : undefined, not: 'datapunkten har kommit', href: '#teserna' },
+  { namn: 'Förslag', tal: vantar.length, not: 'väntar på mitt ok', href: '/folj-upp/#forslag', klarIds: vantar.map((f) => `forslag:${f.id}`) },
+  ...(nastaProvning
+    ? [
+        {
+          namn: 'Nästa prövning',
+          tal: nastaProvning.rubrik ?? kort(nastaProvning.datum!),
+          namnTal: true,
+          not: `${VECKODAG[nastaProvning.datum!.getUTCDay()]} ${kort(nastaProvning.datum!)}`,
+          href: '#kommande',
+          title: nastaProvning.rubrik ?? undefined,
+        },
+      ]
+    : []),
+];
+---
+<Base titel="Tes-bank" aktiv="tesbank" bred>
+  <h1>Tes-bank</h1>
+  <LageRad rutor={rutor} etikett="Läget i Tes-banken" />
+  <p class="sans meta">Uppdaterad {o.data.uppdaterad ? lang(o.data.uppdaterad) : '–'}.</p>
+  {
+    o.data.lasanvisning &&
+      (() => {
+        const forklaring = '⚪ öppen · ● nära · ● utlöst · ● bekräftad · ● stängd';
+        const [fore, efter] = o.data.lasanvisning.includes(forklaring) ? o.data.lasanvisning.split(forklaring) : [o.data.lasanvisning, null];
+        return (
+          <p class="meta">
+            {fore}
+            {efter !== null && (
+              <>
+                <span class="forklaring">
+                  {(['oppen', 'nara', 'utlost', 'bekraftad', 'stangd'] as const).map((s) => (
+                    <Skold status={s} />
+                  ))}
+                </span>
+                {efter}
+              </>
+            )}
+          </p>
+        );
+      })()
+  }
+
+  <div class="spalter">
+  <div class="spalter-huvud">
+  <section class="sektion" id="teserna">
+    <h2>Teserna</h2>
+    <ul class="rader">
+      {
+        teser.map((t) => {
+          const p = t.data.punkter;
+          // Det som rör sig: punkterna som är nära, utlösta eller bekräftade – med tröskeln i mina ord och läget, inte bara id:t.
+          const aktiva = STATUS_ORDNING.filter((s) => s !== 'oppen' && s !== 'stangd').flatMap((s) => p.filter((x) => x.status === s));
+          const oppna = p.filter((x) => x.status === 'oppen').length;
+          const stangda = p.filter((x) => x.status === 'stangd').length;
+          return (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.tes(t.id)}>
+                  <span class={t.data.status === 'innehav' ? 'innehav-namn' : undefined}>{t.data.bolag}</span>
+                </a>
+                <span class="meta">
+                  {p.length} punkter
+                  {t.data.analysdatum && ` · analys ${kort(t.data.analysdatum)} ${t.data.analysdatum.getUTCFullYear()}`}
+                </span>
+              </div>
+              <p class="rad-text citat">{t.data.ingress}</p>
+              {t.data.grundplan && (
+                <p class="rad-text plan">
+                  <span class="etikett">Planen</span> <span class="citat">{t.data.grundplan}</span>
+                </p>
+              )}
+              {aktiva.length > 0 && (
+                <ul class="aktiva sans">
+                  {aktiva.map((x) => (
+                    <li>
+                      <a class="punkt-lank" href={url.punkt(t.id, x.id)}>
+                        <Skold status={x.status} utanText /> <b>{x.namn}</b>
+                      </a>
+                      {x.citat && <span class="citat troskel">{x.citat}</span>}
+                      {kortLage(x.lage) && (
+                        <span class="meta lage">
+                          {' – '}
+                          <Md text={kortLage(x.lage)} />
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="meta ovriga">
+                {aktiva.length === 0 ? 'Inget rör sig: ' : 'Därtill '}
+                {oppna} öppna punkter{stangda > 0 && ` och ${stangda} stängda`} – <a href={url.tes(t.id)}>hela tesen</a>.
+              </p>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+
+  <section class="sektion prosa">
+    <Fragment set:html={prosa} />
+  </section>
+  </div>
+
+  <aside class="spalter-sida spalter-sida--innehall" aria-label="Kommande prövningar och förslag">
+  <nav class="pa-sidan ej-utskrift" aria-label="På sidan" hidden data-pagefind-ignore data-pa-sidan></nav>
+  <section class="sektion" id="kommande">
+    <div class="sektion-huvud">
+      <h2>Kommande prövningar</h2>
+      <span class="antal">bevakningskalendern</span>
+    </div>
+    <ol class="tidslinje">
+      {
+        kalender.map((k) => (
+          <li data-datum={k.datum ? iso(k.datum) : undefined}>
+            <span class="dag">
+              <b>{k.datum ? kort(k.datum) : k.datum_text}</b>
+              {k.datum && <span class="relativ">{relativ(k.datum, nu)}</span>}
+            </span>
+            <div class="innehall">
+              {k.rubrik && (
+                <div class="rad-huvud">
+                  <span class="titel">{k.rubrik}</span>
+                </div>
+              )}
+              <Md as="p" class="rad-text" text={k.text} />
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="sektion">
+    <div class="sektion-huvud" data-klar-ids={vantar.map((f) => `forslag:${f.id}`).join(' ')}>
+      <h2>Förslag som väntar på mitt ok</h2>
+      <a class="antal" href="/folj-upp/#forslag" data-klar-antal>{vantar.length} förslag</a>
+    </div>
+    <ul class="sans liten forslag-lista">
+      {
+        vantar.map((f) => (
+          <li data-klar={`forslag:${f.id}`}>
+            <a href={`/folj-upp/#${f.id.toLowerCase()}`}>{f.id}</a> {f.titel}
+          </li>
+        ))
+      }
+    </ul>
+    <p class="sans liten meta">
+      <a href="/folj-upp/#forslag">Godkänn, ändra eller avvisa under Att göra</a> – eller på tesens sida.
+      {medBesked.length > 0 && ` ${medBesked.map((f) => f.id).join(', ')} har mitt besked och förs in vid nästa veckokörning.`}
+    </p>
+  </section>
+
+  {
+    o.data.innehav_utan_tes && (
+      <section class="sektion">
+        <h2>Innehav utan tes</h2>
+        <p class="liten">{o.data.innehav_utan_tes}</p>
+      </section>
+    )
+  }
+  </aside>
+  </div>
+
+  {
+    bilaga && (
+      <section class="sektion">
+        <details>
+          <summary class="sans">Bilaga för körningarna: källförteckning och ändringslogg</summary>
+          <div class="prosa liten">
+            <Fragment set:html={bilaga} />
+          </div>
+        </details>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .forklaring {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin: 0 0 0 0.3em;
+    vertical-align: baseline;
+  }
+  .plan {
+    margin-top: 0.3rem;
+  }
+  .etikett {
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin-right: 0.3em;
+  }
+  .aktiva {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+  }
+  .aktiva li {
+    margin: 5px 0;
+    line-height: 1.5;
+  }
+  .aktiva .troskel {
+    margin-left: 0.3em;
+  }
+  .aktiva .punkt-lank {
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .aktiva .punkt-lank:hover b {
+    color: var(--gron);
+  }
+  .aktiva .troskel {
+    font-family: var(--serif);
+    font-size: 0.95rem;
+  }
+  .aktiva .lage {
+    font-size: 0.84rem;
+  }
+  .punkt-id-liten {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+  .ovriga {
+    margin: 0.4rem 0 0;
+    font-size: 0.84rem;
+  }
+  details summary {
+    cursor: pointer;
+    color: var(--gron);
+  }
+  .forslag-lista {
+    list-style: none;
+    padding: 0;
+    margin: 0.3rem 0 0;
+  }
+  .forslag-lista li {
+    margin: 3px 0;
+  }
+</style>

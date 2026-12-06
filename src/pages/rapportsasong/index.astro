@@ -1,0 +1,75 @@
+---
+// Rapportsäsongen: Claudes syntes av varje kvartals rapportsäsong (agenten rapportsasongen, körningen
+// Rapportsäsongen) – senaste först, med rubriken, ingressen och hur innehaven står sig mot tesen.
+import Base from '../../layouts/Base.astro';
+import SaRaknas from '../../components/SaRaknas.astro';
+import { kortAr, lang } from '../../lib/data';
+import { synteser, sidUrl, nastaKorning, korningen, DOM, DOM_ORDNING, DOM_TAGG } from '../../lib/rapportsasong';
+
+const alla = await synteser();
+const korning = await korningen();
+const nasta = nastaKorning(new Date());
+---
+<Base titel="Rapportsäsongen" aktiv="rapportsasong">
+  <h1>Rapportsäsongen</h1>
+  <SaRaknas rubrik="Om sidan">
+    <p>
+    En gång per kvartal, när de flesta rapporterna har kommit, läser agenten Rapportsäsongen kvartalets rapporter som ett mönster: teman,
+    divergenser, sektorerna och makro – och vad det betyder för innehaven i PA och Globalfond, mot tesen i Tes-banken. Innehaven är de som står på
+    sajten den dagen. Ett innehav där säsongen utmanar tesen får en signal. Claudes syntes, inte mina ord – och inga köp- eller säljråd.
+    <a href="/agenter/#agent-rapportsasongen">Agenten och prompten</a>.
+  </p>
+  </SaRaknas>
+  <p class="sans">
+    {
+      korning.aktiv ? (
+        <>
+          Nästa syntes: <strong>{lang(nasta.datum)}</strong>, för {nasta.period}.{korning.schema && <span class="meta"> Körs {korning.schema}.</span>}
+        </>
+      ) : (
+        <span class="liten">Körningen Rapportsäsongen är pausad – <a href="/agenter/#rapportsasongen">Agenter</a>.</span>
+      )
+    }
+  </p>
+
+  {alla.length === 0 && <p class="meta">Ingen syntes än – den första kommer efter körningen ovan.</p>}
+  {
+    alla.length > 0 && (
+      <ol class="rs-lista">
+        {alla.map((s) => (
+          <li class="sektion">
+            <h2>
+              <a href={sidUrl(s)}>{s.data.period}</a>
+            </h2>
+            <p class="rs-rubrik">{s.data.rubrik}</p>
+            {s.data.ingress && <p>{s.data.ingress}</p>}
+            <p class="sans meta">
+              {kortAr(s.data.datum)}
+              {DOM_ORDNING.filter((d) => s.data.innehav[d].length).map((d) => (
+                <>
+                  {' · '}
+                  <span class:list={['tagg', DOM_TAGG[d]]}>{DOM[d]}</span> {s.data.innehav[d].length}
+                </>
+              ))}
+            </p>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+</Base>
+
+<style>
+  .rs-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .rs-lista h2 {
+    margin-bottom: 4px;
+  }
+  .rs-rubrik {
+    font-weight: 600;
+    margin: 0 0 6px;
+  }
+</style>

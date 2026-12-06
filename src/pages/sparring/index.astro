@@ -1,0 +1,820 @@
+---
+// Sparring: Claudes svar på kommentarerna till mina markeringar och på mina tankar (agenten sparringpartnern, körningen
+// Sparringpartnern) – en fråga besvarad, en tes prövad, en åsikt utmanad. Senaste körningen först; varje svar har
+// mina ord som citat och svaret under, med länk till markeringen på sin sida. Jag svarar genom att markera svaret här
+// (grönt = håller med, rött = håller inte med), så läser nästa körning reaktionen. Claudes ord, aldrig mina.
+// En prövad tes har sitt förslag till Tes-banken under svaret (ForslagKort): Godkänn, Ändra eller Avvisa sparas i
+// dagboken och Sparringpartnern för in det vid nästa körning – som en punkt i tesen, eller en ny tes för bolaget eller
+// temat. Förslaget hittas via sparring: <svarets id> i tesbank/oversikt.md (eller svarets eget forslag-fält).
+// På bred skärm står filtret i en skena till höger som följer med när man rullar (global.css, .spalter-sida--marginal),
+// med körningarna under när de blivit fler; på mobilen står filtret ovanför svaren.
+// Sidan öppnas med de olästa svaren (filtret Olästa, sedan 3 november 2026); Lästa och Alla (?visa=alla) visar resten.
+// Knappen Spara bredvid Läst sparar hela svaret på sidan Sparat (src/lib/spara.ts) – med varför, tema och om det ska med
+// i månadsbrevet; ★ Sparat när det redan är sparat.
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Markeringar from '../../components/Markeringar.astro';
+import ForslagKort from '../../components/ForslagKort.astro';
+import { data, kortAr, lang, url, senasteBesked, beskedSomVantar, type Forslag } from '../../lib/data';
+import { korningar, allaSvar, korningen, lasta, textHtml, SLAG, STATUS, STATUS_TAGG, type Korning, type Svar } from '../../lib/sparring';
+import { forSida as sparadeForSida, teman as sparadeTeman } from '../../lib/sparat';
+
+const alla = await korningar();
+const svar = await allaSvar();
+const korning = await korningen();
+const d = await data();
+const besked = await senasteBesked();
+// Förslagen svaren ledde till: det som pekar på svaret (sparring) går före svarets eget forslag-fält (äldre svar).
+const forslagPerSvar = new Map<string, Forslag>();
+for (const f of d.oversikt.data.forslag ?? []) if (f.sparring) forslagPerSvar.set(f.sparring, f);
+const forslagFor = (s: Svar): Forslag | undefined => forslagPerSvar.get(s.id) ?? (s.forslag ? (d.oversikt.data.forslag ?? []).find((f) => f.id === s.forslag) : undefined);
+// Förslagets läge för filtret: vantar (mitt ok saknas), besked (mitt besked väntar på att föras in), klar (infört).
+const forslagLage = (f: Forslag | undefined) => (!f ? undefined : f.status !== 'vantar' ? 'klar' : beskedSomVantar(f, besked) ? 'besked' : 'vantar');
+const innehav = await getCollection('innehav');
+const namn = (id: string) => innehav.find((x) => x.data.bolag_id === id)?.data.bolag ?? id;
+const dagbok = await getCollection('dagbok');
+const inlaggFinns = (id: string) => dagbok.some((p) => p.id === id);
+// Svarets ursprung: markeringen på sin sida, tanken i dagboken eller anteckningen (sedan 16 november 2026).
+const kalla = (s: Svar) =>
+  s.avser_typ === 'sida'
+    ? { href: s.avser, text: s.titel ? `Markeringarna i ${s.titel}` : 'Markeringarna på sidan' }
+    : s.avser_typ === 'markering'
+    ? { href: `${s.sida ?? ''}#${s.avser}`, text: s.titel ? `Markeringen i ${s.titel}` : 'Markeringen' }
+    : s.avser_typ === 'anteckning'
+    ? { href: `/anteckningar/${s.avser}/`, text: s.titel ? `Anteckningen ${s.titel}` : 'Anteckningen' }
+    : { href: inlaggFinns(s.avser) ? url.dagbok(s.avser) : '/dagbok/', text: 'Tanken i dagboken' };
+const perStatus = Object.keys(STATUS).map((k) => [k, svar.filter((s) => s.status === k).length] as const).filter(([, n]) => n > 0);
+const perSlag = Object.keys(SLAG).map((k) => [k, svar.filter((s) => s.slag === k).length] as const).filter(([, n]) => n > 0);
+// Mina avbockningar (dagboken, typ sparring): lästa svar – skilt från Sparringpartnerns status. Knappen Läst sparar ett
+// inlägg via /api/dagbok; det som sparats efter bygget gäller i webbläsaren tills sajten byggts om.
+const lasningar = await lasta();
+const arLast = (s: Svar) => lasningar.get(s.id)?.last === true;
+const antalLasta = svar.filter(arLast).length;
+const antalOlasta = svar.length - antalLasta;
+// Standardvyn Olästa står redan i HTML:en – lästa svar och körningar utan olästa är dolda – så att inget blinkar till
+// innan skriptet körts. Rubriken på en körning säger hur många av dess svar som syns ("2 av 5 svar").
+const olastaI = (k: Korning) => k.data.svar.filter((rad) => lasningar.get(rad.id)?.last !== true).length;
+const antalText = (synliga: number, n: number) => (synliga < n ? `${synliga} av ${n}` : String(n));
+const oppna = svar.filter((s) => s.status === 'oppen');
+const forslag = svar.filter((s) => forslagFor(s));
+const forslagVantar = svar.filter((s) => forslagLage(forslagFor(s)) === 'vantar');
+// Svar som fått en reaktion (en markering på den här sidan med rubriken = svarets rubrik) och vad nästa körning svarade.
+const svarPa = new Map(svar.filter((s) => s.svar_pa).map((s) => [s.svar_pa!, s]));
+// Bolagen svaren gäller – filtret (?bolag=<id> i adressen, så att bolagssidan kan länka hit).
+const perBolag = new Map<string, number>();
+for (const x of svar) for (const b of x.bolag) perBolag.set(b, (perBolag.get(b) ?? 0) + 1);
+const bolagen = [...perBolag].sort((a, b) => namn(a[0]).localeCompare(namn(b[0]), 'sv'));
+// Svaren jag sparat (sidan Sparat): postens id → fälten, för knappen Spara och rutan.
+const sparade = Object.fromEntries(Object.entries(await sparadeForSida('/sparring/')).filter(([, f]) => f.slag === 'sparring'));
+const arSparat = (s: Svar) => Boolean(sparade[`sp-${s.id}`]);
+const svJson = JSON.stringify({ sparade, teman: await sparadeTeman() }).replace(/</g, '\\u003c');
+---
+<Base titel="Sparring" aktiv="sparring" bred>
+  <h1>Sparring</h1>
+  <p class="meta">
+    Varje kväll läser agenten Sparringpartnern det jag skrivit på sajten – kommentarerna till mina <a href="/markeringar/">markeringar</a> i förstudierna,
+    analyserna, briefer och brev, och mina tankar i <a href="/dagbok/">dagboken</a> – och svarar på det som inte fått svar: en fråga undersöks med källor,
+    en tes prövas, en åsikt utmanas med det starkaste motargumentet. Claudes ord, inte mina, och inga köp- eller säljråd. Varje tes jag skrivit –
+    i en kommentar eller som en tanke i dagboken – prövas först och står sedan som ett förslag under svaret: <strong>Godkänn</strong> lägger in den i
+    <a href="/tesbank/">Tes-banken</a> (som en punkt i bolagets tes, eller som en ny tes för bolaget eller temat), <strong>Avvisa</strong> lägger den
+    åt sidan; Sparringpartnern för in beskedet vid nästa körning. Vill jag svara: markera svaret här nedan – grönt för håller med, rött för håller inte
+    med – med en kommentar, så tar nästa körning det vidare. <a href="/agenter/#agent-sparringpartnern">Agenten och prompten</a>.
+  </p>
+  <p class="sans">
+    {
+      korning.aktiv ? (
+        <>
+          Körs <strong>{korning.schema}</strong>, bara när något nytt finns att svara på.
+        </>
+      ) : (
+        <span class="liten">
+          Körningen Sparringpartnern är pausad – <a href="/agenter/#sparringpartnern">Agenter</a>.
+        </span>
+      )
+    }
+    {svar.length > 0 && (
+      <span class="meta">
+        {' '}· {svar.length} svar: {perStatus.map(([k, n], i) => `${i ? ', ' : ''}${n} ${STATUS[k as keyof typeof STATUS].toLowerCase()}`)}
+        {oppna.length > 0 && ` · ${oppna.length} öppna bärs vidare`}
+        {forslag.length > 0 && ` · ${forslag.length} förslag till Tes-banken`}
+        {forslagVantar.length > 0 && ` (${forslagVantar.length} väntar på mitt ok)`}
+      </span>
+    )}
+  </p>
+
+  <div class="spalter">
+  <aside class="spalter-sida spalter-sida--marginal" aria-label="Filter">
+  {
+    svar.length > 0 && (
+      <>
+      <p class="spalt-etikett ej-utskrift">Visa</p>
+      <p class="sp-filter sans ej-utskrift" role="group" aria-label="Visa">
+        <button type="button" data-filter="last:olast" aria-pressed="true" title="Svar jag inte bockat av som lästa – det sidan visar först">
+          Olästa <span class="antal-liten" data-antal-olasta>{antalOlasta}</span>
+        </button>
+        <button type="button" data-filter="last:last" aria-pressed="false" title="Svar jag bockat av som lästa">
+          Lästa <span class="antal-liten" data-antal-lasta>{antalLasta}</span>
+        </button>
+        <button type="button" data-filter="alla" aria-pressed="false" title="Alla svar, lästa och olästa">
+          Alla <span class="antal-liten">{svar.length}</span>
+        </button>
+        {perSlag.map(([k, n]) => (
+          <button type="button" data-filter={`slag:${k}`} aria-pressed="false">
+            {SLAG[k as keyof typeof SLAG]} <span class="antal-liten">{n}</span>
+          </button>
+        ))}
+        {perStatus.map(([k, n]) => (
+          <button type="button" data-filter={`status:${k}`} aria-pressed="false">
+            {STATUS[k as keyof typeof STATUS]} <span class="antal-liten">{n}</span>
+          </button>
+        ))}
+        {forslagVantar.length > 0 && (
+          <button type="button" data-filter="forslag:vantar" aria-pressed="false" title="Teser som väntar på mitt ok – godkänn eller avvisa under svaret">
+            Att godkänna <span class="antal-liten" data-antal-forslag>{forslagVantar.length}</span>
+          </button>
+        )}
+        {bolagen.length > 1 && (
+          <label class="sp-bolagsfilter">
+            <span class="meta">Bolag</span>{' '}
+            <select data-bolagsfilter aria-label="Visa bara svaren om ett bolag">
+              <option value="">Alla bolag</option>
+              {bolagen.map(([id, n]) => (
+                <option value={id} data-namn={namn(id)}>
+                  {namn(id)} ({n})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </p>
+      </>
+    )
+  }
+  <nav class="pa-sidan ej-utskrift" aria-label="På sidan" hidden data-pagefind-ignore data-pa-sidan></nav>
+  </aside>
+
+  <div class="spalter-huvud">
+  {alla.length === 0 && <p class="tom">Inga svar än – de första kommer kvällen efter att jag kommenterat en markering eller skrivit en tanke.</p>}
+  {
+    svar.length > 0 && (
+      <p class="sp-tomt sans ej-utskrift" data-tomt hidden={antalOlasta > 0}>
+        <span data-tomt-text>Inga olästa svar – allt är läst.</span>
+        <button type="button" data-visa-alla>
+          Visa alla <span class="antal-liten">{svar.length}</span>
+        </button>
+      </p>
+    )
+  }
+
+  <Markeringar sida="/sparring/" titel="Sparring" spara={false} />
+  <script type="application/json" id="sv-data" set:html={svJson} />
+
+  <div class="prosa sp-text" data-markera>
+    {
+      alla.map((k) => (
+        <section class="sp-korning" id={k.id} hidden={olastaI(k) === 0}>
+          <h2 class="sp-dag sans" data-ej-markera>
+            {lang(k.data.datum)} <span class="meta">· <span data-korning-antal>{antalText(olastaI(k), k.data.svar.length)}</span> svar</span>
+          </h2>
+          {k.data.svar.map((rad) => {
+            const s = svar.find((x) => x.id === rad.id)!;
+            const ur = kalla(s);
+            const vidare = svarPa.get(s.id);
+            const f = forslagFor(s);
+            return (
+              <article class="sp-svar" id={s.id} hidden={arLast(s)} data-bolag={s.bolag.join(' ') || undefined} data-slag={s.slag} data-status={s.status} data-last={arLast(s) ? 'last' : 'olast'} data-rubrik={s.rubrik} data-forslag={forslagLage(f)}>
+                <p class="sp-huvud sans" data-ej-markera>
+                  <button type="button" class="tagg sp-tagg" data-valj={`slag:${s.slag}`} title={`Visa bara ${SLAG[s.slag].toLowerCase()}`}>
+                    {SLAG[s.slag]}
+                  </button>{' '}
+                  <button type="button" class:list={['tagg', 'sp-tagg', STATUS_TAGG[s.status]]} data-valj={`status:${s.status}`} title={`Visa bara ${STATUS[s.status].toLowerCase()}`}>
+                    {STATUS[s.status]}
+                  </button>
+                  {s.bolag.map((b) => (
+                    <span class="sp-bolag">{namn(b)}</span>
+                  ))}
+                  <a class="sp-kalla" href={ur.href}>
+                    {ur.text}
+                  </a>
+                  {s.ocksa.length > 0 && (
+                    <span class="sp-kalla">
+                      Samlat svar – också{' '}
+                      {s.ocksa.map((o, i) => (
+                        <>
+                          {i > 0 && ', '}
+                          <a href={o.avser_typ === 'markering' ? `${o.sida ?? ''}#${o.avser}` : o.avser_typ === 'anteckning' ? `/anteckningar/${o.avser}/` : inlaggFinns(o.avser) ? url.dagbok(o.avser) : '/dagbok/'}>
+                            {o.avser_typ === 'markering' ? `markering ${i + 2}` : o.avser_typ === 'anteckning' ? `anteckning ${i + 2}` : `tanke ${i + 2}`}
+                          </a>
+                        </>
+                      ))}
+                    </span>
+                  )}
+                  {s.aterbesok && <span class="tagg tagg--ljus">Återbesök</span>}
+                  {s.svar_pa && (
+                    <a class="sp-kalla" href={`#${s.svar_pa}`}>
+                      {s.aterbesok ? 'Det tidigare svaret' : 'Svar på mitt svar'}
+                    </a>
+                  )}
+                  {f && (
+                    <a class="sp-kalla" href={`#${f.id.toLowerCase()}`}>
+                      Förslag {f.id} i Tes-banken
+                    </a>
+                  )}
+                </p>
+                <h3 class="sp-rubrik">{s.rubrik}</h3>
+                {s.html ? <div class="sp-kropp" set:html={s.html} /> : <p class="meta">Texten för svaret saknas i filen.</p>}
+                {vidare && (
+                  <p class="sans liten" data-ej-markera>
+                    {vidare.aterbesok ? 'Återbesökt' : 'Jag reagerade på svaret'} – <a href={`#${vidare.id}`}>Sparringpartnerns svar {kortAr(vidare.datum)}</a>.
+                  </p>
+                )}
+                {f && (
+                  <div class="sp-forslag" data-ej-markera>
+                    <p class="sp-forslag-rubrik sans">
+                      {f.slag === 'tes' ? 'Min tes – till Tes-banken?' : 'Förslag till Tes-banken'}
+                    </p>
+                    <ul class="sp-forslag-lista">
+                      <ForslagKort f={f} besked={beskedSomVantar(f, besked)} />
+                    </ul>
+                  </div>
+                )}
+                <p class="sp-last sans ej-utskrift" data-ej-markera>
+                  <button
+                    type="button"
+                    class="sp-lastknapp sp-sparaknapp"
+                    data-spara-knapp
+                    aria-pressed={arSparat(s) ? 'true' : 'false'}
+                    title="Spara svaret på sidan Sparat – för att gå tillbaka till det och kanske skriva om det"
+                  >
+                    {arSparat(s) ? '★ Sparat' : '☆ Spara'}
+                  </button>
+                  <button type="button" class="sp-lastknapp" data-last-knapp aria-pressed={arLast(s) ? 'true' : 'false'} title="Bocka av svaret som läst – sparas i dagboken">
+                    {arLast(s) ? '✓ Läst' : 'Läst'}
+                  </button>
+                  <span class="sp-laststatus liten" aria-live="polite">{arLast(s) && lasningar.get(s.id) ? kortAr(lasningar.get(s.id)!.nar) : ''}</span>
+                </p>
+              </article>
+            );
+          })}
+        </section>
+      ))
+    }
+  </div>
+  </div>
+  </div>
+</Base>
+
+<script>
+  // Filtren: läst eller oläst, slag (fråga, tes, åsikt), status eller förslag som väntar – med knapparna i skenan eller
+  // taggarna på varje svar (?visa=alla, ?visa=last:last, ?visa=slag:fraga, ?visa=status:oppen) – och bolag (?bolag=<id>,
+  // så att bolagssidan kan länka hit). Sidan öppnas med Olästa (STANDARD), som HTML:en redan visar; adressen får ?visa=
+  // bara för ett annat val. Körningar utan synliga svar göms, och rubriken säger hur många av körningens svar som syns.
+  const STANDARD = 'last:olast';
+  const knappar = document.querySelectorAll<HTMLButtonElement>('.sp-filter button[data-filter]');
+  const val = document.querySelector<HTMLSelectElement>('[data-bolagsfilter]');
+  const tomt = document.querySelector<HTMLElement>('[data-tomt]');
+  const start = new URLSearchParams(location.search);
+  let filter = start.get('visa') ?? STANDARD;
+  if (![...knappar].some((k) => k.dataset.filter === filter)) filter = STANDARD;
+  // Svar som syns fast filtret inte tar med dem: det jag nyss bockat av som läst (eller oläst igen) står kvar där det är,
+  // så att sidan inte hoppar, och ett svar en länk pekar på visas också när filtret döljer det (ett läst svar under
+  // Olästa). Ett nytt val i filtret tömmer listan.
+  const kvar = new Set<string>();
+  const visa = () => {
+    const bolag = val?.value ?? '';
+    const [typ, varde] = filter.split(':');
+    for (const a of document.querySelectorAll<HTMLElement>('.sp-svar')) {
+      const filterOk =
+        filter === 'alla' ||
+        (typ === 'slag' ? a.dataset.slag === varde : typ === 'last' ? a.dataset.last === varde : typ === 'forslag' ? a.dataset.forslag === varde : a.dataset.status === varde);
+      const bolagOk = !bolag || (a.dataset.bolag ?? '').split(' ').includes(bolag);
+      a.hidden = !((filterOk && bolagOk) || kvar.has(a.id));
+    }
+    let synliga = 0;
+    for (const k of document.querySelectorAll<HTMLElement>('.sp-korning')) {
+      const svaren = [...k.querySelectorAll<HTMLElement>('.sp-svar')];
+      const n = svaren.filter((a) => !a.hidden).length;
+      synliga += n;
+      k.hidden = n === 0;
+      const antal = k.querySelector<HTMLElement>('[data-korning-antal]');
+      if (antal) antal.textContent = n < svaren.length ? `${n} av ${svaren.length}` : String(svaren.length);
+    }
+    if (tomt) {
+      tomt.hidden = synliga > 0;
+      const valt = bolag ? val?.selectedOptions[0] : undefined;
+      const om = valt ? ` om ${valt.dataset.namn ?? valt.textContent}` : '';
+      const text = tomt.querySelector<HTMLElement>('[data-tomt-text]');
+      if (text) text.textContent = filter === STANDARD ? `Inga olästa svar${om} – allt är läst.` : filter === 'last:last' ? `Inga lästa svar${om} än.` : `Inga svar${om} med det här filtret.`;
+      const knapp = tomt.querySelector<HTMLElement>('[data-visa-alla]');
+      if (knapp) knapp.hidden = filter === 'alla';
+    }
+    for (const k of knappar) k.setAttribute('aria-pressed', String(k.dataset.filter === filter));
+    for (const t of document.querySelectorAll<HTMLButtonElement>('.sp-tagg')) t.setAttribute('aria-pressed', String(t.dataset.valj === filter));
+    const u = new URL(location.href);
+    if (filter !== STANDARD) u.searchParams.set('visa', filter);
+    else u.searchParams.delete('visa');
+    if (bolag) u.searchParams.set('bolag', bolag);
+    else u.searchParams.delete('bolag');
+    history.replaceState(null, '', u);
+    window.dispatchEvent(new Event('innehall:uppdatera'));
+  };
+  const valj = (f: string) => {
+    filter = f;
+    kvar.clear();
+    visa();
+  };
+  for (const k of knappar) k.addEventListener('click', () => valj(k.dataset.filter ?? STANDARD));
+  tomt?.querySelector('[data-visa-alla]')?.addEventListener('click', () => valj('alla'));
+  // Taggen på ett svar: ett tryck filtrerar på den, ett tryck till går tillbaka till det som visades innan.
+  let fore = STANDARD;
+  for (const t of document.querySelectorAll<HTMLButtonElement>('.sp-tagg')) {
+    t.addEventListener('click', () => {
+      const v = t.dataset.valj ?? STANDARD;
+      if (filter === v) valj(fore !== v ? fore : STANDARD);
+      else {
+        fore = filter;
+        valj(v);
+      }
+      document.querySelector('.sp-filter')?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  if (val) {
+    const bolag = start.get('bolag') ?? '';
+    if (bolag && [...val.options].some((o) => o.value === bolag)) val.value = bolag;
+    val.addEventListener('change', () => {
+      kvar.clear();
+      visa();
+    });
+  }
+
+  // Ett svar en länk pekar på – från en annan sida (/sparring/#<svarets id>, en markering /sparring/#mk-…) eller härifrån
+  // (Svar på mitt svar, Det tidigare svaret, en rad i Mina markeringar) – visas när filtret döljer det, och står kvar
+  // tills jag väljer ett filter. En länk till en körning visar hela körningen. Sant när något dolt visades.
+  const visaMal = (mal: Element | null): boolean => {
+    const svaret = mal?.closest<HTMLElement>('.sp-svar');
+    const korningen = mal?.closest<HTMLElement>('.sp-korning');
+    const dolda = svaret ? (svaret.hidden ? [svaret] : []) : korningen?.hidden ? [...korningen.querySelectorAll<HTMLElement>('.sp-svar')] : [];
+    for (const a of dolda) kvar.add(a.id);
+    if (dolda.length) visa();
+    return dolda.length > 0;
+  };
+  const malFor = (hash: string): HTMLElement | null => {
+    if (hash.length < 2) return null;
+    try {
+      return document.getElementById(decodeURIComponent(hash.slice(1)));
+    } catch {
+      return null;
+    }
+  };
+  // Före klicket: länken hittar då sitt mål synligt, och Markeringar-skriptet kan rulla till markeringen (src/lib/markera.ts).
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = e.target instanceof Element ? e.target : null;
+      const rad = el?.closest<HTMLElement>('[data-mk-visa]');
+      if (rad?.dataset.mkVisa) {
+        visaMal(document.getElementById(rad.dataset.mkVisa));
+        return;
+      }
+      const a = el?.closest<HTMLAnchorElement>('a[href*="#"]');
+      if (a && a.hash && a.origin === location.origin && a.pathname === location.pathname) visaMal(malFor(a.hash));
+    },
+    true,
+  );
+  addEventListener('hashchange', () => {
+    const mal = malFor(location.hash);
+    if (visaMal(mal)) mal?.scrollIntoView();
+  });
+
+  // Förslagen under svaren (ForslagKort) ändrar sitt läge i webbläsaren när jag gett ett besked; svaret följer med
+  // (data-forslag) så att filtret Att godkänna och räknaren stämmer tills sajten byggts om.
+  const raknaForslag = () => {
+    const n = document.querySelectorAll('.sp-svar[data-forslag="vantar"]').length;
+    const el = document.querySelector('[data-antal-forslag]');
+    if (el) el.textContent = String(n);
+    const knapp = document.querySelector<HTMLButtonElement>('.sp-filter button[data-filter="forslag:vantar"]');
+    if (knapp) knapp.hidden = n === 0 && filter !== 'forslag:vantar';
+  };
+  const korten = document.querySelectorAll<HTMLElement>('.sp-svar .fk[data-forslag]');
+  if (korten.length) {
+    const synka = (li: HTMLElement) => {
+      const a = li.closest<HTMLElement>('.sp-svar');
+      if (!a) return;
+      const lage = li.dataset.lage;
+      a.dataset.forslag = lage === 'vantar' ? 'vantar' : lage === 'klar' ? 'klar' : 'besked';
+    };
+    const obs = new MutationObserver((poster) => {
+      for (const m of poster) if (m.target instanceof HTMLElement) synka(m.target);
+      raknaForslag();
+      if (filter === 'forslag:vantar') visa();
+    });
+    for (const li of korten) {
+      synka(li);
+      obs.observe(li, { attributes: true, attributeFilter: ['data-lage'] });
+    }
+    raknaForslag();
+  }
+
+  // Läst: ett tryck sparar ett inlägg i dagboken (typ sparring, besked last) via /api/dagbok; ett tryck till sparar
+  // olast. Kvittensen (noterat-sparring-last) gäller i webbläsaren tills sajten byggts om, som för förslagen.
+  type Lokal = { last: boolean; tid: string; nar?: string };
+  const LAGRING = 'noterat-sparring-last';
+  const MAN = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const byggd = Date.parse(document.body.dataset.byggd ?? '') || 0;
+  const lasLokalt = (): Record<string, Lokal> => {
+    try {
+      return JSON.parse(localStorage.getItem(LAGRING) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const sparaLokalt = (id: string, v: Lokal) => {
+    try {
+      const k = lasLokalt();
+      k[id] = v;
+      const poster = Object.entries(k)
+        .sort((a, b) => (b[1].tid ?? '').localeCompare(a[1].tid ?? ''))
+        .slice(0, 300);
+      localStorage.setItem(LAGRING, JSON.stringify(Object.fromEntries(poster)));
+      // Kvittensen för kön (src/lib/koer.ts): ett läst svar räknas bort i Väntar på mig och på Att göra tills sajten
+      // byggts om (sparring:<id> i noterat-klart, Base.astro).
+      const klart = JSON.parse(localStorage.getItem('noterat-klart') ?? '{}') as Record<string, string>;
+      if (v.last) klart[`sparring:${id}`] = v.tid;
+      else delete klart[`sparring:${id}`];
+      localStorage.setItem('noterat-klart', JSON.stringify(klart));
+    } catch {
+      /* privat läge */
+    }
+  };
+  const idag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const kortDag = (dag: string) => `${Number(dag.slice(8, 10))} ${MAN[Number(dag.slice(5, 7)) - 1]}`;
+  const raknaLasta = () => {
+    const alla = [...document.querySelectorAll<HTMLElement>('.sp-svar')];
+    const n = alla.filter((a) => a.dataset.last === 'last').length;
+    const el1 = document.querySelector('[data-antal-lasta]');
+    const el2 = document.querySelector('[data-antal-olasta]');
+    if (el1) el1.textContent = String(n);
+    if (el2) el2.textContent = String(alla.length - n);
+  };
+  const ritaLast = (a: HTMLElement, last: boolean, nar?: string, fel?: string) => {
+    a.dataset.last = last ? 'last' : 'olast';
+    const knapp = a.querySelector<HTMLButtonElement>('[data-last-knapp]');
+    const status = a.querySelector<HTMLElement>('.sp-laststatus');
+    if (knapp) {
+      knapp.setAttribute('aria-pressed', String(last));
+      knapp.textContent = last ? '✓ Läst' : 'Läst';
+    }
+    if (status) {
+      status.textContent = fel ?? (last ? (nar ?? '') : '');
+      status.classList.toggle('sp-laststatus--fel', Boolean(fel));
+    }
+  };
+  // Avbockningar sparade efter bygget (i den här webbläsaren) gäller tills sajten byggts om.
+  const lokalt = lasLokalt();
+  for (const a of document.querySelectorAll<HTMLElement>('.sp-svar')) {
+    const l = lokalt[a.id];
+    if (l && (Date.parse(l.tid) || 0) > byggd) ritaLast(a, l.last, l.nar);
+  }
+  raknaLasta();
+  // Sidan som den ska se ut: filtret ur adressen och avbockningarna ovan – och svaret en länk pekar på, som rullas fram.
+  // En markering (#mk-…) ritas av Markeringar-skriptet, kanske efter det här, och det rullar själv dit en stund senare.
+  visa();
+  const lankad = malFor(location.hash);
+  if (visaMal(lankad) && !location.hash.startsWith('#mk-')) lankad?.scrollIntoView();
+  if (!lankad && location.hash.startsWith('#mk-')) {
+    const ritade = () => {
+      const m = malFor(location.hash);
+      if (!m) return;
+      document.removeEventListener('markeringar:ritade', ritade);
+      visaMal(m);
+    };
+    document.addEventListener('markeringar:ritade', ritade);
+  }
+  document.addEventListener('click', async (e) => {
+    const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-last-knapp]') : null;
+    if (!knapp || knapp.disabled) return;
+    const a = knapp.closest<HTMLElement>('.sp-svar')!;
+    const last = a.dataset.last !== 'last';
+    knapp.disabled = true;
+    const status = a.querySelector<HTMLElement>('.sp-laststatus');
+    if (status) status.textContent = 'Sparar …';
+    try {
+      const svar = await fetch('/api/dagbok', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          typ: 'sparring',
+          datum: idag(),
+          svar: a.id,
+          besked: last ? 'last' : 'olast',
+          titel: a.dataset.rubrik,
+          ...(a.dataset.bolag ? { bolag: a.dataset.bolag.split(' ') } : {}),
+        }),
+      });
+      const j = await svar.json().catch(() => ({}));
+      if (!svar.ok) throw new Error(j.fel || `Servern svarade ${svar.status}.`);
+      const nar = kortDag(idag());
+      sparaLokalt(a.id, { last, tid: new Date().toISOString(), nar });
+      ritaLast(a, last, nar);
+      raknaLasta();
+      // Svaret står kvar, med ✓ Läst, tills jag väljer ett filter – sidan hoppar inte medan jag läser.
+      if (filter.startsWith('last:')) {
+        kvar.add(a.id);
+        visa();
+      }
+    } catch (err) {
+      ritaLast(a, !last, undefined, `Gick inte att spara: ${(err as Error).message}`);
+    } finally {
+      knapp.disabled = false;
+    }
+  });
+</script>
+
+<script>
+  // Spara: hela svaret på sidan Sparat (src/lib/spara.ts) – rutan med varför, tema och månadsbrevet. ★ Sparat när
+  // svaret redan är sparat; ett tryck då ändrar eller tar bort det. Det jag sparat efter bygget gäller direkt.
+  import { oppnaRuta, lage, idFor, type Post } from '../../lib/spara';
+  let sv: { sparade?: Record<string, Post>; teman?: string[] } = {};
+  try {
+    sv = JSON.parse(document.getElementById('sv-data')?.textContent ?? '{}');
+  } catch {
+    sv = {};
+  }
+  const sparad = (a: HTMLElement) => {
+    const id = idFor.sparring(a.id);
+    return lage(id, sv.sparade?.[id] ?? null);
+  };
+  const ritaSpara = (a: HTMLElement) => {
+    const knapp = a.querySelector<HTMLButtonElement>('[data-spara-knapp]');
+    if (!knapp) return;
+    const p = sparad(a);
+    knapp.setAttribute('aria-pressed', String(Boolean(p)));
+    knapp.textContent = p ? '★ Sparat' : '☆ Spara';
+  };
+  for (const a of document.querySelectorAll<HTMLElement>('.sp-svar')) ritaSpara(a);
+  document.addEventListener('click', (e) => {
+    const knapp = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-spara-knapp]') : null;
+    if (!knapp) return;
+    const a = knapp.closest<HTMLElement>('.sp-svar');
+    if (!a) return;
+    const p = sparad(a);
+    const post: Post = p ?? {
+      id: idFor.sparring(a.id),
+      slag: 'sparring',
+      sida: '/sparring/',
+      ankare: a.id,
+      titel: a.dataset.rubrik ?? a.id,
+      skriva: true,
+      bolag: (a.dataset.bolag ?? '').split(' ').filter(Boolean),
+    };
+    oppnaRuta({ post, sparad: Boolean(p), vid: knapp, teman: sv.teman, nar: () => ritaSpara(a) });
+  });
+</script>
+
+<style>
+  .sp-korning {
+    margin: 0 0 28px;
+  }
+  /* När filtret inte lämnar något kvar – oftast: allt är läst. */
+  .sp-tomt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 0 0 24px;
+    padding: 12px 16px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 4px;
+    color: var(--ink-2);
+    font-size: 0.9rem;
+  }
+  .sp-tomt button {
+    font: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sp-tomt button:hover {
+    background: var(--line);
+  }
+  .sp-dag {
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .sp-svar {
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--massing);
+    border-radius: 4px;
+    background: var(--paper);
+    padding: 12px 16px 10px;
+    margin: 0 0 14px;
+  }
+  .sp-svar:target {
+    box-shadow: 0 0 0 3px var(--amber-fill);
+  }
+  .sp-huvud {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    font-size: 0.8rem;
+  }
+  .sp-bolag {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .sp-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .sp-filter button {
+    font: inherit;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sp-filter button[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .antal-liten {
+    font-size: 0.78rem;
+    color: inherit;
+    opacity: 0.75;
+  }
+  .sp-bolagsfilter {
+    margin-left: 4px;
+  }
+  /* I skenan på bred skärm: bolagsvalet på en egen rad under knapparna. */
+  @media screen and (min-width: 1000px) {
+    .sp-bolagsfilter {
+      flex-basis: 100%;
+      margin: 6px 0 0;
+    }
+    .sp-bolagsfilter select {
+      max-width: 100%;
+    }
+  }
+  /* Läst: min avbockning av ett svar (dagboken, typ sparring) – sist i svaret, där man är när man läst klart. */
+  .sp-last {
+    margin: 6px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .sp-lastknapp {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    padding: 1px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sp-lastknapp:hover {
+    background: var(--line);
+  }
+  .sp-lastknapp[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  /* Spara: ★ Sparat i mässing, skilt från Läst. */
+  .sp-sparaknapp[aria-pressed='true'] {
+    background: #f3ead9;
+    border-color: var(--massing);
+    color: var(--massing-text);
+  }
+  .sp-laststatus {
+    color: var(--ink-3);
+  }
+  .sp-laststatus--fel {
+    color: var(--red);
+  }
+  .sp-svar[data-last='last'] {
+    border-left-color: var(--line-strong);
+  }
+  .sp-svar[data-last='last'] .sp-rubrik {
+    color: var(--ink-2);
+  }
+  /* Förslaget till Tes-banken under en prövad tes – kortet med Godkänn, Ändra och Avvisa (ForslagKort). */
+  .sp-forslag {
+    margin: 12px 0 0;
+    padding: 10px 12px 6px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--gron);
+    border-radius: 4px;
+    background: var(--paper-2, var(--paper));
+  }
+  .sp-forslag-rubrik {
+    margin: 0 0 4px;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .sp-forslag-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Taggarna på ett svar är knappar: ett tryck filtrerar på slaget eller statusen. */
+  .sp-tagg {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .sp-tagg:hover {
+    background: var(--line);
+  }
+  .sp-tagg[aria-pressed='true'] {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .sp-filter select {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+  }
+  .sp-kalla {
+    color: var(--ink-3);
+  }
+  .sp-rubrik {
+    margin: 8px 0 6px;
+    font-size: 1.1rem;
+  }
+  .sp-kropp :global(blockquote) {
+    margin: 0 0 10px;
+    padding: 2px 0 2px 12px;
+    border-left: 3px solid var(--line-strong);
+    color: var(--ink-2);
+    font-style: italic;
+  }
+  .sp-kropp :global(p > strong:first-child) {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-right: 4px;
+  }
+  .sp-kropp :global(p) {
+    margin: 0 0 8px;
+  }
+  /* Graferna (agentens avsnitt Grafer): hela bredden på vit botten, bildtexten kursiv under i mindre stil;
+     ett tryck förstorar bilden (Base.astro). */
+  .sp-kropp :global(p:has(> img)) {
+    margin: 14px 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .sp-kropp :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 0.5rem;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: zoom-in;
+  }
+</style>

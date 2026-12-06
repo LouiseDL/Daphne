@@ -1,0 +1,33 @@
+# Kursjobbet (scripts/kurser_borsdata.py, körs av .github/workflows/kurser.yml).
+# portfoljer: portföljerna i portfolj/ vars innehav hämtas ur Börsdata (sålda innehav följs ett år till).
+#   index: jämförelseindex som hämtas ur Börsdata – bara nordiska index finns i API:t, så MSCI ACWI fyller
+#   morgonbriefen i.
+# instrument och index_instrument: Börsdatas id. Jobbet letar upp och sparar id:t första gången. Hittar det
+#   inte ett innehav, eller fel bolag: skriv in insId och valuta (t.ex. GBX för pence) – eller bara
+#   yahoo: 'TICKER.ÄNDELSE' – för innehavet här.
+# dcf: bolag utanför portföljerna vars årsrapporter hämtas till DCF:n (sidan /dcf/) – skriv bara
+#   yahoo: 'TICKER.ÄNDELSE' (t.ex. karnov: {yahoo: 'KAR.ST'}), så letar jobbet upp id:t. Bolag med en sparad DCF
+#   i dagboken som har en ticker läggs till här av sig själva.
+# simulering: kandidater för sidan Portföljsimulering (/portfoljsimulering/) vars volym, börsvärde och kurshistorik
+#   hämtas (delen likviditet) – skriv yahoo: 'TICKER.ÄNDELSE'. Nya bolag med en ticker i en sparad simulering läggs till
+#   här av sig själva.
+# bevakningslista: bolagen på bevakningslistan (bevakningslista/lista.yaml och dagboken) – letas upp av sig själva på
+#   Yahoo-tickern; saknas: <ticker> för bolag som inte finns i Börsdata (deras kurs hämtas ur Yahoo Finance). En ny ticker
+#   (knappen Bevaka på sajten) letas upp igen. Siffrorna hamnar i bevakning/data/bevakningslista.yaml (delen bevakningslista).
+# yahoo_komplement: innehav som saknas i Börsdata (Tokyo, São Paulo) – deras volym och kurshistorik för
+#   Portföljsimulering hämtas ur Yahoo Finance med tickern här.
+# volym_yahoo: bolag vars dagsvolym ska hämtas ur Yahoo Finance med tickern här i stället för ur Börsdata. London,
+#   Toronto, Milano och bolag som Börsdata har i Frankfurt hämtas därifrån av sig själva (hemmabörsen).
+# analyslista: tickrarna för bolagen på analyslistan (sidan /analyslista/) – yahoo: 'TICKER.ÄNDELSE' per bolagets id på
+#   listan. Bolagen på listan eller i Djupanalys med en ticker (här eller i ett inlägg i dagboken) letas upp och sparas
+#   under bevakningslista, och siffrorna hamnar i bevakning/data/bevakningslista.yaml (delen bevakningslista).
+
+portfoljer: [fond1, fond2, fond3]
+index: [OMXSPI]
+instrument: {}
+index_instrument: {}
+dcf: {}
+bevakningslista: {}
+yahoo_komplement: {}
+analyslista: {}
+ideer: {}

@@ -1,0 +1,685 @@
+---
+// Visa som på bevakningslistan: Innehav (sidans egen vy, i sloten), Kluster och Tabell. Samma
+// (?visa=kluster, ?visa=tabell, ett kluster #k-<id>) och webbläsaren minns det. Allt räknas vid bygget; inget sparas.
+// Sloten "alltid" visas i alla vyer (t.ex. Behåll eller ta bort).
+import Spridning from './Spridning.astro';
+import SaRaknas from './SaRaknas.astro';
+import { andel, procent } from '../lib/bloomberg';
+import { ROLL, utvText, utvKlass, multipel, type Kursdata } from '../lib/bevakningslista';
+import { peMot, epsTvaAr, type Vyer, type VyPortfolj } from '../lib/kluster';
+import { kort } from '../lib/data';
+
+interface Props {
+  vyer: Vyer;
+  /** Portföljerna exponeringen räknas i – kolumnerna i översikten. */
+  portfoljer: VyPortfolj[];
+  /** Nyckeln webbläsaren minns valet under. */
+  minne: string;
+  /** Texten under Så läses klustren. */
+  forklaring: string;
+  /** Namnet på innehaven i graferna. */
+  innehavNamn?: string;
+  /** Sidans egen vy har ingen sökning: komponenten filtrerar tabellraderna i den. */
+  enkelSok?: boolean;
+}
+const { vyer, portfoljer, minne, forklaring, innehavNamn = 'Innehav', enkelSok = false } = Astro.props;
+const pct1 = (x: number | null) => (x == null ? '–' : `${x.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`);
+const sv = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? '' : String(x));
+const rapportText = (t: Kursdata | null) => (t?.rapport ? kort(new Date(`${t.rapport}T12:00:00Z`)) : '–');
+const motKlass = (x: number | null) => (x == null ? '' : x > 0 ? 'neg' : 'pos');
+const enPortfolj = portfoljer.length === 1;
+---
+<div class="bv-visa sans" data-bv-visa data-minne={minne}>
+  <span class="bv-visa-etikett">Visa som</span>
+  <div class="bv-visa-knappar" role="group" aria-label="Visa som">
+    <button type="button" data-vy-val="innehav" class="aktiv" title="Per innehav, index och roll">Innehav</button>
+    <button type="button" data-vy-val="kluster" title="Grupper med samma ekonomi – exponering och värdering per kluster">Kluster <span class="antal">{vyer.kluster.length}</span></button>
+    <button type="button" data-vy-val="tabell" title="Alla bolag i en tabell att sortera">Tabell <span class="antal">{vyer.tabell.length}</span></button>
+  </div>
+  <input type="search" class="bv-sok" placeholder="Sök bolag …" aria-label="Sök bolag på listan" data-bv-sok />
+</div>
+
+<slot name="alltid" />
+
+<div class="bv-vyn" data-vy="innehav" data-enkel-sok={enkelSok ? '' : undefined}>
+  <slot />
+</div>
+
+<div class="bv-vyn" data-vy="kluster" hidden>
+  <nav class="bv-filter sans" aria-label="Klustergrupper" data-k-filter>
+    <button type="button" class="aktiv" data-kgrupp="alla">Alla <span class="antal">{vyer.kluster.length}</span></button>
+    {vyer.grupper.map((g) => (
+      <button type="button" data-kgrupp={g.id}>
+        {g.namn} <span class="antal">{g.kluster.length}</span>
+      </button>
+    ))}
+  </nav>
+
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Klustren</h2>
+      <span class="meta">exponeringen och medianerna i varje kluster</span>
+    </div>
+    <SaRaknas rubrik="Så läses klustren">
+      <p>{forklaring}{vyer.datum && <> Klustren är Claudes utkast {vyer.datum}.</>}</p>
+    </SaRaknas>
+    <div class:list={['bv-ko', { 'bv-ko--en': enPortfolj }]} role="table" aria-label="Klustren med exponering och medianer">
+      <div class="bv-ko-tr bv-th" role="row">
+        <span role="columnheader">Kluster</span>
+        <span role="columnheader" class="bv-tal">Bolag</span>
+        {portfoljer.map((p) => <span role="columnheader" class="bv-tal bv-ko-p">{p.namn}</span>)}
+        <span role="columnheader" class="bv-tal">P/E</span>
+        <span role="columnheader" class="bv-tal bv-ko-x" title="P/E i dag mot bolagens egen median över tio år">mot snitt</span>
+        <span role="columnheader" class="bv-tal bv-ko-x">FCF-yield</span>
+        <span role="columnheader" class="bv-tal bv-ko-x">ROIC</span>
+        <span role="columnheader" class="bv-tal" title="Vinst per aktie, tillväxt per år de kommande två åren – konsensus för räkenskapsår 3 mot räkenskapsår 1">Tillv. 2 år</span>
+      </div>
+      {vyer.kluster.map((x) => (
+        <div class="bv-ko-tr" role="row" data-k-rad={x.k.id} data-kgrupp={x.k.grupp}>
+          <span role="cell" class="bv-cell-namn">
+            <a href={`#k-${x.k.id}`}>{x.k.namn}</a>
+          </span>
+          <span role="cell" class="bv-tal siffra" title={`${x.antalInnehav} innehav`}>{x.rader.length}</span>
+          {x.exponering.map((e) => (
+            <span role="cell" class:list={['bv-tal siffra bv-ko-p', { 'bv-noll': !e.antal }]} title={e.antal ? `${e.antal} innehav i ${e.namn}` : undefined}>
+              {e.antal ? pct1(e.vikt) : '–'}
+            </span>
+          ))}
+          <span role="cell" class="bv-tal siffra">{multipel(x.med.pe)}</span>
+          <span role="cell" class:list={['bv-tal siffra bv-ko-x', motKlass(x.med.peMot)]}>{procent(x.med.peMot)}</span>
+          <span role="cell" class="bv-tal siffra bv-ko-x">{andel(x.med.fcf)}</span>
+          <span role="cell" class="bv-tal siffra bv-ko-x">{andel(x.med.roic, 0)}</span>
+          <span role="cell" class="bv-tal siffra">{procent(x.med.tillv)}</span>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  {vyer.grupper.map((g) => (
+    <section class="sektion" data-kgrupp-sektion={g.id}>
+      <div class="sektion-huvud">
+        <h2>{g.namn}</h2>
+      </div>
+      <div class="bv-kort-grid">
+        {g.kluster.map((x) => (
+          <article class="bv-kort bv-klkort" id={`k-${x.k.id}`} data-kgrupp={x.k.grupp} data-knamn={x.k.namn.toLowerCase()}>
+            <header class="bv-kort-huvud">
+              <span class="bv-innehav">{x.k.namn}</span>
+              {x.k.faktorNamn && <span class="bv-tagg" title="Faktorn i portföljkonstruktionen som klustret hänger på">{x.k.faktorNamn}</span>}
+            </header>
+            {x.k.fraga && <p class="bv-kfraga">{x.k.fraga}</p>}
+            <p class="meta sans bv-kmeta">
+              {x.exponering.some((e) => e.antal) ? (
+                <>
+                  Exponering:{' '}
+                  {x.exponering
+                    .filter((e) => e.antal)
+                    .map((e, n) => (
+                      <>
+                        {n > 0 && ' · '}
+                        <strong class="siffra">{pct1(e.vikt)}</strong> av {e.namn}
+                      </>
+                    ))}
+                </>
+              ) : (
+                'Inget innehav'
+              )}
+              {x.k.indikator && <> · Följs med: {x.k.indikator}</>}
+            </p>
+            <div class="bv-tabell" role="table" aria-label={`Bolagen i ${x.k.namn}`}>
+              <div class="bv-tr bv-th" role="row">
+                <span role="columnheader">Bolag</span>
+                <span role="columnheader" class="bv-tal" title="P/E på Bloombergs estimat för de kommande tolv månaderna">P/E 12 m</span>
+                <span role="columnheader" class="bv-tal" title="P/E i dag mot bolagets egen median över tio år">mot snitt</span>
+                <span role="columnheader" class="bv-tal" title="Fritt kassaflöde efter aktiebaserad ersättning / börsvärde">FCF-yield</span>
+                <span role="columnheader" class="bv-tal">ROIC</span>
+                <span role="columnheader" class="bv-tal" title="Vinst per aktie, tillväxt per år de kommande två åren – konsensus för räkenskapsår 3 mot räkenskapsår 1">Tillv. 2 år</span>
+                <span role="columnheader" class="bv-tal">12 mån</span>
+              </div>
+              {x.rader.map((r) => (
+                <div class:list={['bv-tr', { 'bv-tr--innehav': r.ager.length }]} role="row" data-kt-rad={r.id} data-namn={r.namn.toLowerCase()}>
+                  <span role="cell" class="bv-cell-namn">
+                    {r.niva === 'noga' && <span class="bv-noga" title="Följs noga">◆</span>}
+                    {r.href ? <a href={r.href}>{r.namn}</a> : <span>{r.namn}</span>}
+                    {r.ager.map((p) => (
+                      <span class={`pmarke pmarke--${p.id}`} title={`${pct1(p.vikt)} av ${p.namn}`}>
+                        {p.namn} {pct1(p.vikt)}
+                      </span>
+                    ))}
+                    {!r.ager.length && r.roll && r.roll !== 'peer' && <span class="bv-tagg">{ROLL[r.roll].toLowerCase()}</span>}
+                  </span>
+                  <span role="cell" class="bv-tal siffra">{multipel(r.bb?.pe)}</span>
+                  <span role="cell" class:list={['bv-tal siffra', motKlass(peMot(r.bb))]}>{procent(peMot(r.bb))}</span>
+                  <span role="cell" class="bv-tal siffra">{andel(r.bb?.fcfYield)}</span>
+                  <span role="cell" class="bv-tal siffra">{andel(r.bb?.roicSnitt, 0)}</span>
+                  <span role="cell" class="bv-tal siffra">{procent(epsTvaAr(r.bb))}</span>
+                  <span role="cell" class:list={['bv-tal siffra', utvKlass(r.tal?.utv_12m)]}>{utvText(r.tal?.utv_12m)}</span>
+                </div>
+              ))}
+              <div class="bv-tr bv-kmedian" role="row">
+                <span role="cell" class="bv-cell-namn meta">Median</span>
+                <span role="cell" class="bv-tal siffra">{multipel(x.med.pe)}</span>
+                <span role="cell" class="bv-tal siffra">{procent(x.med.peMot)}</span>
+                <span role="cell" class="bv-tal siffra">{andel(x.med.fcf)}</span>
+                <span role="cell" class="bv-tal siffra">{andel(x.med.roic, 0)}</span>
+                <span role="cell" class="bv-tal siffra">{procent(x.med.tillv)}</span>
+                <span role="cell" class="bv-tal siffra">{utvText(x.med.utv12)}</span>
+              </div>
+            </div>
+            {x.punkterFcf.length >= 4 && (
+              <div class="bv-kfcf">
+                <Spridning
+                  rubrik="FCF-yield mot vinsttillväxt"
+                  las={`Vinst per aktie, tillväxt per år de kommande två åren – bara konsensus (räkenskapsår 3 mot 1), aldrig estimat mot utfall – mot FCF-yield efter aktiebaserad ersättning. Uppe till höger: kassaflöde i dag och tillväxt framåt – bolagen som ligger högt för sin tillväxt jämfört med de andra i klustret är de intressanta.${x.finansUtanfor ? ` ${x.finansUtanfor} finansbolag är inte med.` : ''}`}
+                  xNamn="Vinst per aktie, tillväxt per år (2 år, konsensus)"
+                  yNamn="FCF-yield efter aktieersättning"
+                  xEnhet=" %"
+                  yEnhet=" %"
+                  xGrans={[-20, 60]}
+                  yGrans={[-5, 20]}
+                  hornet="oh"
+                  punkter={x.punkterFcf}
+                  gruppnamn={{ stor: innehavNamn, ovrig: 'Bevakas' }}
+                />
+              </div>
+            )}
+            {x.punkter.length >= 4 && (
+              <details class="bv-kgraf">
+                <summary class="sans">Graf: kvalitet + tillväxt mot P/E</summary>
+                <Spridning
+                  rubrik={x.k.namn}
+                  las="ROIC i snitt plus försäljningstillväxten per år de kommande två åren (konsensus) mot P/E tolv månader fram. Nere till höger: mycket kvalitet och tillväxt per P/E-enhet – avvikelserna från de andra i klustret är det intressanta."
+                  xNamn="ROIC i snitt + försäljningstillväxt (2 år, konsensus)"
+                  yNamn="P/E, 12 m fram"
+                  xGrans={[0, 70]}
+                  yGrans={[0, 60]}
+                  hornet="nh"
+                  punkter={x.punkter}
+                  gruppnamn={{ stor: innehavNamn, ovrig: 'Bevakas' }}
+                />
+              </details>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+</div>
+
+<div class="bv-vyn" data-vy="tabell" hidden>
+  <section class="sektion">
+    <div class="sektion-huvud">
+      <h2>Alla bolag</h2>
+      <span class="meta">tryck på en rubrik för att sortera{vyer.utanKluster > 0 && <> · {vyer.utanKluster} utan kluster</>}</span>
+    </div>
+    <div class="bv-tt" role="table" aria-label="Alla bolag" data-bv-tabell>
+      <div class="bv-tt-tr bv-th" role="row">
+        <button type="button" role="columnheader" data-sort="namn" data-typ="text">Bolag</button>
+        <button type="button" role="columnheader" data-sort="kluster" data-typ="text" class="bv-tt-x">Kluster</button>
+        <button type="button" role="columnheader" data-sort="koppling" data-typ="text" class="bv-tt-x">Koppling</button>
+        <button type="button" role="columnheader" data-sort="pe" class="bv-tal">P/E 12 m</button>
+        <button type="button" role="columnheader" data-sort="pemot" class="bv-tal bv-tt-x" title="P/E i dag mot bolagets egen median över tio år">mot snitt</button>
+        <button type="button" role="columnheader" data-sort="fcf" class="bv-tal">FCF-yield</button>
+        <button type="button" role="columnheader" data-sort="roic" class="bv-tal">ROIC</button>
+        <button type="button" role="columnheader" data-sort="tillv" class="bv-tal" title="Vinst per aktie, tillväxt per år de kommande två åren – konsensus för räkenskapsår 3 mot räkenskapsår 1">Tillv. 2 år</button>
+        <button type="button" role="columnheader" data-sort="ar" class="bv-tal bv-tt-x">I år</button>
+        <button type="button" role="columnheader" data-sort="m12" class="bv-tal">12 mån</button>
+        <button type="button" role="columnheader" data-sort="rapport" data-typ="text" class="bv-tal bv-tt-x">Rapport</button>
+      </div>
+      <div data-bv-tkropp>
+        {vyer.tabell.map((r) => (
+          <div
+            class:list={['bv-tt-tr', { 'bv-tr--innehav': r.ager.length }]}
+            role="row"
+            data-kt-rad={r.id}
+            data-namn={r.namn.toLowerCase()}
+            data-s-namn={r.namn}
+            data-s-kluster={r.kluster.map((k) => k.namn).join(' · ')}
+            data-s-koppling={r.koppling}
+            data-s-pe={sv(r.bb?.pe != null && r.bb.pe > 0 && r.bb.pe < 500 ? r.bb.pe : null)}
+            data-s-pemot={sv(peMot(r.bb))}
+            data-s-fcf={sv(r.bb?.fcfYield)}
+            data-s-roic={sv(r.bb?.roicSnitt)}
+            data-s-tillv={sv(epsTvaAr(r.bb))}
+            data-s-ar={sv(r.tal?.utv_ar)}
+            data-s-m12={sv(r.tal?.utv_12m)}
+            data-s-rapport={r.tal?.rapport ?? ''}
+          >
+            <span role="cell" class="bv-cell-namn">
+              {r.niva === 'noga' && <span class="bv-noga" title="Följs noga">◆</span>}
+              {r.href ? <a href={r.href}>{r.namn}</a> : <span>{r.namn}</span>}
+              {r.ager.map((p) => <span class={`pmarke pmarke--${p.id}`}>{p.namn}</span>)}
+            </span>
+            <span role="cell" class="bv-tt-x bv-tt-kl">
+              {r.kluster.map((k, n) => (
+                <>
+                  {n > 0 && ' · '}
+                  <a href={`#k-${k.id}`} data-k-hopp={k.id}>{k.namn}</a>
+                </>
+              ))}
+            </span>
+            <span role="cell" class="bv-tt-x meta">{r.koppling}</span>
+            <span role="cell" class="bv-tal siffra">{multipel(r.bb?.pe)}</span>
+            <span role="cell" class:list={['bv-tal siffra bv-tt-x', motKlass(peMot(r.bb))]}>{procent(peMot(r.bb))}</span>
+            <span role="cell" class="bv-tal siffra">{andel(r.bb?.fcfYield)}</span>
+            <span role="cell" class="bv-tal siffra">{andel(r.bb?.roicSnitt, 0)}</span>
+            <span role="cell" class="bv-tal siffra">{procent(epsTvaAr(r.bb))}</span>
+            <span role="cell" class:list={['bv-tal siffra bv-tt-x', utvKlass(r.tal?.utv_ar)]}>{utvText(r.tal?.utv_ar)}</span>
+            <span role="cell" class:list={['bv-tal siffra', utvKlass(r.tal?.utv_12m)]}>{utvText(r.tal?.utv_12m)}</span>
+            <span role="cell" class="bv-tal bv-tt-x meta" title={r.tal?.rapport_typ ?? undefined}>{rapportText(r.tal)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Visa som: vyn i adressen (?visa=), annars den som valdes senast i den här webbläsaren; ett kluster i adressen öppnar
+  // klustren. Sökrutan gäller klustren och tabellen här – sidans egen vy (Innehav) lyssnar på samma ruta själv.
+  const rot = document.querySelector<HTMLElement>('[data-bv-visa]');
+  const MINNE = rot?.dataset.minne ?? 'noterat-bevakningslista-visa';
+  const VYER = ['innehav', 'kluster', 'tabell'];
+  const sok = document.querySelector<HTMLInputElement>('[data-bv-sok]');
+  const vyKnappar = [...document.querySelectorAll<HTMLButtonElement>('[data-vy-val]')];
+  let kgrupp = 'alla';
+  const iGrupp = (el: HTMLElement) => kgrupp === 'alla' || el.dataset.kgrupp === kgrupp;
+  function filtrera() {
+    const q = (sok?.value ?? '').trim().toLowerCase();
+    for (const r of document.querySelectorAll<HTMLElement>('[data-k-rad]')) r.hidden = !iGrupp(r);
+    for (const k of document.querySelectorAll<HTMLElement>('.bv-klkort')) {
+      const namnTraff = Boolean(q) && (k.dataset.knamn ?? '').includes(q);
+      let synliga = 0;
+      for (const r of k.querySelectorAll<HTMLElement>('[data-kt-rad]')) {
+        const ok = !q || namnTraff || (r.dataset.namn ?? '').includes(q);
+        r.hidden = !ok;
+        if (ok) synliga++;
+      }
+      k.hidden = !iGrupp(k) || (Boolean(q) && synliga === 0);
+    }
+    for (const s of document.querySelectorAll<HTMLElement>('[data-kgrupp-sektion]')) s.hidden = !s.querySelector('.bv-klkort:not([hidden])');
+    for (const r of document.querySelectorAll<HTMLElement>('[data-bv-tkropp] [data-kt-rad]'))
+      r.hidden = Boolean(q) && !(r.dataset.namn ?? '').includes(q) && !(r.dataset.sKluster ?? '').toLowerCase().includes(q);
+    // Sidans egen vy utan egen sökning: tabellraderna filtreras på texten; träffar rubriken visas hela tabellen.
+    const enkel = document.querySelector<HTMLElement>('[data-vy="innehav"][data-enkel-sok]');
+    if (enkel)
+      for (const t of enkel.querySelectorAll('table')) {
+        const ruta = t.closest<HTMLElement>('article') ?? t.closest<HTMLElement>('section');
+        const helt = Boolean(q) && (ruta?.querySelector('h2, h3')?.textContent ?? '').toLowerCase().includes(q);
+        let synliga = 0;
+        let forra = true;
+        for (const tr of t.querySelectorAll<HTMLElement>('tbody tr')) {
+          if (tr.classList.contains('dgb-varfor')) {
+            tr.hidden = !forra;
+            continue;
+          }
+          const ok = !q || helt || (tr.textContent ?? '').toLowerCase().includes(q);
+          tr.hidden = !ok;
+          forra = ok;
+          if (ok) synliga++;
+        }
+        if (ruta) ruta.hidden = Boolean(q) && synliga === 0;
+      }
+  }
+  function visaVy(ny: string, spara = true) {
+    if (!VYER.includes(ny)) ny = 'innehav';
+    for (const el of document.querySelectorAll<HTMLElement>('[data-vy]')) el.hidden = el.dataset.vy !== ny;
+    for (const b of vyKnappar) b.classList.toggle('aktiv', b.dataset.vyVal === ny);
+    if (spara) {
+      const u = new URL(location.href);
+      if (ny === 'innehav') u.searchParams.delete('visa');
+      else u.searchParams.set('visa', ny);
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+      try {
+        localStorage.setItem(MINNE, ny);
+      } catch {
+        /* inget minne i den här webbläsaren */
+      }
+    }
+    filtrera();
+  }
+  for (const b of vyKnappar) b.addEventListener('click', () => visaVy(b.dataset.vyVal!));
+  sok?.addEventListener('input', filtrera);
+  document.addEventListener('click', (e) => {
+    const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-k-hopp]') : null;
+    if (!a) return;
+    e.preventDefault();
+    visaVy('kluster');
+    const el = document.getElementById(`k-${a.dataset.kHopp}`);
+    if (el) {
+      el.hidden = false;
+      el.scrollIntoView({ block: 'start' });
+      history.replaceState(null, '', `${location.pathname}${location.search}#k-${a.dataset.kHopp}`);
+    }
+  });
+  const kNav = document.querySelector<HTMLElement>('[data-k-filter]');
+  kNav?.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('button[data-kgrupp]') : null;
+    if (!b) return;
+    kgrupp = b.dataset.kgrupp!;
+    for (const x of kNav.querySelectorAll('button[data-kgrupp]')) x.classList.toggle('aktiv', x === b);
+    filtrera();
+  });
+  // Tabellen: tryck på en rubrik sorterar, tryck igen vänder. Tal: störst först; text: A–Ö. Tomma rader sist.
+  const tkropp = document.querySelector<HTMLElement>('[data-bv-tkropp]');
+  let sortNyckel = 'namn';
+  let fallande = false;
+  for (const h of document.querySelectorAll<HTMLButtonElement>('[data-bv-tabell] [data-sort]')) {
+    h.addEventListener('click', () => {
+      const n = h.dataset.sort!;
+      const text = h.dataset.typ === 'text';
+      fallande = n === sortNyckel ? !fallande : !text;
+      sortNyckel = n;
+      const nyckel = `s${n[0].toUpperCase()}${n.slice(1)}`;
+      const rader = [...(tkropp?.querySelectorAll<HTMLElement>('[data-kt-rad]') ?? [])];
+      rader.sort((a, b) => {
+        const va = a.dataset[nyckel] ?? '', vb = b.dataset[nyckel] ?? '';
+        if (!va || !vb) return va ? -1 : vb ? 1 : 0;
+        const j = text ? va.localeCompare(vb, 'sv') : Number(va) - Number(vb);
+        return fallande ? -j : j;
+      });
+      for (const r of rader) tkropp?.append(r);
+      for (const x of document.querySelectorAll('[data-bv-tabell] [data-sort]')) x.classList.toggle('sorterad', x === h);
+      h.dataset.riktning = fallande ? 'ned' : 'upp';
+    });
+  }
+  {
+    let start = new URL(location.href).searchParams.get('visa');
+    if (!start) {
+      try {
+        start = localStorage.getItem(MINNE);
+      } catch {
+        start = null;
+      }
+    }
+    if (location.hash.startsWith('#k-')) start = 'kluster';
+    visaVy(start ?? 'innehav', false);
+    if (location.hash.startsWith('#k-')) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }
+</script>
+
+<style>
+  .bv-visa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+    margin: 1rem 0 0.2rem;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.86rem;
+  }
+  .bv-visa-etikett {
+    color: var(--ink-3);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .bv-visa-knappar {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bv-visa-knappar button {
+    font: inherit;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-2);
+    padding: 3px 14px;
+    cursor: pointer;
+  }
+  .bv-visa-knappar button:first-child {
+    border-left: 0;
+  }
+  .bv-visa-knappar button.aktiv {
+    background: var(--ink);
+    color: #fff;
+    font-weight: 600;
+  }
+  .bv-visa-knappar .antal {
+    opacity: 0.65;
+    margin-left: 2px;
+    font-weight: 400;
+  }
+  .bv-sok {
+    font: inherit;
+    margin-left: auto;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    min-width: 11rem;
+    background: #fff;
+  }
+  .bv-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 1rem 0 0.4rem;
+    font-size: 0.84rem;
+  }
+  .bv-filter button {
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink-2);
+    padding: 2px 11px;
+    cursor: pointer;
+  }
+  .bv-filter button.aktiv {
+    border-color: var(--gron);
+    background: var(--gron);
+    color: #fff;
+  }
+  .bv-filter .antal {
+    opacity: 0.7;
+    margin-left: 2px;
+  }
+  .bv-tagg {
+    font-size: 0.74rem;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 6px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .bv-noga {
+    color: var(--massing-text);
+    font-size: 0.8em;
+  }
+  .bv-noll {
+    color: var(--ink-3);
+  }
+  .bv-th {
+    color: var(--ink-3);
+    font-size: 0.74rem;
+    border-bottom-color: var(--line-strong) !important;
+  }
+  .bv-tal {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .bv-cell-namn {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    align-items: baseline;
+  }
+  .bv-cell-namn a,
+  .bv-ko-tr a,
+  .bv-tt-tr a {
+    color: var(--ink);
+  }
+  .bv-tr--innehav {
+    font-weight: 600;
+  }
+  .bv-ko {
+    font-family: var(--sans);
+    font-size: 0.84rem;
+  }
+  .bv-ko-tr {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) 3rem repeat(3, 5.2rem) 3.8rem repeat(3, 4.6rem) 4.4rem;
+    gap: 2px 8px;
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bv-ko--en .bv-ko-tr {
+    grid-template-columns: minmax(12rem, 1fr) 3rem 5.2rem 3.8rem repeat(3, 4.6rem) 4.4rem;
+  }
+  .bv-kort-grid {
+    display: grid;
+    gap: 1.1rem 2rem;
+  }
+  @media screen and (min-width: 1100px) {
+    .bv-kort-grid {
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+  }
+  .bv-kort {
+    border-top: 2px solid var(--ink);
+    padding-top: 6px;
+    min-width: 0;
+  }
+  .bv-klkort {
+    scroll-margin-top: 4rem;
+  }
+  .bv-kort-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--sans);
+  }
+  .bv-innehav {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--mark);
+    padding: 0 3px;
+    border-radius: 2px;
+  }
+  .bv-kfraga {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 0.92rem;
+    margin: 4px 0 2px;
+  }
+  .bv-kmeta {
+    font-size: 0.78rem;
+    margin: 0 0 2px;
+  }
+  .bv-tabell {
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    margin-top: 4px;
+  }
+  .bv-tr {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) 3.6rem 4rem 4.2rem 3.4rem 4.2rem 4.4rem;
+    gap: 2px 8px;
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bv-tr .pmarke,
+  .bv-tt .pmarke {
+    font-size: 0.7rem;
+  }
+  .bv-kmedian {
+    color: var(--ink-3);
+    border-bottom: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+  .bv-kfcf {
+    margin-top: 8px;
+  }
+  .bv-kgraf {
+    margin-top: 6px;
+  }
+  .bv-kgraf summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .bv-tt {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+  .bv-tt-tr {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1.1fr) minmax(9rem, 1fr) minmax(9rem, 1fr) 3.6rem 4rem 4.2rem 3.4rem 4.2rem 4.4rem 4.4rem 4rem;
+    gap: 2px 8px;
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bv-tt .bv-th button {
+    font: inherit;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .bv-tt .bv-th button.bv-tal {
+    text-align: right;
+  }
+  .bv-tt .bv-th button.sorterad {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .bv-tt .bv-th button.sorterad[data-riktning='ned']::after {
+    content: ' ↓';
+  }
+  .bv-tt .bv-th button.sorterad[data-riktning='upp']::after {
+    content: ' ↑';
+  }
+  .bv-tt-kl {
+    font-size: 0.78rem;
+  }
+  @media screen and (max-width: 900px) {
+    .bv-tt-tr {
+      grid-template-columns: minmax(8rem, 1fr) repeat(5, 3.9rem);
+    }
+    .bv-tt-x,
+    .bv-ko-x {
+      display: none;
+    }
+    .bv-ko-tr {
+      grid-template-columns: minmax(8rem, 1fr) 2.4rem repeat(3, 4.4rem) 3.6rem 4rem;
+    }
+    .bv-ko--en .bv-ko-tr {
+      grid-template-columns: minmax(8rem, 1fr) 2.4rem 4.4rem 3.6rem 4rem;
+    }
+  }
+  @media screen and (max-width: 640px) {
+    .bv-sok {
+      margin-left: 0;
+      width: 100%;
+    }
+    .bv-tr {
+      grid-template-columns: minmax(6rem, 1fr) repeat(4, 3.6rem);
+    }
+    .bv-tr > .bv-tal:nth-child(3),
+    .bv-tr > .bv-tal:nth-child(5) {
+      display: none;
+    }
+    .bv-ko-p {
+      display: none;
+    }
+    .bv-ko-tr,
+    .bv-ko--en .bv-ko-tr {
+      grid-template-columns: minmax(8rem, 1fr) 2.4rem 3.6rem 4rem;
+    }
+  }
+</style>

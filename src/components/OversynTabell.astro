@@ -1,0 +1,204 @@
+---
+// Innehaven att se över, en rad per innehav: varför, kursen, senaste översynen och knappen till dagboken.
+// Raderna har data-klar, så att en översyn jag just sparat döljs tills sajten byggts om (kvittensen i Base.astro).
+import PortfoljMarke from './PortfoljMarke.astro';
+import MalkursKnapp from './MalkursKnapp.astro';
+import { url, kortAr, kort, TESEN_FRAS } from '../lib/data';
+import { MARKE, typerna, skrivOversyn, uppsidaText, type Lage } from '../lib/oversyn';
+import { kursText } from '../lib/kurser';
+interface Props {
+  lagen: Lage[];
+  /** Visa bara så många rader; resten bakom "Visa alla". */
+  max?: number;
+}
+const { lagen, max } = Astro.props;
+const fler = max && lagen.length > max ? lagen.length - max : 0;
+// Kursrörelsen ur påminnelsen (den börjar med "Kursen …"), annars tomt.
+const rorelse = (x: Lage) => x.paminnelser.find((p) => p.typ === 'kurs')?.rubrik.replace(/^Kursen /, '') ?? '';
+const forsta = (x: Lage) => x.paminnelser.find((p) => p.typ !== 'kurs') ?? x.paminnelser[0];
+---
+<div class="tabell-ram">
+  <table class="tabell oversyn-tabell" data-oversyn-tabell>
+    <thead>
+      <tr>
+        <th>Bolag</th>
+        <th>Varför</th>
+        <th class="num">Kurs</th>
+        <th>Översyn</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        lagen.map((x, n) => {
+          const p = forsta(x);
+          return (
+            <tr id={`oversyn-${x.id}`} data-klar={`oversyn:${x.id}`} data-extra={fler && n >= max! ? '' : undefined}>
+              <td class="bolag">
+                <a href={url.bolag(x.id)}>{x.namn}</a>
+                {x.innehav.map((i) => (
+                  <PortfoljMarke portfolj={i.data.portfolj} />
+                ))}
+              </td>
+              <td class="varfor">
+                <span class="taggar">
+                  {x.paminnelser.some((q) => q.viktig) && <span class="tagg tagg--varning">Viktig</span>}
+                  {typerna(x.paminnelser).map((t) => (
+                    <span class:list={['tagg', MARKE[t].klass]}>{MARKE[t].text}</span>
+                  ))}
+                </span>
+                <span class="varfor-text" title={x.paminnelser.map((q) => q.rubrik).join('\n')}>
+                  {p.href ? <a href={p.href}>{p.rubrik}</a> : p.rubrik}
+                  {x.paminnelser.length > 1 && <span class="meta"> (+{x.paminnelser.length - 1})</span>}
+                </span>
+              </td>
+              <td class="num siffra kurs">
+                {x.kurs ? kursText(x.kurs.kurs) : <span class="meta">–</span>}
+                {rorelse(x) && <span class="rorelse">{rorelse(x)}</span>}
+                <span class="mal">
+                  {x.malkurs ? (
+                    <>
+                      mål <span data-mk-visa="mal" data-mk-bolag={x.id}>{kursText(x.malkurs)}</span>
+                      {' · '}
+                      <span data-mk-visa="upp" data-mk-bolag={x.id} data-mk-form="lang" data-mk-kurs={x.kurs?.kurs.kurs} data-mk-kursvaluta={x.kurs?.kurs.valuta}>
+                        {x.kvar !== null ? (x.nadd ? 'nådd' : uppsidaText(x.kvar)) : '–'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span class="meta" data-mk-visa="dold" data-mk-bolag={x.id}>ingen målkurs</span>
+                      <span data-mk-visa="visa" data-mk-bolag={x.id} hidden>
+                        mål <span data-mk-visa="mal" data-mk-bolag={x.id} /> ·{' '}
+                        <span data-mk-visa="upp" data-mk-bolag={x.id} data-mk-form="lang" data-mk-kurs={x.kurs?.kurs.kurs} data-mk-kursvaluta={x.kurs?.kurs.valuta} />
+                      </span>
+                    </>
+                  )}
+                  <MalkursKnapp
+                    bolag={x.id}
+                    namn={x.namn}
+                    kurs={x.kurs?.kurs ?? null}
+                    malkurs={x.malkurs ? { kurs: x.malkurs.kurs, valuta: x.malkurs.valuta, lag: x.malkurs.lag, hog: x.malkurs.hog, metod: x.malkurs.metod } : null}
+                    oversyn={skrivOversyn(x.id, x.paminnelser[0])}
+                  />
+                </span>
+              </td>
+              <td class="sist">
+                {x.sist ? (
+                  <>
+                    <a href={url.dagbok(x.senaste!.id)}>{kortAr(x.sist)}</a>
+                    {x.tesen && <span class="meta"> · {TESEN_FRAS[x.tesen]}</span>}
+                  </>
+                ) : (
+                  <span class="meta">ingen ännu</span>
+                )}
+                {x.nastaRapport && <span class="meta nasta">rapport {kort(x.nastaRapport.data.datum)}</span>}
+              </td>
+              <td class="knapp">
+                <a class="radknapp radknapp--kontur" href={`${skrivOversyn(x.id, x.paminnelser[0])}&ko=1`}>
+                  Se över
+                </a>
+              </td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>
+{
+  fler > 0 && (
+    <p class="visa-alla ej-utskrift">
+      <button type="button" data-visa-alla>
+        Visa alla {lagen.length}
+      </button>
+    </p>
+  )
+}
+
+<script>
+  for (const knapp of document.querySelectorAll<HTMLButtonElement>('[data-visa-alla]')) {
+    knapp.addEventListener('click', () => {
+      knapp.closest('.visa-alla')?.previousElementSibling?.querySelector('[data-oversyn-tabell]')?.classList.add('alla');
+      knapp.closest('.visa-alla')?.remove();
+    });
+  }
+</script>
+
+<style>
+  .oversyn-tabell td {
+    font-size: 0.88rem;
+  }
+  @media screen {
+    .oversyn-tabell:not(.alla) tr[data-extra] {
+      display: none;
+    }
+  }
+  .visa-alla {
+    margin: 0.4rem 0 0;
+  }
+  .visa-alla button {
+    font: inherit;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--gron);
+    background: none;
+    border: 0;
+    padding: 4px 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bolag a {
+    font-weight: 600;
+    color: var(--gron);
+    margin-right: 4px;
+  }
+  .taggar {
+    display: inline-flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-right: 6px;
+    vertical-align: top;
+  }
+  .bolag {
+    min-width: 9rem;
+  }
+  .varfor {
+    min-width: 16rem;
+  }
+  .varfor-text {
+    color: var(--ink-2);
+  }
+  .kurs {
+    white-space: nowrap;
+    min-width: 11.5rem;
+  }
+  .mal,
+  .rorelse {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    white-space: normal;
+    max-width: 13rem;
+    margin-left: auto;
+  }
+  .rorelse {
+    color: var(--ink-2);
+  }
+  .sist {
+    min-width: 7rem;
+  }
+  .sist .nasta {
+    display: block;
+    font-size: 0.78rem;
+  }
+  .knapp {
+    text-align: right;
+  }
+  @media (max-width: 640px) {
+    .sist,
+    th:nth-child(4) {
+      display: none;
+    }
+  }
+</style>

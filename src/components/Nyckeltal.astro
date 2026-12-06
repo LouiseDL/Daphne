@@ -1,0 +1,349 @@
+---
+// Nyckeltalen för ett bolag: rapporterat ur Börsdata (bakåtblickande), Modular Finances konsensus inför rapporten
+// (framåtblickande) och agenten Estimatrevisioners bedömning (Claudes). Varje block säger vad det är och vad det inte är.
+import { getCollection } from 'astro:content';
+import { kort, kortAr } from '../lib/data';
+import { bbg, andel, procent } from '../lib/bloomberg';
+interface Props {
+  id: string;
+  /** Sektorn ur portföljfilen – för banker och försäkring är skuldmåtten inte meningsfulla. */
+  sektor?: string;
+}
+const { id, sektor = '' } = Astro.props;
+const nt = (await getCollection('nyckeltal')).find((x) => x.id === id)?.data as any;
+const ko = (await getCollection('konsensus')).find((x) => x.id === id)?.data as any;
+const er = (await getCollection('estimatrevisioner')).find((x) => x.id === id)?.data as any;
+const bb = bbg(id);
+const finans = /finans|bank|försäkring|fastighet/i.test(sektor);
+const n = (v: unknown, dec = 1, suffix = '') => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suffix : '–');
+const tecken = (v: unknown) => (typeof v === 'number' ? (v > 0 ? 'pos' : v < 0 ? 'neg' : '') : '');
+const dag = (x: unknown) => (x instanceof Date ? kortAr(x) : typeof x === 'string' ? x.slice(0, 10) : '');
+const RIKTNING: Record<string, string> = { upp: '↑ upp', oforandrad: '→ oförändrat', ned: '↓ ned' };
+---
+{
+  (nt || ko || er || bb) && (
+    <section class="sektion nyckeltal" id="nyckeltal">
+      <div class="sektion-huvud">
+        <h2>Nyckeltal</h2>
+        <span class="antal">bakåt- och framåtblickande var för sig</span>
+      </div>
+      {bb && (
+        <div class="block">
+          <h3>
+            Analytikernas estimat <span class="bas bas--fram">framåtblickande</span>
+          </h3>
+          <p class="meta">
+            Bloombergs konsensus, ur screenfilen{bb.dag ? ` sparad ${bb.dag}` : ''}{bb.analytiker != null ? `; ${bb.analytiker} analytiker` : ''}. Multiplarna och tillväxten gäller de kommande tolv månaderna; beloppen i miljoner i rapportvalutan.
+            Analytikernas bild – inte min, och inte utfall.
+          </p>
+          <div class="tabell-ram">
+            <table class="tabell nt-tabell">
+              <tbody>
+                <tr>
+                  <th>P/E 12 m fram</th>
+                  <td class="num siffra">{n(bb.pe, 1)}</td>
+                  <th>EV/EBIT 12 m fram</th>
+                  <td class="num siffra">{finans ? '–' : n(bb.evebit, 1)}</td>
+                  <th>EV/EBITDA 12 m fram</th>
+                  <td class="num siffra">{finans ? '–' : n(bb.evebitda, 1)}</td>
+                </tr>
+                <tr>
+                  <th title="Fritt kassaflöde / börsvärdet; aktiebaserad ersättning räknas som en kostnad när Bloomberg har den">FCF-yield{bb.fcfSbc ? ' efter aktieersättning' : ''}{bb.fcfYield != null && !bb.fcfFram ? ' (senaste året)' : ''}</th>
+                  <td class="num siffra">{finans ? '–' : andel(bb.fcfYield)}</td>
+                  <th>ROIC, snitt {bb.roicAr >= 3 ? `${bb.roicAr} år` : ''}</th>
+                  <td class="num siffra">{finans ? '–' : andel(bb.roicSnitt)}</td>
+                  <th>Riktkurs, snitt</th>
+                  <td class="num siffra">{bb.riktkurs != null ? `${n(bb.riktkurs, 0)} (${procent(bb.uppsida)})` : '–'}</td>
+                </tr>
+                <tr>
+                  <th>Försäljningstillväxt {bb.salesBas === 'ar' ? 'nästa år' : '12 m fram'}</th>
+                  <td class:list={['num siffra', tecken(bb.salesTillv)]}>{procent(bb.salesTillv, 1)}</td>
+                  <th>Tillväxt i vinst per aktie {bb.epsBas === 'ar' ? 'nästa år' : '12 m fram'}</th>
+                  <td class:list={['num siffra', tecken(bb.epsTillv)]}>{procent(bb.epsTillv, 1)}</td>
+                  <th>Revidering av vinst per aktie, 3 mån</th>
+                  <td class:list={['num siffra', tecken(bb.rev3m)]}>{procent(bb.rev3m, 1)}</td>
+                </tr>
+                {(bb.est.sales_1fy != null || bb.est.eps_1fy != null) && (
+                  <>
+                    <tr>
+                      <th>Försäljning i år / nästa / därefter</th>
+                      <td class="num siffra" colspan="2">{[bb.est.sales_1fy, bb.est.sales_2fy, bb.est.sales_3fy].map((v) => n(v, 0)).join(' / ')}</td>
+                      <th>Rörelseresultat</th>
+                      <td class="num siffra" colspan="2">{[bb.est.ebit_1fy, bb.est.ebit_2fy, bb.est.ebit_3fy].map((v) => n(v, 0)).join(' / ')}</td>
+                    </tr>
+                    <tr>
+                      <th>Vinst per aktie i år / nästa / därefter</th>
+                      <td class="num siffra" colspan="2">{[bb.est.eps_1fy, bb.est.eps_2fy, bb.est.eps_3fy].map((v) => n(v, 2)).join(' / ')}</td>
+                      <th>Köp / behåll / sälj</th>
+                      <td class="num siffra" colspan="2">{[bb.est.n_kop, bb.est.n_behall, bb.est.n_salj].map((v) => n(v, 0)).join(' / ')}</td>
+                    </tr>
+                  </>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {nt && (
+        <div class="block">
+          <h3>
+            Rapporterat <span class="bas bas--bakat">bakåtblickande</span>
+          </h3>
+          <p class="meta">
+            {nt.period}, ur Börsdatas rapportdata, räknat av kursjobbet; kursen {nt.kurs ? `${n(nt.kurs.kurs, 2)} ${nt.kurs.valuta} (${nt.kurs.datum})` : '–'}. Belopp i miljoner {nt.rapportvaluta}. Säger vad bolaget gjort – inte vad det ska göra.
+          </p>
+          <div class="tabell-ram">
+            <table class="tabell nt-tabell">
+              <tbody>
+                <tr>
+                  <th>Omsättning R12</th>
+                  <td class="num siffra">{n(nt.r12?.omsattning, 0)}</td>
+                  <th>Tillväxt R12</th>
+                  <td class:list={['num siffra', tecken(nt.r12?.omsattning_tillvaxt)]}>{n(nt.r12?.omsattning_tillvaxt, 1, ' %')}</td>
+                  <th>EBIT-marginal</th>
+                  <td class="num siffra">{n(nt.r12?.ebit_marginal, 1, ' %')}</td>
+                </tr>
+                <tr>
+                  <th>Vinst per aktie R12</th>
+                  <td class="num siffra">{n(nt.r12?.eps, 2)}</td>
+                  <th>EPS-tillväxt</th>
+                  <td class:list={['num siffra', tecken(nt.r12?.eps_tillvaxt)]}>{n(nt.r12?.eps_tillvaxt, 1, ' %')}</td>
+                  <th>ROE</th>
+                  <td class="num siffra">{n(nt.varderingen?.roe, 1, ' %')}</td>
+                </tr>
+                <tr>
+                  <th>P/E</th>
+                  <td class="num siffra">{n(nt.varderingen?.p_e, 1)}</td>
+                  <th>EV/EBIT</th>
+                  <td class="num siffra">{finans ? '–' : n(nt.varderingen?.ev_ebit, 1)}</td>
+                  <th>P/B</th>
+                  <td class="num siffra">{n(nt.varderingen?.p_b, 2)}</td>
+                </tr>
+                <tr>
+                  <th>Nettoskuld/EBIT</th>
+                  <td class="num siffra">{finans ? '–' : n(nt.varderingen?.nettoskuld_ebit, 1)}</td>
+                  <th>Direktavkastning</th>
+                  <td class="num siffra">{n(nt.varderingen?.direktavkastning, 1, ' %')}</td>
+                  <th>Kassaflöde/börsvärde</th>
+                  <td class="num siffra">{finans ? '–' : n(nt.varderingen?.kassaflodesavkastning, 1, ' %')}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {finans && <p class="meta liten">Finans- och fastighetsbolag: skuld- och kassaflödesmåtten utelämnas – de säger inget om den här typen av balansräkning.</p>}
+          {nt.kvartal?.length > 0 && (
+            <details class="kvartal">
+              <summary>Kvartal för kvartal – de senaste {nt.kvartal.length}</summary>
+              <div class="tabell-ram">
+                <table class="tabell kv-tabell">
+                  <thead>
+                    <tr>
+                      <th>Kvartal</th>
+                      <th class="num">Omsättning</th>
+                      <th class="num">mot i fjol</th>
+                      <th class="num">EBIT</th>
+                      <th class="num">marginal</th>
+                      <th class="num">EPS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nt.kvartal.map((q: any) => (
+                      <tr>
+                        <td>{q.kvartal}</td>
+                        <td class="num siffra">{n(q.omsattning, 0)}</td>
+                        <td class:list={['num siffra', tecken(q.tillvaxt)]}>{n(q.tillvaxt, 1, ' %')}</td>
+                        <td class="num siffra">{n(q.ebit, 0)}</td>
+                        <td class="num siffra">{n(q.ebit_marginal, 1, ' %')}</td>
+                        <td class="num siffra">{n(q.eps, 2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+      {ko && ko.poster?.length > 0 && (
+        <div class="block">
+          <h3>
+            Konsensus inför rapporten <span class="bas bas--fram">framåtblickande</span>
+          </h3>
+          {ko.poster.slice(0, 2).map((p: any) => (
+            <div class="konsensus">
+              <p class="meta">
+                <a href={p.lank}>{p.rubrik}</a> · {dag(p.datum)} · {p.kalla}
+                {typeof p.bidragsgivare === 'number' && (
+                  <>
+                    {' '}
+                    · <strong class:list={{ varning: p.bidragsgivare < 4 }}>{p.bidragsgivare} {p.bidragsgivare === 1 ? 'analytiker' : 'analytiker'}</strong>
+                    {p.bidragsgivare < 4 && ' – få, läs med skepsis'}
+                  </>
+                )}
+                {p.kolumner && ` · ${p.kolumner}`}
+              </p>
+              {p.estimat?.length > 0 && (
+                <ul class="est sans">
+                  {p.estimat.slice(0, 10).map((e: any) => (
+                    <li>
+                      <span class="matt">{e.matt}</span> <span class="siffra">{e.varden.map((v: number) => v.toLocaleString('sv-SE')).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          <p class="meta liten">Analytikernas estimat före rapporten, sammanställda av Modular Finance på bolagets uppdrag. Inte utfall, inte min bedömning. Estimaten är bara så bra som analytikerna bakom dem.</p>
+        </div>
+      )}
+      {er && (er.omsattning || er.eps) && (
+        <div class="block block--claude">
+          <h3>
+            Estimatrevisioner 12 månader <span class="bas bas--claude">Claudes bedömning</span>
+          </h3>
+          <p class="meta">
+            Agenten Estimatrevisioner, {dag(er.datum)}: hur konsensus för omsättning och vinst per aktie väntas ändras de kommande tolv månaderna. En bedömning, inte konsensus och inte mina ord – osäkerhet {er.osakerhet ?? '–'}.
+          </p>
+          <dl class="rev">
+            {er.omsattning && (
+              <>
+                <dt>Omsättning</dt>
+                <dd>
+                  <strong>{RIKTNING[er.omsattning.riktning] ?? er.omsattning.riktning}{typeof er.omsattning.procent === 'number' && ` ${er.omsattning.procent > 0 ? '+' : ''}${er.omsattning.procent} %`}</strong> – {er.omsattning.motivering}
+                </dd>
+              </>
+            )}
+            {er.eps && (
+              <>
+                <dt>Vinst per aktie</dt>
+                <dd>
+                  <strong>{RIKTNING[er.eps.riktning] ?? er.eps.riktning}{typeof er.eps.procent === 'number' && ` ${er.eps.procent > 0 ? '+' : ''}${er.eps.procent} %`}</strong> – {er.eps.motivering}
+                </dd>
+              </>
+            )}
+          </dl>
+          {er.kallor && <p class="meta liten">Källor: {er.kallor}</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+<style>
+  .block {
+    margin-top: 1.2rem;
+  }
+  .block h3 {
+    margin: 0 0 0.3rem;
+    font-size: 1.1rem;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .bas {
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 1px 9px;
+  }
+  .bas--bakat {
+    background: rgba(31, 61, 49, 0.08);
+    color: var(--gron);
+  }
+  .bas--fram {
+    background: rgba(176, 124, 46, 0.12);
+    color: var(--massing-text);
+  }
+  .bas--claude {
+    background: var(--ground);
+    color: var(--ink-2);
+    border: 1px solid var(--line-strong);
+  }
+  .nt-tabell th {
+    font-weight: 500;
+    color: var(--ink-2);
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+    padding: 6px 8px 6px 0;
+  }
+  .nt-tabell td.num {
+    white-space: nowrap;
+    padding-right: 22px;
+  }
+  .pos {
+    color: var(--green);
+  }
+  .neg {
+    color: var(--red);
+  }
+  .kvartal {
+    margin-top: 0.6rem;
+  }
+  .kvartal > summary {
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    color: var(--gron);
+  }
+  .kv-tabell {
+    margin-top: 6px;
+    max-width: 36rem;
+  }
+  .kv-tabell td {
+    font-size: 0.88rem;
+  }
+  .konsensus {
+    margin: 0.4rem 0 0.8rem;
+  }
+  .est {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    columns: 2;
+    column-gap: 24px;
+    font-size: 0.88rem;
+  }
+  .est li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    padding: 3px 0;
+    break-inside: avoid;
+  }
+  .est .matt {
+    color: var(--ink-2);
+  }
+  .varning {
+    color: var(--amber);
+  }
+  .block--claude {
+    border-left: 3px solid var(--line-strong);
+    padding-left: 12px;
+  }
+  .rev {
+    margin: 0;
+  }
+  .rev dt {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-top: 8px;
+  }
+  .rev dd {
+    margin: 2px 0 0;
+  }
+  @media (max-width: 600px) {
+    .est {
+      columns: 1;
+    }
+  }
+</style>

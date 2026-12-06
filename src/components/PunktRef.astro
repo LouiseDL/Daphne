@@ -1,0 +1,12 @@
+---
+// En punkt i Tes-banken utskriven: namnet i stället för ID:t, som länk – ett tryck visar bolaget, läget och tröskeln
+// (Base.astro). Samma utseende som punkterna i löptext (lib/md.ts).
+import { punktChip } from '../lib/md';
+import { punktKarta } from '../lib/punkter';
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const html = punktChip(id, await punktKarta());
+---
+<Fragment set:html={html} />

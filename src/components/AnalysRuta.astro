@@ -1,0 +1,70 @@
+---
+// Analysen i anteckningsboken (fliken Analyser, sedan 18 november 2026): min analys i Analysdatabanken – och mina egna
+// analyser ur Drive (src/lib/egenanalys.ts) – skriven om i samma redigerare som anteckningarna. Verktygsraden har det
+// analysen har – fet, kursiv, genomstruken, grön och röd text (färgkoden: talar för och emot caset), listor, rubrik,
+// tabell och bild – och Spara version; texten sparas som analysens Markdown (src/lib/analysmd.ts), som en ny version i
+// dagboken (typ databank, eller en anteckning i fliken Analyser för en egen analys). Skriptet är
+// src/lib/analysruta.ts, som anteckningsboken (src/lib/bok.ts) styr: på datorn står rutan som sidan till höger, på
+// mobilen öppnas den som skrivläget med Skriv om.
+import '../styles/anteckningar.css';
+---
+<div class="an-ram ab-ram ej-utskrift" id="analys-ruta" data-an-ruta-ram data-an-stangbar="nej" hidden>
+  <div class="an-ram-topp">
+    <p class="an-ram-rubrik" data-ab-rubrik>Min analys</p>
+    <span class="an-ram-knappar">
+      <button type="button" class="an-ramknapp an-ramknapp--stang" data-an-stang title="Stäng – texten finns kvar i webbläsaren tills du sparat den" aria-label="Stäng">×</button>
+    </span>
+  </div>
+  <form class="an-ruta ab-ruta" data-ab-ruta autocomplete="off">
+    <div class="ab-huvud sans" data-ab-huvud></div>
+    <div class="an-verktyg sans ej-utskrift" role="toolbar" aria-label="Formatering" data-an-verktyg hidden>
+      <span class="an-vgrupp" role="group" aria-label="Betoning">
+        <button type="button" class="an-vk" data-v="fet" aria-pressed="false" aria-label="Fet" title="Fet (Ctrl+B)"><b>F</b></button>
+        <button type="button" class="an-vk" data-v="kursiv" aria-pressed="false" aria-label="Kursiv" title="Kursiv (Ctrl+I)"><i>K</i></button>
+        <button type="button" class="an-vk" data-v="genomstruken" aria-pressed="false" aria-label="Genomstruken" title="Genomstruken"><s>S</s></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Färgkoden">
+        <button type="button" class="an-vk" data-v="farg" data-varde="" aria-label="Utan färg" title="Utan färg"><span class="an-vfarg">A</span></button>
+        <button type="button" class="an-vk ab-vk-farg" data-v="farg" data-varde="gron" aria-pressed="false" title="Grön – talar starkt för caset"><span class="an-vfarg an-f-gron">A</span><span class="ab-vk-ord">För</span></button>
+        <button type="button" class="an-vk ab-vk-farg" data-v="farg" data-varde="rod" aria-pressed="false" title="Röd – talar starkt emot caset"><span class="an-vfarg an-f-rod">A</span><span class="ab-vk-ord">Emot</span></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Listor och rubrik">
+        <button type="button" class="an-vk" data-v="punkter" aria-pressed="false" aria-label="Punktlista" title="Punktlista (eller - och mellanslag)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="5.5" r="1.6" /><circle cx="4" cy="10" r="1.6" /><circle cx="4" cy="14.5" r="1.6" /><path d="M8 5.5h9M8 10h9M8 14.5h9" /></svg></button>
+        <button type="button" class="an-vk" data-v="numrerad" aria-pressed="false" aria-label="Numrerad lista" title="Numrerad lista (eller 1. och mellanslag)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 4.1 3.9 3.3v4.4M2.4 12.4c.3-.9 2.6-1 2.6.3 0 1-2.6 2-2.6 3.3H5M8 5.5h9M8 14h9" /></svg></button>
+        <button type="button" class="an-vk an-vk--ord" data-v="rubrik" aria-pressed="false" title="Rubrik – ett avsnitt (eller ## och mellanslag)">Rubrik</button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Tabell">
+        <button type="button" class="an-vk" data-v="tabell" aria-label="Tabell" title="Infoga en tabell – celler ur Excel går också att klistra in"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.2" /><path d="M2.5 8h15M2.5 12.3h15M7.5 3.5v13M12.5 3.5v13" /></svg></button>
+        <span class="an-vtabell" data-v-tabell hidden>
+          <button type="button" class="an-vk an-vk--ord" data-v="rad" title="En ny rad under">+ rad</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="kolumn" title="En ny kolumn till höger">+ kolumn</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="tarad" title="Ta bort raden">− rad</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="takolumn" title="Ta bort kolumnen">− kolumn</button>
+          <button type="button" class="an-vk an-vk--ord" data-v="tatabell" title="Ta bort tabellen">− tabell</button>
+        </span>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Bild">
+        <button type="button" class="an-vk" data-v="bild" aria-label="Lägg till bild" title="Lägg till en bild – eller klistra in en skärmdump (Ctrl+V)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1.5" /><circle cx="7" cy="8.2" r="1.4" /><path d="m3 15 4.5-4.5 3 3 2.5-2.5 4.5 4.5" /></svg></button>
+      </span>
+      <span class="an-vgrupp" role="group" aria-label="Ångra">
+        <button type="button" class="an-vk" data-v="rensa" aria-label="Ta bort formateringen" title="Ta bort formateringen i den markerade texten"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h10M9 4.5 6.5 16M12 12l5 5M17 12l-5 5" /></svg></button>
+        <button type="button" class="an-vk" data-v="angra" aria-label="Ångra" title="Ångra (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h8.5a4.5 4.5 0 0 1 0 9H9" /></svg></button>
+        <button type="button" class="an-vk" data-v="gorom" aria-label="Gör om" title="Gör om (Ctrl+Y)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5 4 4-4 4M16 9H7.5a4.5 4.5 0 0 0 0 9H11" /></svg></button>
+      </span>
+      <span class="an-vsida">
+        <span class="an-vstatus" aria-live="polite" data-an-vstatus></span>
+        <button type="submit" class="an-spara an-spara--verktyg" data-verktyg="ja" title="Spara analysen som en ny version (Ctrl+S) – annars sparas den när du går till en annan sida">Spara version</button>
+      </span>
+    </div>
+    <div class="an-yta ab-yta" data-an-yta></div>
+    <div class="an-fot">
+      <input type="file" accept="image/*" multiple hidden />
+      <span class="meta ab-ord" data-ab-ord></span>
+      <span class="an-fot-knappar">
+        <button type="button" class="an-avbryt" data-avbryt title="Texten finns kvar i webbläsaren tills du sparat den">Stäng</button>
+        <button type="submit" class="an-spara">Spara version</button>
+      </span>
+      <p class="an-status" role="status" data-status></p>
+    </div>
+  </form>
+</div>

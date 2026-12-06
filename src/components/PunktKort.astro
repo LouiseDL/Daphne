@@ -1,0 +1,226 @@
+---
+// En bevakningspunkt i sin helhet, som på tessidan: status, ID, namn, mitt citat, nivåer och läge –
+// och det jag skrivit om den i dagboken: åtgärden jag bestämt i förväg och mina svar när den utlösts.
+import Skold from './Skold.astro';
+import Md from './Md.astro';
+import { data, url, kort, kortAr, rentText, dagbokSvar, dagStart, idag, VAL, type Punkt } from '../lib/data';
+interface Props {
+  punkt: Punkt;
+  /** På bolagssidan: läget hopfällt, bara raden "senast prövad · nästa" synlig. */
+  kompakt?: boolean;
+}
+const { punkt, kompakt = false } = Astro.props;
+const svar = (await dagbokSvar(punkt.id)).slice(0, 3);
+// Ett förslag till åtgärd i förväg som väntar på mitt besked (slag iforvag i tesbank/oversikt.md) – länken till kortet.
+const atgardsforslag = punkt.atgard ? null : ((await data()).oversikt.data.forslag ?? []).find((f) => f.slag === 'iforvag' && f.punkt === punkt.id && f.status === 'vantar') ?? null;
+const kortText = (html?: string) => {
+  const t = rentText(html ?? '').replace(/\s+/g, ' ');
+  return t.length > 200 ? t.slice(0, 190).replace(/\s+\S*$/, '') + ' …' : t;
+};
+// Raden överst: när punkten senast prövades (datumet i lägets text eller svaret i dagboken), nästa prövning och planen.
+const nu = idag();
+const lageText = rentText(punkt.lage ?? '').replace(/\s+/g, ' ');
+// Det senaste datumet i lägets text (inte efter i dag) – texten nämner oftast den senaste prövningen sist.
+const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const senasteDatumI = (s: string): Date | null => {
+  let basta: Date | null = null;
+  for (const m of s.matchAll(/\b(\d{1,2}) (jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]* (\d{4})\b/gi)) {
+    const d = new Date(Date.UTC(Number(m[3]), MAN.indexOf(m[2].toLowerCase()), Number(m[1])));
+    if (d <= nu && (!basta || d > basta)) basta = d;
+  }
+  return basta;
+};
+const provadText = senasteDatumI(lageText);
+const senastProvad = svar[0] ? kortAr(svar[0].data.datum) : provadText ? kortAr(provadText) : null;
+const provas = (punkt.provas ?? []).map((x: unknown) => (x instanceof Date ? x : new Date(String(x)))).filter((x) => !Number.isNaN(x.getTime()));
+const nasta = provas.filter((x) => dagStart(x) >= nu).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+const lageKort = lageText.replace(/^Läge:\s*/i, '').slice(0, 150).replace(/\s+\S*$/, '') + (lageText.length > 150 ? ' …' : '');
+---
+<article class:list={['punkt', { 'punkt--kompakt': kompakt }]} id={punkt.id.toLowerCase()}>
+  <h4 class="punkt-huvud">
+    <Skold status={punkt.status} />
+    <span class="punkt-namn">{punkt.namn}</span>
+    {/* ID:t bara som liten referens här, där punkten står i sin helhet – överallt annars skrivs namnet ut. */}
+    <code class="punkt-kod" title="Punktens id, som i mailen">{punkt.id}</code>
+  </h4>
+  {
+    punkt.status !== 'stangd' && (senastProvad || nasta || provas.length === 0 || punkt.atgard || punkt.atgard_angiven === false) && (
+      <p class="punkt-rad sans">
+        {senastProvad ? `Senast prövad ${senastProvad}` : 'Inte prövad ännu'}
+        {' · '}
+        {nasta ? `nästa ${kortAr(nasta)}` : provas.length === 0 ? 'prövas löpande' : 'nästa prövning ej satt'}
+        {' · '}
+        {punkt.atgard ? 'plan finns' : <span class="saknas">åtgärd ej bestämd</span>}
+        {atgardsforslag && (
+          <>
+            {' · '}
+            <a href={`/folj-upp/#${atgardsforslag.id.toLowerCase()}`}>förslag att godkänna</a>
+          </>
+        )}
+      </p>
+    )
+  }
+  {
+    punkt.citat && (
+      <p class="punkt-citat">
+        <span class="citat">{punkt.citat}</span>
+        {punkt.inline && (
+          <>
+            {' – '}
+            <Md text={punkt.lage} />
+          </>
+        )}
+      </p>
+    )
+  }
+  {punkt.nivaer && <Md as="p" class="punkt-nivaer" text={punkt.nivaer} />}
+  {
+    !punkt.inline &&
+      punkt.lage &&
+      (kompakt ? (
+        <details class="lage-mer">
+          <summary>{lageKort}</summary>
+          <Md as="p" class="punkt-lage" text={punkt.lage} />
+        </details>
+      ) : (
+        <Md as="p" class="punkt-lage" text={punkt.lage} />
+      ))
+  }
+  {punkt.kalla === 'tolkning' && <p class="meta">Tolkning – inte min egen punkt.</p>}
+  {
+    punkt.atgard && (
+      <p class="punkt-plan">
+        <span class="etikett-liten">Min plan</span> <span class="citat">{punkt.atgard}</span>
+      </p>
+    )
+  }
+  {
+    svar.length > 0 && (
+      <ul class="punkt-svar">
+        {svar.map((s) => (
+          <li>
+            <a href={url.dagbok(s.id)}>{kort(s.data.datum)}</a> · {s.data.val ? VAL[s.data.val] : 'Svar'}
+            {' – '}
+            <span class="citat">{kortText(s.rendered?.html)}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  {
+    punkt.status !== 'stangd' && (
+      <p class="punkt-skriv ej-utskrift">
+        <a href={url.skriv({ typ: 'atgard', punkt: punkt.id })}>{punkt.status === 'utlost' ? 'Svara i dagboken' : 'Skriv i dagboken'}</a>
+      </p>
+    )
+  }
+</article>
+
+<style>
+  .punkt {
+    padding: 14px 0 12px;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  .punkt:target {
+    background: linear-gradient(90deg, var(--mark) 0 4px, transparent 4px);
+    padding-left: 12px;
+  }
+  .punkt-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0 0 6px;
+    font-family: var(--sans);
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .punkt-namn {
+    font-weight: 600;
+  }
+  .punkt-kod {
+    font-family: var(--sans);
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: var(--ink-3);
+    background: none;
+    padding: 0;
+  }
+  .punkt-citat {
+    margin: 0 0 6px;
+  }
+  .punkt-rad {
+    margin: -2px 0 6px;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .punkt-rad .saknas {
+    color: var(--amber);
+  }
+  .lage-mer {
+    margin: 0 0 4px;
+  }
+  .lage-mer > summary {
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .lage-mer[open] > summary {
+    color: var(--ink-3);
+  }
+  .lage-mer :global(.punkt-lage) {
+    margin-top: 4px;
+  }
+  .punkt--kompakt .punkt-citat {
+    font-size: 0.95rem;
+  }
+  .punkt :global(.punkt-nivaer) {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+  .punkt-plan {
+    margin: 6px 0 0;
+    font-size: 0.95rem;
+  }
+  .etikett-liten {
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+    margin-right: 4px;
+  }
+  .punkt-svar {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0 0 0 10px;
+    border-left: 2px solid var(--massing);
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .punkt-svar li {
+    margin: 2px 0;
+  }
+  .punkt-svar .citat {
+    font-family: var(--serif);
+    font-size: 0.95rem;
+  }
+  .punkt-skriv {
+    margin: 6px 0 0;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+  .punkt :global(.punkt-lage) {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+</style>

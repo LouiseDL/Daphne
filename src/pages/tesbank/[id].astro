@@ -1,0 +1,282 @@
+---
+import Base from '../../layouts/Base.astro';
+import Skold from '../../components/Skold.astro';
+import Md from '../../components/Md.astro';
+import PunktKort from '../../components/PunktKort.astro';
+import PortfoljMarke from '../../components/PortfoljMarke.astro';
+import TextBilder from '../../components/TextBilder.astro';
+import NivaLista from '../../components/NivaLista.astro';
+import ForslagKort from '../../components/ForslagKort.astro';
+import { lankaPunkterHtml } from '../../lib/md';
+import { punktKarta } from '../../lib/punkter';
+import { nivaLagen } from '../../lib/kurser';
+import { data, url, kort, kortAr, iso, omnamnanden, senasteBesked, beskedSomVantar, STATUS_NAMN, STATUS_PLURAL, STATUS_ORDNING, FLAGG_NAMN, FLAGG_KLASS, saknarMotivering } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const { teser } = await data();
+  return teser.map((t) => ({ params: { id: t.id }, props: { tes: t } }));
+}
+const { tes } = Astro.props;
+const d = await data();
+const t = tes.data;
+// Tesens prosa med punkterna utskrivna i stället för ID:n.
+const html = lankaPunkterHtml(tes.rendered?.html ?? '', await punktKarta());
+const [fore, efter] = html.includes('<!-- punkter -->') ? html.split('<!-- punkter -->') : [html, ''];
+
+const grupper = t.grupper.length > 0 ? t.grupper : [{ id: '_', titel: '', citat: undefined }];
+const iGrupp = (g: string) => t.punkter.filter((p) => (t.grupper.length > 0 ? p.grupp === g : true));
+// Förslagen som rör tesen: de som väntar (med knapparna) först, sedan de jag tagit ställning till.
+const besked = await senasteBesked();
+const forslag = (d.oversikt.data.forslag ?? []).filter((f) => f.tes === tes.id).sort((a, b) => Number(a.status !== 'vantar') - Number(b.status !== 'vantar'));
+const beslut = d.beslut.filter((b) => b.data.bolag_id === t.innehav_id);
+// Portföljerna där bolaget ägs (PA, Globalfond).
+const agsI = d.innehav.filter((i) => i.data.bolag_id === t.innehav_id && !i.data.salt);
+const ids = new Set(t.punkter.map((p) => p.id));
+const kalender = (d.oversikt.data.kalender ?? []).filter((k) => k.punkter.some((p) => ids.has(p)));
+const omn = t.innehav_id ? ((await omnamnanden()).get(t.innehav_id) ?? []).slice(0, 8) : [];
+const nivaer = (await nivaLagen()).filter((n) => n.niva.data.tes === tes.id);
+const statusRakning = STATUS_ORDNING.map((s) => [s, t.punkter.filter((p) => p.status === s).length] as const).filter(([, n]) => n > 0);
+// "Jag har fel om …" ur dagbokens beslut som veckokörningen ännu inte gjort till punkter.
+const iPunkter = new Set(d.allaPunkter.map((p) => p.dagbok).filter(Boolean));
+const vantandePunkter = t.innehav_id
+  ? d.dagbok.filter((p) => p.data.typ === 'beslut' && p.data.fel_om && p.data.bolag.includes(t.innehav_id!) && !iPunkter.has(p.id))
+  : [];
+---
+<Base titel={`${t.bolag} – tes`} aktiv="tesbank">
+  <p class="sans tillbaka"><a href="/tesbank/">Tes-bank</a></p>
+  <h1><span class={t.status === 'innehav' ? 'innehav-namn' : undefined}>{t.bolag}</span></h1>
+  <Md as="p" class="meta rubrikrad" text={t.rubrikrad} />
+  {
+    agsI.length > 0 && (
+      <p class="sans agare">
+        Ägs i{' '}
+        {agsI.map((i, n) => (
+          <>
+            {n > 0 && ' och '}
+            <PortfoljMarke portfolj={i.data.portfolj} /> {i.data.vikt_text}
+          </>
+        ))}
+        .
+      </p>
+    )
+  }
+  <p class="ingress">”{t.ingress}”</p>
+  {
+    t.innehav_id && agsI.length > 0 && (
+      <p class="sans lage-lank">
+        Läget nu – kurs, målkurs, översyn och beslut – står på <a href={url.bolag(t.innehav_id)}>bolagssidan</a>. Här är caset i sin helhet.
+      </p>
+    )
+  }
+
+  <div class="prosa" set:html={fore} />
+
+  {
+    nivaer.length > 0 && (
+      <>
+        <h2>Kursen mot analysens nivåer</h2>
+        <NivaLista nivaer={nivaer} />
+      </>
+    )
+  }
+
+  {
+    t.grundplan && (
+      <>
+        <h2>Grundplan</h2>
+        <p class="citat">{t.grundplan}</p>
+      </>
+    )
+  }
+
+  <h2>Det jag bevakar</h2>
+  <p class="meta">
+    {t.bevakar_not && <span>{t.bevakar_not[0].toUpperCase() + t.bevakar_not.slice(1)}. </span>}
+    {statusRakning.map(([s, n], i) => `${i > 0 ? ', ' : ''}${n} ${n === 1 ? STATUS_NAMN[s] : STATUS_PLURAL[s]}`).join('')}.
+  </p>
+  {
+    grupper.map((g) => (
+      <section class="grupp">
+        {g.titel && (
+          <h3>
+            {g.titel}
+            {g.citat && (
+              <>
+                {' – '}
+                <span class="citat">{g.citat}</span>
+              </>
+            )}
+          </h3>
+        )}
+        {iGrupp(g.id).map((p) => (
+          <PunktKort punkt={p} />
+        ))}
+      </section>
+    ))
+  }
+
+  {
+    vantandePunkter.length > 0 && (
+      <section class="fran-dagboken">
+        <h3>Ur dagboken – blir punkter vid veckokörningen</h3>
+        {vantandePunkter.map((p) => (
+          <p>
+            <a class="sans" href={url.dagbok(p.id)}>
+              {kort(p.data.datum)}
+            </a>{' '}
+            · Jag har fel om <span class="citat">{p.data.fel_om}</span>
+            {p.data.da && (
+              <>
+                {' '}
+                – <span class="citat">{p.data.da}</span>
+              </>
+            )}
+          </p>
+        ))}
+      </section>
+    )
+  }
+
+  <div class="prosa efter" set:html={efter} />
+
+  {
+    forslag.length > 0 && (
+      <section class="sektion" id="forslag">
+        <h2>Förslag som rör tesen</h2>
+        <ul class="rader">
+          {forslag.map((f) => (
+            <ForslagKort f={f} besked={beskedSomVantar(f, besked)} medTes={false} />
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    kalender.length > 0 && (
+      <section class="sektion">
+        <h2>Kommande prövningar</h2>
+        <ul class="rader">
+          {kalender.map((k) => (
+            <li data-datum={k.datum ? iso(k.datum) : undefined}>
+              <div class="rad-huvud">
+                <span class="titel">{k.datum ? kortAr(k.datum) : k.datum_text}</span>
+                {k.rubrik && <span>{k.rubrik}</span>}
+              </div>
+              <Md as="p" class="rad-text" text={k.text} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    beslut.length > 0 && (
+      <section class="sektion">
+        <h2>Beslut</h2>
+        <ul class="rader">
+          {beslut.map((b) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.beslut(b.id)}>
+                  {kortAr(b.data.datum)}
+                </a>
+                <span>
+                  {b.data.atgard}
+                  {b.data.overtygelse ? ` (${b.data.overtygelse})` : ''}
+                </span>
+                <PortfoljMarke portfolj={b.data.portfolj} />
+              </div>
+              {saknarMotivering(b.data.motivering) ? (
+                <p class="rad-text meta">Motivering saknas – affären kommer ur transaktionslistan.</p>
+              ) : (
+                <p class="rad-text citat"><TextBilder text={b.data.motivering} /></p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    omn.length > 0 && (
+      <section class="sektion">
+        <h2>Senast i briefen</h2>
+        <ul class="rader">
+          {omn.map((o) => (
+            <li>
+              <div class="rad-huvud">
+                <a class="titel" href={url.dag(o.brief.id)}>
+                  {kort(o.brief.data.datum!)}
+                  {o.brief.data.upplaga === 'kväll' ? ' kväll' : ''}
+                </a>
+                {o.flagga && <span class={`tagg ${FLAGG_KLASS[o.flagga]}`}>{FLAGG_NAMN[o.flagga]}</span>}
+              </div>
+              <p class="rad-text">{o.utdrag}</p>
+            </li>
+          ))}
+        </ul>
+        {t.innehav_id && (
+          <p class="lagg-till">
+            <a href={url.bolag(t.innehav_id)}>Alla omnämnanden på bolagssidan</a>
+          </p>
+        )}
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .rubrikrad {
+    margin-bottom: 0.4rem;
+  }
+  .agare {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .lage-lank {
+    font-size: 0.88rem;
+    color: var(--ink-3);
+    background: var(--ground);
+    border-left: 3px solid var(--massing);
+    padding: 6px 12px;
+    margin: 0 0 1.2rem;
+  }
+  .grupp h3 {
+    margin-top: 1.8rem;
+    font-size: 1.05rem;
+  }
+  .fran-dagboken {
+    margin-top: 1.4rem;
+    padding: 10px 14px;
+    background: var(--ground);
+    border-left: 3px solid var(--massing);
+  }
+  .fran-dagboken h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+    color: var(--massing-text);
+  }
+  .fran-dagboken p {
+    margin: 0.3em 0;
+  }
+  .citat-fri {
+    font-style: italic;
+  }
+  .efter :global(h2) {
+    font-size: 1.15rem;
+    margin-top: 1.6rem;
+  }
+  .efter :global(ul) {
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--ink-2);
+  }
+</style>

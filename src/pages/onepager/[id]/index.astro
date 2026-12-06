@@ -1,0 +1,277 @@
+---
+// One-pagerns sida (sedan 1 december 2026): den senaste versionen som den ser ut i PDF:en, tidslinjen över versionerna
+// – vad som ändrades och varför, riktkursen och kursen då – och redigeraren, där jag skriver om den och publicerar en
+// revidering eller en ny version (src/lib/onepagerredigera.ts). Finns också för innehav utan one-pager, så att jag kan
+// skriva den första själv. Detaljerna: docs/sajten.md, avsnittet One-pagern.
+import Base from '../../../layouts/Base.astro';
+import { SAJTEN } from '../../../lib/sajt';
+import '../../../styles/anteckningar.css';
+import '../../../styles/onepager.css';
+import { data, kortAr } from '../../../lib/data';
+import { bolagsnamn } from '../../../lib/bolagsbild';
+import { onepagers, versioner, kursNu, lageFor, sidaFor, riktkurs, delningslank, tidsserie } from '../../../lib/onepager';
+import { svg } from '../../../lib/onepagerlayout';
+import DelaKnapp from '../../../components/DelaKnapp.astro';
+import { TOM_META, onepagerId, sv, vardeText, type Meta } from '../../../lib/onepagertext';
+
+export async function getStaticPaths() {
+  const ids = new Set((await onepagers()).keys());
+  for (const i of (await data()).innehav) if (!i.data.salt && (await kursNu(i.data.bolag_id))) ids.add(i.data.bolag_id);
+  return [...ids].map((id) => ({ params: { id } }));
+}
+
+const id = Astro.params.id!;
+const l = await versioner(id);
+const v = l.at(-1) ?? null;
+const nu = await kursNu(id);
+const namn = v?.meta.namn || (await bolagsnamn(id));
+const lage = v ? await lageFor(v) : null;
+const bild = v ? svg(await sidaFor(v), `${namn} – one-pager`) : '';
+const dela = v ? await delningslank(id) : null;
+const serie = await tidsserie(id);
+const dag = (iso: string) => kortAr(new Date(`${iso}T00:00:00Z`));
+const SLAG = (i: number, m: Meta) => (i === 0 ? 'Första versionen' : m.slag === 'version' ? 'Ny version' : 'Revidering');
+
+// Mallen för en första one-pager: rubrikerna de andra har, och kursen och riktkursen i raden överst.
+const mallMeta: Meta = {
+  ...TOM_META,
+  namn,
+  valuta: nu?.valuta || 'SEK',
+  underrad: SAJTEN.agare,
+  varden: { bas: 0 },
+  riktkurs: 'bas',
+  nyckelrad: `Kurs {kurs} ${nu?.valuta || 'SEK'} ({kursdag|kort}) · Riktkurs {bas} ${nu?.valuta || 'SEK'} ({bas|uppsida})`,
+  kalla: `Källa: ${SAJTEN.agare ? `${SAJTEN.agare}s analys` : 'Min analys'} av ${namn} och bolagets rapporter`,
+};
+const mallText = ['**Caset i en mening:** ', '', '## Bolaget', '', '## Värdet', '', '## Varför aktien är billig', '', '## Vad som är viktigt att följa upp', ''].join('\n');
+
+const redigera = {
+  bolag: id,
+  namn,
+  anteckning: onepagerId(id),
+  byggd: new Date().toISOString(),
+  kurs: nu,
+  senaste: v ? { meta: v.meta, text: v.text, nr: v.nr, dag: v.dag, av: v.av } : null,
+  mall: { meta: mallMeta, text: mallText },
+  nasta: (() => {
+    const [a, b] = (v?.nr ?? '0.0').split('.').map(Number);
+    return v ? { revidering: `${a}.${b + 1}`, version: `${a + 1}.0` } : { revidering: '1.0', version: '1.0' };
+  })(),
+};
+
+// Grafen: kursen och riktkursen i versionerna.
+let graf: { w: number; h: number; kurs: string; rikt: string; punkter: { x: number; y: number; nr: string }[]; min: string; max: string; fran: string; till: string } | null = null;
+if (serie) {
+  const w = 520;
+  const h = 150;
+  const t0 = Date.parse(serie.kurs[0].dag);
+  const t1 = Math.max(Date.parse(serie.kurs.at(-1)!.dag), t0 + 86400000);
+  const alla = [...serie.kurs.map((k) => k.kurs), ...serie.rikt.map((r) => r.varde)];
+  const lo = Math.min(...alla) * 0.97;
+  const hi = Math.max(...alla) * 1.03;
+  const x = (iso: string) => 4 + ((Math.min(Math.max(Date.parse(iso), t0), t1) - t0) / (t1 - t0)) * (w - 8);
+  const y = (k: number) => h - 6 - ((k - lo) / (hi - lo)) * (h - 12);
+  const steg: string[] = [];
+  serie.rikt.forEach((r, i) => {
+    steg.push(`${i ? 'L' : 'M'}${x(r.dag).toFixed(1)},${y(r.varde).toFixed(1)}`);
+    steg.push(`L${(serie.rikt[i + 1] ? x(serie.rikt[i + 1].dag) : w - 4).toFixed(1)},${y(r.varde).toFixed(1)}`);
+  });
+  graf = {
+    w,
+    h,
+    kurs: serie.kurs.map((k, i) => `${i ? 'L' : 'M'}${x(k.dag).toFixed(1)},${y(k.kurs).toFixed(1)}`).join(''),
+    rikt: steg.join(''),
+    punkter: serie.rikt.map((r) => ({ x: x(r.dag), y: y(r.varde), nr: r.nr })),
+    min: `${vardeText(Math.round(lo * 10) / 10)} ${serie.valuta}`,
+    max: `${vardeText(Math.round(hi * 10) / 10)} ${serie.valuta}`,
+    fran: dag(serie.kurs[0].dag),
+    till: dag(serie.kurs.at(-1)!.dag),
+  };
+}
+---
+<Base titel={`One-pager – ${namn}`} aktiv="bolagssida" bred anteckningBolag={id} sokbar={false}>
+  <div class="op" data-op data-byggd={redigera.byggd}>
+    <p class="sans tillbaka"><a href={`/bolag/${id}/`}>{namn}</a></p>
+    <h1>
+      One-pager – {namn}
+      {v && <span class="tagg tagg--massing op-nr">v{v.nr}</span>}
+    </h1>
+    {v && <div class="ej-utskrift"><DelaKnapp typ="onepager" id={id} titel={`One-pager – ${namn}`} saknarLank={!dela} /></div>}
+    <p class="op-rad sans ej-utskrift">
+      {
+        v && (
+          <>
+            <a class="op-knapp" href={`/onepager/${id}.pdf`} target="_blank" rel="noopener">Öppna PDF</a>
+            {dela && (
+              <a class="op-knapp" href={dela} data-dela title="Delningslänken – går att läsa utan inloggning och visar alltid den senaste versionen. Ett tryck kopierar länken.">
+                Kopiera delningslänk
+              </a>
+            )}
+          </>
+        )
+      }
+      <button type="button" class="op-knapp op-knapp--fylld" data-op-oppna>{v ? 'Skriv om' : 'Skriv en one-pager'}</button>
+      <span class="op-kvitto" data-op-kvitto hidden></span>
+    </p>
+
+    <section class="op-red ej-utskrift" data-op-red hidden>
+      <div class="op-red-huvud sans">
+        <h2>{v ? `Skriv om – utkast` : 'Ny one-pager – utkast'}</h2>
+        <span class="op-status" data-op-status aria-live="polite"></span>
+        <button type="button" class="op-knapp" data-op-stang>Stäng</button>
+      </div>
+      <div class="op-red-spalter">
+        <div class="op-form sans">
+          <div class="op-matare" data-op-matare>
+            <div class="op-matare-rad"><strong data-op-matare-text>A4-sidan</strong><span data-op-matare-tal></span></div>
+            <div class="op-matare-skena"><div class="op-matare-fyllt" data-op-matare-fyllt></div></div>
+            <p class="op-liten" data-op-varning hidden></p>
+          </div>
+
+          <div class="an-verktyg sans" role="toolbar" aria-label="Formatering" data-op-verktyg>
+            <span class="an-vgrupp">
+              <button type="button" class="an-vk" data-v="fet" aria-pressed="false" aria-label="Fet" title="Fet (Ctrl+B)"><b>F</b></button>
+              <button type="button" class="an-vk" data-v="kursiv" aria-pressed="false" aria-label="Kursiv" title="Kursiv (Ctrl+I)"><i>K</i></button>
+              <button type="button" class="an-vk an-vk--ord" data-v="rubrik" aria-pressed="false" title="Rubrik för ett avsnitt (eller ## och mellanslag)">Rubrik</button>
+              <button type="button" class="an-vk an-vk--ord" data-v="angra" title="Ångra (Ctrl+Z)">Ångra</button>
+            </span>
+          </div>
+          <div class="an-yta op-yta" data-op-yta hidden></div>
+          <textarea class="op-text" data-op-text rows="24" spellcheck="true" aria-label="One-pagerns text"></textarea>
+          <p class="op-liten">Första stycket är caset i en mening. Varje avsnitt börjar med en rubrik. Tal som beror på kursen skrivs som namn inom klamrar, så räknas de om av sig själva – listan står under Värden.</p>
+
+          <details class="op-falt" open>
+            <summary>Värden och riktkurs</summary>
+            <table class="op-varden">
+              <thead><tr><th>Namn</th><th>Värde</th><th title="Vilket värde som är riktkursen">Riktkurs</th><th></th></tr></thead>
+              <tbody data-op-varden></tbody>
+            </table>
+            <button type="button" class="op-knapp" data-op-nytt-varde>+ Värde</button>
+            <div class="op-tva">
+              <label>Övertygelse
+                <select data-op-f="overtygelse"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+              </label>
+              <label>Köpintervall
+                <span class="op-intervall"><input type="text" inputmode="decimal" data-op-f="kop0" aria-label="Köpintervall från" /> – <input type="text" inputmode="decimal" data-op-f="kop1" aria-label="Köpintervall till" /></span>
+              </label>
+            </div>
+            <p class="op-liten">Skriv så här i texten – det blir talet till höger:</p>
+            <ul class="op-namn" data-op-namn></ul>
+          </details>
+
+          <details class="op-falt">
+            <summary>Sidhuvud och källa</summary>
+            <label>Typ
+              <select data-op-f="typ"><option value="kop">Köpanalys</option><option value="salj">Säljanalys</option></select>
+            </label>
+            <label>Raden under datumet <input type="text" data-op-f="underrad" maxlength="120" /></label>
+            <label>Raden med kurs och riktkurs <input type="text" data-op-f="nyckelrad" maxlength="300" /></label>
+            <label>Källa (sidfoten) <input type="text" data-op-f="kalla" maxlength="300" /></label>
+          </details>
+
+          <div class="op-publicera">
+            <h3>Publicera</h3>
+            <div class="op-slag" data-op-slagval>
+              <label><input type="radio" name="op-slag" value="revidering" checked /> <span><strong>Revidering</strong> <span data-op-nr-revidering></span><br /><span class="op-liten">Siffror och formuleringar – tesen är densamma.</span></span></label>
+              <label><input type="radio" name="op-slag" value="version" /> <span><strong>Ny version</strong> <span data-op-nr-version></span><br /><span class="op-liten">Tesen, slutsatsen eller det jag följer upp har ändrats.</span></span></label>
+            </div>
+            <label>Vad ändrades, och varför? <textarea data-op-f="andring" rows="2" maxlength="400" placeholder="En rad – den står i tidslinjen."></textarea></label>
+            <p class="op-knappar">
+              <button type="button" class="op-knapp" data-op-visa-andringar>Visa ändringar mot publicerad</button>
+              <button type="button" class="op-knapp op-knapp--fylld" data-op-publicera>Publicera</button>
+              <button type="button" class="op-knapp op-knapp--tyst" data-op-slang>Släng utkastet</button>
+            </p>
+            <p class="op-liten">Utkastet sparas i den här webbläsaren medan du skriver och syns inte för någon annan. Först vid Publicera uppdateras PDF:en, delningslänken och tidslinjen – efter ett par minuter, när sajten byggts om.</p>
+          </div>
+        </div>
+        <div class="op-forhand">
+          <div class="op-flikar sans" role="tablist">
+            <button type="button" role="tab" aria-selected="true" data-op-vy="sida">Sidan</button>
+            <button type="button" role="tab" aria-selected="false" data-op-vy="andringar">Ändringar</button>
+          </div>
+          <div class="op-blad" data-op-blad></div>
+          <div class="op-andringar" data-op-andringar hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="op-spalter" data-op-las>
+      <div class="op-huvud">
+        {v ? <div class="op-blad" set:html={bild} /> : <p class="meta">{namn} har ingen one-pager än. Skriv den första själv här, eller be om en i chatten: ”skriv en one-pager på {namn}”.</p>}
+        {v && lage && <p class="op-liten sans">Uppsidor och avkastning är räknade mot stängningskursen {dag(lage.kursdag)} ({sv(lage.kurs, 2)} {v.meta.valuta}) och räknas om varje gång sajten byggs.</p>}
+      </div>
+      {
+        v && (
+          <aside class="op-sida sans">
+            <h2>Tidslinje</h2>
+            {graf && (
+              <figure class="op-graf">
+                <svg viewBox={`0 0 ${graf.w} ${graf.h}`} role="img" aria-label={`Kursen och riktkursen i versionerna, ${graf.fran} till ${graf.till}`}>
+                  <path d={graf.kurs} fill="none" stroke="var(--ink-2)" stroke-width="1.4" />
+                  <path d={graf.rikt} fill="none" stroke="var(--gron)" stroke-width="1.6" stroke-dasharray="5 3" />
+                  {graf.punkter.map((p) => (
+                    <>
+                      <circle cx={p.x} cy={p.y} r="3.2" fill="var(--gron)" />
+                      <text x={Math.min(p.x + 5, graf!.w - 26)} y={p.y - 6} font-size="10" fill="var(--gron)">v{p.nr}</text>
+                    </>
+                  ))}
+                </svg>
+                <figcaption>
+                  <span><span class="op-streck op-streck--kurs" /> Kurs</span>
+                  <span><span class="op-streck op-streck--rikt" /> Riktkurs i one-pagern</span>
+                  <span class="op-graf-skala">{graf.fran} – {graf.till} · {graf.min} – {graf.max}</span>
+                </figcaption>
+              </figure>
+            )}
+            <ol class="op-tid">
+              {l
+                .map((x, i) => ({ x, i, fore: i ? l[i - 1] : null }))
+                .reverse()
+                .map(({ x, i, fore }) => {
+                  const r = riktkurs(x.meta);
+                  const rf = fore ? riktkurs(fore.meta) : null;
+                  return (
+                    <li>
+                      <p class="op-tid-huvud">
+                        <a class="op-tid-nr" href={`/onepager/${id}/${x.kod}/`}>v{x.nr}</a>
+                        <span>{dag(x.dag)}</span>
+                        <span class:list={['tagg', x.meta.slag === 'version' || i === 0 ? 'tagg--massing' : undefined]}>{SLAG(i, x.meta)}</span>
+                        {x.senaste && <span class="tagg">Gäller</span>}
+                      </p>
+                      {x.meta.andring && <p class="op-tid-andring">{x.meta.andring}</p>}
+                      <p class="op-tid-tal">
+                        {r !== null && (
+                          <span>
+                            Riktkurs {vardeText(r)} {x.meta.valuta}
+                            {rf !== null && rf !== r && <span class="op-var"> (var {vardeText(rf)})</span>}
+                          </span>
+                        )}
+                        {x.meta.kurs !== null && <span>Kurs då {sv(x.meta.kurs, 2)}</span>}
+                        {x.meta.overtygelse !== null && (
+                          <span>
+                            Övertygelse {x.meta.overtygelse}
+                            {fore && fore.meta.overtygelse !== null && fore.meta.overtygelse !== x.meta.overtygelse && <span class="op-var"> (var {fore.meta.overtygelse})</span>}
+                          </span>
+                        )}
+                        <span>{x.av === 'claude' ? 'Claudes sammanfattning' : 'Skriven av mig'}</span>
+                      </p>
+                      <p class="op-tid-lankar">
+                        <a href={`/onepager/${id}/${x.kod}/`}>{fore ? 'Visa med ändringar' : 'Visa'}</a>
+                        <a href={`/onepager/${id}/${x.kod}.pdf`} target="_blank" rel="noopener">PDF</a>
+                      </p>
+                    </li>
+                  );
+                })}
+            </ol>
+          </aside>
+        )
+      }
+    </div>
+  </div>
+  <script type="application/json" data-op-data set:html={JSON.stringify(redigera).replace(/</g, '\\u003c')} />
+</Base>
+
+<script>
+  import { starta } from '../../../lib/onepagerredigera';
+  starta();
+</script>

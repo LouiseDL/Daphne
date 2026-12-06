@@ -1,0 +1,192 @@
+# Signalflödet: nivåskalan för alla agenters signaler, och per agent vad den bevakar, varifrån, när en signal når
+# nivån "agera" och var signalen hamnar. En enda källa – _korning.md hänvisar hit, sidan Agenter ritar flödet ur den.
+#
+# Ändras med "ändra flödet: …" i chatten (kontrollen, commit "Flöde: <vad>" och push). En agents egen fil går före
+# beskrivningen här om de säger olika saker; regeln för "agera" står i båda och ska vara samma.
+
+nivaer:
+  - id: agera
+    namn: 'Agera'
+    betyder: 'En tröskel jag själv satt har passerats, en tespunkt utmanas eller flera agenter pekar åt samma håll. Kräver ställningstagande.'
+    nar_dig: 'Mail samma körning, överst på Följ upp, under Flaggade i nästa morgonbrief, i söndagsmailet.'
+  - id: bevaka
+    namn: 'Bevaka'
+    betyder: 'Något har hänt i ett innehav som kan röra tesen eller målkursen, men ingen tröskel är passerad.'
+    nar_dig: 'Sajten och innehavets block i nästa morgonbrief; veckobrevet läser dem.'
+  - id: info
+    namn: 'Info'
+    betyder: 'Underlag och läsningar – motargument, räkningar, förvaltarbrev – som inte i sig säger att något hänt.'
+    nar_dig: 'Sajten (och där agentens fil säger, t.ex. under beslutet i dagboken); en rad i briefen när den gäller ett innehav.'
+
+# riktning: positiv (stöder tesen), negativ (talar emot), blandad, neutral – Sammanvägaren läser den.
+riktningar: [positiv, negativ, blandad, neutral]
+
+# Datajobben som matar agenterna (GitHub Actions, inte Claude).
+datajobb:
+  - namn: Källjobbet
+    nar: 'vardagar 16.20 och 05.30'
+    ger: 'SEC EDGAR, räntorna, pressmeddelanden, konsensus och de ledande indikatorerna'
+  - namn: Kursjobbet
+    nar: 'vardagar 16.35, 22.50 och 05.40'
+    ger: 'Börsdata: kurser, rapportkalender, utdelningar, ägarflöde, nyckeltal och årsrapporter'
+
+# Per agent. standard = nivån när agera-regeln inte slår in. notis: false = körningen mailar inte (mailar redan själv,
+# eller bara underlag).
+agenter:
+  rapportkalendern:
+    bevakar: 'Rapport- och kapitalmarknadsdagar'
+    kallor: 'IR-sidornas kalendrar, Börsdata, pressmeddelanden'
+    agera: 'En rapport tidigareläggs mer än en vecka utan förklaring'
+    standard: info
+    hamnar: [sajten, morgonbrief]
+  rapportkortet:
+    bevakar: 'Innehavens rapporter mot tesen samma dag'
+    kallor: 'Rapporten, presentationen, konsensus, kursreaktionen'
+    agera: 'En tespunkt passerar sin tröskel, guidningen sänks eller rapporten är en vinstvarning'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  forvantan:
+    bevakar: 'Konsensus inför innehavens rapporter'
+    kallor: 'Modular Finance, bolagens konsensussammanställningar, Infront, LSEG/FactSet-siffror i nyheterna'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [sajten]
+  peer-rapporter:
+    bevakar: 'Vad nyckelpeers rapporter säger om innehaven'
+    kallor: 'Peerens rapport och presentation, konsensus, kursreaktionen'
+    agera: 'Peeren vinstvarnar eller sänker guidningen i en fråga som är central för tesen'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  agare:
+    bevakar: 'Storägare som kommer, går eller säljer'
+    kallor: 'Flaggningar, FI, SEC 13D/G, blockaffärer'
+    agera: 'En ägare passerar 30 procent, en aktivist går in eller största ägaren säljer'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  blankning:
+    bevakar: 'Korta positioner som ökar eller minskar kraftigt'
+    kallor: 'FI:s blankningsregister (via källjobbet och Börsdata), europeiska register'
+    agera: 'Blankningen passerar 6 procent eller ökar minst två procentenheter på två veckor'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  djavulens-advokat:
+    bevakar: 'Starkaste motargumentet till varje nytt beslut'
+    kallor: 'Dagboken, Tes-banken, bolagets rapporter'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [sajten under beslutet]
+  insynshandel:
+    bevakar: 'Ledningens och styrelsens köp och försäljningar'
+    kallor: 'SEC Form 4, MAR art. 19 och nationella insynsregister'
+    agera: 'Minst tre insiders köper inom tio handelsdagar, eller vd säljer mer än hälften av sitt innehav'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  sammanvagaren:
+    bevakar: 'Alla agenters signaler per innehav, vägda ihop'
+    kallor: 'bevakning/signaler, Tesvaktens avläsning, morgonbriefernas flaggor'
+    agera: 'Minst tre signaler från minst tre olika agenter pekar åt samma håll inom 30 dagar, eller två agenter säger emot varandra om samma tespunkt'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  bud:
+    bevakar: 'Bud och strukturaffärer i innehaven och hos peers'
+    kallor: 'Pressmeddelanden, erbjudandehandlingar, etablerade nyhetskällor'
+    agera: 'Bud på ett innehav eller en strategisk översyn av ett innehav'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  ledning:
+    bevakar: 'Vd, cfo och styrelse som kommer och går'
+    kallor: 'Pressmeddelanden, kallelser, valberedningar'
+    agera: 'Vd eller cfo lämnar med omedelbar verkan eller utan efterträdare'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  aterkop:
+    bevakar: 'Utdelningar och återköp'
+    kallor: 'Pressmeddelanden, kallelser, rapporternas kapitalallokering'
+    agera: 'En utdelning sänks eller ställs in, eller ett återköp pausas utan förklaring'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  koplistan:
+    bevakar: 'Bolag jag vill äga men inte äger – kurs mot köpnivå'
+    kallor: 'Stängningskurser, pressmeddelanden, insynsregistren'
+    agera: 'Kursen passerar en köpnivå som min plan säger att jag handlar vid'
+    standard: info
+    hamnar: [Följ upp → Köplistan]
+  avfardade:
+    bevakar: 'Villkoren som skulle väcka avfärdade bolag'
+    kallor: 'Pressmeddelanden, rapporter, kurser, insynsregistren'
+    agera: 'Ett villkor jag själv satt har slagit in'
+    standard: agera
+    hamnar: [analyslistan, veckobrev]
+  malkursrevisorn:
+    bevakar: 'Vad varje målkurs förutsätter'
+    kallor: 'Kurserna, rapporterna, konsensus'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [bolagssidan, månadsbrev]
+  estimatrevisioner:
+    bevakar: 'Åt vilket håll konsensus väntas gå'
+    kallor: 'Bolagens mål, Modular Finance, publika konsensussiffror, peers'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [bolagssidan, månadsbrev]
+  hallbarhet:
+    bevakar: 'Uteslutningar, sanktioner och kontroverser i fondernas innehav'
+    kallor: 'Fondbolagets egen uteslutningslista, NBIM, etikråden, sanktionslistorna, myndighetsbeslut'
+    agera: 'Fondbolagets lista tar upp bolaget, en stor ägare utesluter det, sanktion eller åtal'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  processledningen:
+    bevakar: 'TSMC:s processledning – inifrån: den nya nodens intäkter mot N3 och N5 i samma skede och nodplanen; utifrån: Intel 14A och Samsung SF2/SF2P som utmanare'
+    kallor: 'TSMC:s kvartalsrapporter och teknologisymposiet i april; Intels och Samsungs kvartalsrapporter och forum; kundernas egna besked; Reuters, Bloomberg, FT, WSJ, Nikkei'
+    agera: 'En TSMC-nod flyttas mer än två kvartal, A16 eller A14 saknas i planen, den nya nodens intäkter i NTD ligger under föregående nods två kvartal i rad, Apple, Nvidia, AMD eller Broadcom bekräftar en volymprodukt hos Intel eller Samsung, Intel Foundrys externa intäkter passerar 1 mdr USD i ett kvartal, eller Intel skjuter 14A'
+    standard: info
+    hamnar: [sajten, morgonbrief]
+  datacenterledet:
+    bevakar: 'Det tidiga ledet i datacenterbygget: order och order mot fakturering hos Eaton och Vertiv, Schneider Electrics och nVents ord om datacenterordern, leveranstiderna för transformatorer, ställverk och generatorer, hyperscalernas investeringsplaner och Census byggstatistik – för fondernas innehav som säljer till datacenter'
+    kallor: 'Eatons, Vertivs, Schneider Electrics och nVents kvartalsrapporter och rapportsamtal (SEC EDGAR, pressmeddelandena), hyperscalernas rapporter, Census Construction Spending, Wood Mackenzie och Linesight'
+    agera: 'Ordern faller mot året före två kvartal i rad hos minst två av Eaton, Vertiv och Schneider (Schneider: ledningens ord) medan leveranstiderna för transformatorer och generatorer står kvar, eller en av de fyra största hyperscalerna sänker sin investeringsplan för nästa år'
+    standard: bevaka
+    hamnar: [sajten, morgonbrief]
+  fondbreven:
+    bevakar: 'Vad förvaltarna jag följer skriver och köper'
+    kallor: 'Månadsbreven och innehavsbilderna för fonderna i agentens lista'
+    agera: 'En fond köper in, säljer helt eller ändrar aktivt i ett bolag jag äger, har på analyslistan eller har tes på'
+    standard: info
+    hamnar: [eget avsnitt i morgonbriefen, Idélistan (vägen in Fonderna)]
+  avknoppningar:
+    bevakar: 'Stora avknoppningar i USA och Europa – nyss genomförda och på väg'
+    kallor: 'SEC EDGAR (Form 10), prospekt och pressmeddelanden, bevakare av avknoppningar, nyhetsflödet'
+    agera: 'Moderbolaget eller det nya bolaget är ett innehav, står på analyslistan eller bevakningslistan eller har en tes'
+    standard: info
+    hamnar: [Idélistan (vägen in Avknoppning), screenfilens blad Egna bolag]
+  rapportsasongen:
+    bevakar: 'Kvartalets rapportsäsong som mönster mot innehaven'
+    kallor: 'Rapporterna, transkripten, konsensus'
+    agera: 'Ett innehav står under "Risker som kräver åtgärd"'
+    standard: bevaka
+    hamnar: [egen sida, morgonbrief]
+  driftvakten:
+    bevakar: 'Fel i körningarna som står kvar dag efter dag – en källa som inte går att hämta, ett steg som inte körs, tal på gammalt underlag'
+    kallor: 'Körningarnas statusfiler (luckor), körningarnas schema, källjobbets och kursjobbets filer'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [Att göra (Driftfel som står kvar)]
+  redaktoren:
+    bevakar: 'Mina kommentarer om hur materialet är gjort – grafer, tabeller, enkla räkningar, upplägg, språk – förs in i Formen, som alla texter följer – det jag ber om direkt, resten som förslag jag godkänner; aldrig vilka fakta eller slutsatser som står med'
+    kallor: 'Dagboken (markeringar och tankar), mina markeringar i PDF:erna (rapportlasning/), bilderna markeringarna gäller, Formen och dess logg'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [Formen (/prompter/formen/) direkt när jag bett om det, förslag under Att göra för resten, morgonbrief (en rad), under markeringen]
+  sparringpartnern:
+    bevakar: 'Mina frågor, teser och åsikter i markeringarna och tankarna – besvaras, prövas, utmanas; varje tes blir ett förslag jag godkänner eller avvisar under svaret'
+    kallor: 'Dagboken (markeringar, tankar, mina besked om förslagen), mina markeringar i PDF:erna i Drive-mappen Rapporter (rapportlasning/), texten de står i, Tes-banken, rapporter, Drive'
+    agera: null
+    standard: info
+    notis: false
+    hamnar: [egen sida, under markeringen, morgonbrief (en rad), förslag i Tes-banken, godkända teser i Tes-banken]

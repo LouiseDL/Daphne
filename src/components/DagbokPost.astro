@@ -1,0 +1,958 @@
+---
+// Ett inlägg i dagboken: typ, när det skrevs, bolag och portfölj, mina ord och fälten som hör till typen.
+// Mina ord står som jag skrev dem; fälten under är också mina, och inget här är Claudes tolkning.
+import PortfoljMarke from './PortfoljMarke.astro';
+import { simuleras } from '../lib/simulering';
+import Md from './Md.astro';
+import PunktRef from './PunktRef.astro';
+import {
+  data,
+  url,
+  kort,
+  kortAr,
+  klockslag,
+  iso,
+  idag,
+  dagStart,
+  stockholmIso,
+  DAGBOK_TYP,
+  SKAL,
+  VARFOR,
+  TROTS,
+  VAL,
+  BEDOMNING,
+  MARKNING,
+  TES_EFFEKT,
+  ANLEDNING,
+  TESEN,
+  STEG,
+  DOM,
+  PRIORITET,
+  BESKED,
+  MALKURS_METOD,
+  TEXT_BESKED,
+  dagbokTill,
+  type DagbokPost,
+} from '../lib/data';
+import { malkursFore, spannText } from '../lib/oversyn';
+import { svarForInlagg, SLAG as SPARRING_SLAG, STATUS as SPARRING_STATUS, STATUS_TAGG as SPARRING_TAGG, svarUrl } from '../lib/sparring';
+import { SORT_NAMN as AN_SORT, renText as anRenText, utdrag as anUtdrag } from '../lib/anteckningar';
+import { arFlik, fastNamn, namnUrId, ANALYSER } from '../lib/flikar';
+import { ONEPAGER_FLIK, urInlagg } from '../lib/onepagertext';
+import { analysForVersion } from '../lib/analysversioner';
+import { kursfiler, lokal, kursText, procent } from '../lib/kurser';
+import { getCollection } from 'astro:content';
+interface Props {
+  post: DagbokPost;
+  /** Utan tillägg och knappar (t.ex. i listor på bolagssidan). */
+  kompakt?: boolean;
+  /** Visa inte bolagsnamnet (på bolagets egen sida). */
+  utanBolag?: boolean;
+}
+const { post, kompakt = false, utanBolag = false } = Astro.props;
+const d = await data();
+const p = post.data;
+const namn = (id: string) => d.innehav.find((i) => i.data.bolag_id === id)?.data.bolag ?? d.beslut.find((b) => b.data.bolag_id === id)?.data.bolag ?? id;
+const harSida = (id: string) => d.innehav.some((i) => i.data.bolag_id === id) || d.beslut.some((b) => b.data.bolag_id === id);
+const punkt = p.punkt ? d.allaPunkter.find((x) => x.id === p.punkt) : undefined;
+const avser = p.avser ? d.dagbok.find((x) => x.id === p.avser) : undefined;
+const avserBeslut = p.avser_beslut ? d.beslut.find((b) => b.id === p.avser_beslut) : undefined;
+const hor = await dagbokTill(post.id);
+const till = kompakt ? [] : hor.filter((x) => x.data.typ === 'tillagg');
+const uppfoljningar = hor.filter((x) => x.data.typ === 'uppfoljning');
+const skrivenDag = stockholmIso(p.skriven);
+const annanDag = skrivenDag !== iso(p.datum);
+const uppfoljd = d.dagbok.some((x) => x.data.typ === 'uppfoljning' && x.data.avser === post.id);
+const forfallen = p.typ === 'beslut' && p.forvantan_datum && dagStart(p.forvantan_datum) <= idag() && !uppfoljd;
+// Min analys i Analysdatabanken: en version eller den godkända analysen är hela texten (2–3 sidor) – i dagboken står bara
+// hur lång den är och länken till analysens sida; strykningen och uppföljningen av ett nej visas som vanligt.
+const helAnalys = p.typ === 'databank' && (p.besked === 'version' || p.besked === 'godkand');
+const html = helAnalys
+  ? `<p>${(post.body ?? '').split(/\s+/).filter(Boolean).length.toLocaleString('sv-SE')} ord – <a href="/analysdatabank/${p.bolag[0]}/">läs analysen</a>.</p>`
+  : (post.rendered?.html ?? '');
+// En anteckning (typ anteckning): början av texten och vilken version inlägget är – anteckningens sida har resten.
+const anteckningVersion = p.typ === 'anteckning' && p.anteckning ? d.dagbok.filter((x) => x.data.typ === 'anteckning' && x.data.anteckning === p.anteckning && !x.data.borttagen && x.data.skriven.getTime() <= p.skriven.getTime()).length : 0;
+// En anteckning i fliken Analyser är en version av en av mina egna analyser (src/lib/egenanalys.ts): den länkar till
+// analysens sida, som visar den senaste versionen.
+const egenAnalys = p.typ === 'anteckning' && p.anteckning && p.bolag.includes(ANALYSER) ? await analysForVersion(p.anteckning) : null;
+// En anteckning i fliken flik-onepager är en version av en one-pager (src/lib/onepager.ts): den länkar till one-pagerns sida.
+const onepagerBolag = p.typ === 'anteckning' && p.anteckning && p.bolag.includes(ONEPAGER_FLIK) ? (p.bolag.find((b) => b !== ONEPAGER_FLIK) ?? null) : null;
+const onepagerVersion = onepagerBolag ? urInlagg(post.body ?? '') : null;
+const anteckningHref = onepagerBolag ? `/onepager/${onepagerBolag}/` : egenAnalys ? url.analys(egenAnalys) : p.anteckning ? `/anteckningar/${p.anteckning}/` : '';
+const anteckningUtdrag =
+  onepagerBolag ? (onepagerVersion?.meta.andring || 'En ny version av one-pagern.') : p.typ === 'anteckning' ? anUtdrag(egenAnalys ? (post.body ?? '').replace(/<[^>]+>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '') : anRenText(post.body ?? ''), 320) : '';
+const DATABANK_BESKED: Record<string, string> = { version: 'Ny version', godkand: 'Godkänd', struken: 'Läggs inte i banken', uppfoljd: 'Nejet uppföljt' };
+const DATABANK_BED: Record<string, string> = { 'ratt-ratt': 'rätt nej, av rätt skäl', 'ratt-fel': 'rätt nej, av fel skäl', 'fel-ratt': 'fel nej, av rätt skäl', 'fel-fel': 'fel nej, av fel skäl' };
+// Markeringarna (typ markering): färgen, början av den markerade texten med länk till platsen, och min kommentar.
+const kortCitat = (s: string) => (s.length > 220 ? `${s.slice(0, 219).trimEnd()}…` : s);
+const MK_FARG: Record<string, string> = { gul: 'Gul', gron: 'Grön', rod: 'Röd' };
+// Översyn, beslut och målkurs satt direkt: målkursen före (för att visa en ändring), kursen den dagen och signalen den
+// svarar på.
+const forut = p.typ === 'oversyn' || p.typ === 'malkurs' || (p.typ === 'beslut' && p.malkurs) ? await malkursFore(post) : null;
+const kursDa = await (async () => {
+  if ((p.typ !== 'oversyn' && p.typ !== 'malkurs') || !p.bolag[0]) return null;
+  let k: { kurs: ReturnType<typeof lokal>; datum: Date } | null = null;
+  for (const f of await kursfiler()) {
+    if (f.data.datum > p.datum) break;
+    const x = lokal(f, p.bolag[0]);
+    if (x) k = { kurs: x, datum: f.data.datum };
+  }
+  return k;
+})();
+const allaSignaler = await getCollection('signaler');
+// Sparringpartnerns svar på en tanke (sparring/), äldsta först – under inlägget, som agenternas signaler.
+const sparringsvar = kompakt || p.typ !== 'tanke' ? [] : await svarForInlagg(post.id);
+const signal = p.signal ? allaSignaler.find((s) => s.id === p.signal) : undefined;
+// Agenternas signaler om just det här inlägget (t.ex. Djävulens advokats motargument till ett beslut).
+const agentNamn = new Map((await getCollection('agenter')).map((a) => [a.data.namn, a.data.titel.split(' – ')[0]]));
+const omInlagget = kompakt ? [] : allaSignaler.filter((s) => s.data.avser === post.id || s.data.avser_ocksa?.includes(post.id)).sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime());
+const TESEN_KLASS: Record<string, string> = { starkare: 'tagg--ljus', svagare: 'tagg--bevaka', bruten: 'tagg--varning' };
+// Bedömning (Portföljkonstruktion): namnen på korgar, värdedrivare och faktorer ur konstruktion/regler.yaml.
+const konstrKonfig = p.typ === 'bedomning' || p.vardedrivare.length ? (await getCollection('konstruktion'))[0]?.data : undefined;
+const HORISONT_NAMN: Record<string, string> = { '3m': '3 månader', '6m': '6 månader', '12m': '12 månader' };
+const peText = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0pe`;
+const KORG_NAMN: Record<string, string> = Object.fromEntries((konstrKonfig?.korgar ?? []).map((k) => [k.id, k.namn]));
+// Besked om ett förslag i Tes-banken: förslaget (rubriken) och var det står – på tesens sida, annars under Att göra.
+const forslag = p.typ === 'forslag' && p.forslag ? (d.oversikt.data.forslag ?? []).find((f) => f.id === p.forslag) : undefined;
+const forslagHref = p.forslag ? (forslag?.tes ? `${url.tes(forslag.tes)}#${p.forslag.toLowerCase()}` : `/folj-upp/#${p.forslag.toLowerCase()}`) : undefined;
+const BESKED_KLASS: Record<string, string> = { godkant: 'tagg--ljus', andrat: 'tagg--ljus', avvisat: 'tagg--varning', angrat: '' };
+const konstrNamn = {
+  vardedrivare: new Map((konstrKonfig?.vardedrivare ?? []).map((x) => [x.id, x.namn])),
+  faktorer: new Map((konstrKonfig?.faktorer ?? []).map((x) => [x.id, x.namn])),
+};
+import { ROLL as BEV_ROLL, NIVA as BEV_NIVA } from '../lib/bevakningslista';
+
+// Globalfondens sparade simuleringar har ingen sida att öppnas på (Excel sedan 4 december 2026).
+const simulerad = await simuleras();
+---
+<article class:list={['dpost', `dpost--${p.typ}`, { 'dpost--kompakt': kompakt }]} id={post.id} data-typ={p.typ}>
+  <div class="dpost-huvud">
+    <span class={`dtyp dtyp--${p.typ}`}>{DAGBOK_TYP[p.typ]}</span>
+    <a class="dtid" href={url.dagbok(post.id)}>
+      {kortAr(p.datum)}{!annanDag && klockslag(p.skriven) && ` kl. ${klockslag(p.skriven)}`}
+    </a>
+    {
+      !utanBolag &&
+        p.typ !== 'markering' &&
+        p.bolag.map((b) =>
+          // En flik i anteckningsboken (src/lib/flikar.ts) leder till fliken, med namnet den sparades med.
+          arFlik(b) ? (
+            <a class="dbolag" href={`/anteckningar/?bolag=${b}`}>
+              {p.bolagsnamn?.[b] ?? fastNamn(b) ?? namnUrId(b)}
+            </a>
+          ) : harSida(b) ? (
+            <a class="dbolag" href={url.bolag(b)}>
+              {namn(b)}
+            </a>
+          ) : (
+            <span class="dbolag">{namn(b)}</span>
+          ),
+        )
+    }
+    {p.portfolj && <PortfoljMarke portfolj={p.portfolj} />}
+    {p.typ === 'beslut' && p.atgard && <span class="dvad">{[p.nyinvestering ? 'Nyinvestering' : null, p.atgard, p.storlek, p.kurs && `kurs ${p.kurs}`].filter(Boolean).join(' · ')}</span>}
+    {
+      p.typ === 'atgard' && p.punkt && (
+        <>
+          <PunktRef id={p.punkt} />
+          {p.val && <span class="tagg">{VAL[p.val]}</span>}
+        </>
+      )
+    }
+    {p.typ === 'uppfoljning' && p.bedomning && <span class={`tagg dbed dbed--${p.bedomning}`}>{BEDOMNING[p.bedomning]}</span>}
+    {p.typ === 'oversyn' && p.anledning && <span class="tagg">{ANLEDNING[p.anledning]}</span>}
+    {p.typ === 'malkurs' && p.metod && <span class="tagg">{MALKURS_METOD[p.metod] ?? p.metod}</span>}
+    {p.typ === 'bevakningslista' && p.borttagen && <span class="tagg tagg--varning">Borttagen</span>}
+    {p.typ === 'bevakningslista' && !p.borttagen && p.roll && <span class="tagg">{BEV_ROLL[p.roll as keyof typeof BEV_ROLL] ?? p.roll}</span>}
+    {p.typ === 'bevakningslista' && !p.borttagen && p.niva && <span class:list={['tagg', { 'tagg--massing': p.niva === 'noga' }]}>{BEV_NIVA[p.niva as keyof typeof BEV_NIVA] ?? p.niva}</span>}
+    {p.typ === 'pipeline' && p.steg && <span class:list={['tagg', { 'tagg--varning': p.steg === 'avfardad', 'tagg--ljus': p.steg === 'investerad', 'tagg--massing': p.steg === 'djup' }]}>{STEG[p.steg]}</span>}
+    {p.typ === 'pipeline' && p.prioritet && <span class="tagg">Prioritet {p.prioritet} – {PRIORITET[p.prioritet]}</span>}
+    {p.typ === 'pipeline' && p.dom && <span class="tagg tagg--massing">Dom: {DOM[p.dom].toLowerCase()}</span>}
+    {p.typ === 'veckoplan' && p.vecka && <a class="dvad" href={`/dagbok/vecka/${p.vecka}/`}>vecka {Number(p.vecka.split('-V')[1])}</a>}
+    {p.typ === 'oversyn' && p.tesen && <span class:list={['tagg', TESEN_KLASS[p.tesen]]}>Tesen: {TESEN[p.tesen].toLowerCase()}</span>}
+    {p.typ === 'bedomning' && <span class="dvad">övertygelse {p.overtygelse} · risk/reward {p.risk_reward}{p.korg && ` · ${KORG_NAMN[p.korg] ?? p.korg}`}</span>}
+    {
+      p.typ === 'dcf' && p.resultat && p.bas && (
+        <span class="dvad">
+          värde {kursText({ kurs: p.resultat.varde, valuta: p.bas.kursvaluta })} per aktie{p.malkurs && p.valuta && ` · målkurs ${kursText({ kurs: p.malkurs, valuta: p.valuta })}`} ·{' '}
+          <a href={`/dcf/${p.bolag[0]}/`}>DCF:n</a>
+        </span>
+      )
+    }
+    {
+      p.typ === 'forslag' && p.forslag && (
+        <>
+          <a class="punkt-id" href={forslagHref}>
+            {p.forslag}
+          </a>
+          {forslag && <span class="dvad">{forslag.titel}</span>}
+          {p.besked && <span class:list={['tagg', BESKED_KLASS[p.besked]]}>{p.besked === 'andrat' ? 'Ändrat – min lydelse' : BESKED[p.besked]}</span>}
+        </>
+      )
+    }
+    {
+      p.typ === 'sparring' && p.svar && (
+        <>
+          <a class="punkt-id" href={`/sparring/#${p.svar}`}>
+            {p.svar}
+          </a>
+          <span class:list={['tagg', p.besked === 'last' ? 'tagg--ljus' : '']}>{p.besked === 'last' ? 'Läst' : 'Oläst igen'}</span>
+        </>
+      )
+    }
+    {
+      p.typ === 'rapport' && p.rapport && (
+        <>
+          <a class="punkt-id" href={`/rapportlasning/${p.rapport}/`}>
+            {p.rapport}
+          </a>
+          <span class:list={['tagg', p.besked === 'last' ? 'tagg--ljus' : '']}>{p.besked === 'last' ? 'Läst' : 'Oläst igen'}</span>
+        </>
+      )
+    }
+    {
+      p.typ === 'simulering' && (
+        <span class="dvad">
+          {p.namn ?? 'Simulering'}
+          {p.vikter && ` · ${Object.keys(p.vikter).length} innehav`}
+          {p.sammanfattning && typeof p.sammanfattning.omsattning === 'number' && ` · omsättning ${String(p.sammanfattning.omsattning).replace('.', ',')} %`}
+          {simulerad(p.portfolj) && (
+            <>
+              {' · '}
+              <a href={`/portfoljsimulering/?portfolj=${encodeURIComponent(p.portfolj ?? '')}&scenario=${encodeURIComponent(post.id)}`}>öppna</a>
+            </>
+          )}
+        </span>
+      )
+    }
+    {
+      p.typ === 'markering' && p.sida && (
+        <a class="dvad" href={p.sida}>
+          {p.titel ?? p.sida}
+        </a>
+      )
+    }
+    {
+      p.typ === 'anteckning' && p.anteckning && (
+        <>
+          <a class="dvad" href={anteckningHref}>
+            {p.titel ?? 'Anteckningen'}
+          </a>
+          {p.borttagen ? (
+            <span class="tagg">Borttagen</span>
+          ) : (
+            <span class="tagg tagg--massing">{onepagerBolag ? (onepagerVersion?.meta.slag === 'revidering' ? 'One-pager, revidering' : 'One-pager, ny version') : egenAnalys ? 'Egen analys, omskriven' : (AN_SORT[p.sort ?? 'tanke'] ?? p.sort)}</span>
+          )}
+          {anteckningVersion > 1 && !p.borttagen && <span class="tagg">Version {anteckningVersion}</span>}
+          {p.prova && <span class="tagg">Pröva med Sparringpartnern</span>}
+        </>
+      )
+    }
+    {
+      p.typ === 'sparat' && (
+        <>
+          {p.borttagen ? (
+            <span class="tagg">Borttaget ur Sparat</span>
+          ) : (
+            <a class="dvad" href={`/sparat/#${p.sparat}`}>
+              {p.titel ?? p.sparat}
+            </a>
+          )}
+          {(p.skriva ?? p.manadsbrev) && !p.borttagen && <span class="tagg tagg--ljus">Att skriva om</span>}
+        </>
+      )
+    }
+    {
+      p.typ === 'text' && p.avser && (
+        <>
+          <a class="dvad" href={`/texter/${p.avser}/`}>
+            {p.titel ?? p.avser}
+          </a>
+          <span class:list={['tagg', p.besked === 'utkast' ? '' : 'tagg--ljus']}>{TEXT_BESKED[p.besked ?? ''] ?? p.besked}</span>
+          {p.slutlig && <span class="tagg">Den slutliga versionen</span>}
+        </>
+      )
+    }
+    {
+      p.typ === 'databank' && (
+        <>
+          <a class="dvad" href={p.besked === 'uppfoljd' ? '/analysdatabank/#nejen' : `/analysdatabank/${p.bolag[0]}/`}>
+            {p.besked === 'uppfoljd' ? 'Nejet' : 'Analysen'}
+          </a>
+          <span class:list={['tagg', { 'tagg--ljus': p.besked === 'godkand' }]}>{DATABANK_BESKED[p.besked ?? ''] ?? p.besked}</span>
+          {p.besked === 'godkand' && p.malkurs && <span class="dvad">riktkurs {p.malkurs.toLocaleString('sv-SE')} {p.valuta}{p.kop_hog && ` · köp upp till ${p.kop_hog.toLocaleString('sv-SE')}`}</span>}
+          {p.besked === 'uppfoljd' && p.horisont && <span class="dvad">efter {HORISONT_NAMN[p.horisont]}{typeof p.utfall === 'number' && ` · ${p.utfall > 0 ? '+' : ''}${p.utfall.toLocaleString('sv-SE')} %`}{p.bedomning && ` · ${DATABANK_BED[p.bedomning]}`}</span>}
+        </>
+      )
+    }
+    {annanDag && <span class="meta">skriven {kort(new Date(skrivenDag + 'T00:00:00Z'))} kl. {klockslag(p.skriven)}</span>}
+  </div>
+
+  {
+    avserBeslut && (
+      <p class="dref meta">
+        {p.typ === 'uppfoljning' ? 'Följer upp' : p.typ === 'komplettering' ? 'Kompletterar' : 'Motivering till'}{' '}
+        <a href={url.beslut(avserBeslut.id)}>
+          {avserBeslut.data.bolag} {avserBeslut.data.atgard.toLowerCase()} {kort(avserBeslut.data.datum)}
+        </a>{' '}
+        i Beslutsloggen
+        {p.typ === 'uppfoljning' && p.horisont && (
+          <>
+            {' '}
+            efter {HORISONT_NAMN[p.horisont]}
+            {typeof p.utfall === 'number' && (
+              <>
+                {' – '}
+                <span class={p.utfall > 0 ? 'utfall-ratt' : 'utfall-fel'}>
+                  {peText(p.utfall)} mot index
+                </span>
+              </>
+            )}
+          </>
+        )}
+      </p>
+    )
+  }
+  {
+    avser && (
+      <p class="dref meta">
+        {p.typ === 'uppfoljning' || p.typ === 'databank' ? 'Följer upp' : p.typ === 'avbock' ? (p.angrad ? 'Ångrat avbockning i' : 'Bockat av i') : 'Tillägg till'} <a href={url.dagbok(avser.id)}>{DAGBOK_TYP[avser.data.typ].toLowerCase()} {kort(avser.data.datum)}</a>
+        {avser.data.bolag.length > 0 && ` · ${avser.data.bolag.map(namn).join(', ')}`}
+        {p.typ === 'uppfoljning' && avser.data.forvantan && (
+          <>
+            {' '}
+            – förväntan: <span class="citat">{avser.data.forvantan}</span>
+          </>
+        )}
+      </p>
+    )
+  }
+  {
+    p.typ === 'atgard' && punkt?.citat && (
+      <p class="dref meta">
+        Punkten: <span class="citat">{punkt.citat}</span>
+      </p>
+    )
+  }
+  {
+    signal && (
+      <p class="dref meta">
+        Svar på signalen <a href={`/bevakning/#${signal.id}`}>{signal.data.rubrik}</a> ({signal.data.agent}, {kort(signal.data.datum)})
+      </p>
+    )
+  }
+
+  {
+    p.typ === 'anteckning' ? (
+      // En anteckning i dagboken: början av texten – hela står på anteckningens sida, i sin senaste version.
+      <p class="dpost-text">
+        {anteckningUtdrag}{' '}
+        {!p.borttagen && p.anteckning && <a href={anteckningHref}>{onepagerBolag ? 'Öppna one-pagern' : egenAnalys ? 'Läs analysen' : 'Läs anteckningen'}</a>}
+      </p>
+    ) : p.typ === 'markering' ? (
+      <ul class="dmk">
+        {p.markeringar.map((m) => (
+          <li class:list={['dmk-post', m.borttagen ? 'dmk-post--borttagen' : `dmk-post--${m.farg}`]}>
+            <span class="dmk-vad">{m.borttagen ? 'Borttagen' : MK_FARG[m.farg ?? 'gul']}{m.rubrik && ` · ${m.rubrik}`}</span>
+            {m.borttagen ? (
+              <span class="dmk-citat">”{kortCitat(m.citat)}”</span>
+            ) : (
+              <a class="dmk-citat" href={`${p.sida}#${m.id}`}>
+                ”{kortCitat(m.citat)}”
+              </a>
+            )}
+            {m.kommentar && <span class="dmk-kommentar">{m.kommentar}</span>}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div class="dpost-text" set:html={html} />
+    )
+  }
+
+  {
+    p.typ === 'beslut' && (p.forvantan || p.fel_om || p.da || p.overtygelse || p.risk_reward || p.malkurs || p.skal.length > 0 || p.premortem || p.varfor || p.trots || p.vardedrivare.length > 0) && (
+      <dl class="dfalt">
+        {p.varfor && (
+          <>
+            <dt>Varför nu</dt>
+            <dd>{VARFOR[p.varfor] ?? p.varfor}</dd>
+          </>
+        )}
+        {p.trots && (
+          <>
+            <dt>Trots {p.trots_mot.map((x) => TROTS[x] ?? x).join(' och ')}</dt>
+            <dd>{p.trots}</dd>
+          </>
+        )}
+        {p.vardedrivare.length > 0 && (
+          <>
+            <dt>Värdedrivare</dt>
+            <dd>{p.vardedrivare.map((v) => konstrNamn.vardedrivare.get(v) ?? v).join(', ')}</dd>
+          </>
+        )}
+        {p.malkurs && p.valuta && (
+          <>
+            <dt>Målkurs</dt>
+            <dd>
+              <span class="siffra">{kursText({ kurs: p.malkurs, valuta: p.valuta })}</span>
+              {forut && (
+                <span class="meta">
+                  {' '}
+                  {forut.valuta === p.valuta.toUpperCase() && forut.kurs === p.malkurs
+                    ? '(oförändrad)'
+                    : `(förut ${kursText(forut)}${forut.valuta === p.valuta.toUpperCase() ? `, ${p.malkurs > forut.kurs ? 'höjd' : 'sänkt'} ${procent(p.malkurs / forut.kurs - 1, 1, false)}` : ''})`}
+                </span>
+              )}
+            </dd>
+          </>
+        )}
+        {p.forvantan && (
+          <>
+            <dt>Det här ska hända</dt>
+            <dd>
+              {p.forvantan}
+              {p.forvantan_datum && (
+                <span class={forfallen ? 'forfallen' : 'meta'}>
+                  {' '}
+                  · senast {kortAr(p.forvantan_datum)}
+                </span>
+              )}
+            </dd>
+          </>
+        )}
+        {p.fel_om && (
+          <>
+            <dt>Jag har fel om</dt>
+            <dd>{p.fel_om}</dd>
+          </>
+        )}
+        {p.da && (
+          <>
+            <dt>Då</dt>
+            <dd>{p.da}</dd>
+          </>
+        )}
+        {p.overtygelse && (
+          <>
+            <dt>Övertygelse</dt>
+            <dd>{p.overtygelse} av 5</dd>
+          </>
+        )}
+        {p.risk_reward && (
+          <>
+            <dt>Risk/reward</dt>
+            <dd>{p.risk_reward} av 5</dd>
+          </>
+        )}
+        {p.skal.length > 0 && (
+          <>
+            <dt>Typ av skäl</dt>
+            <dd>{p.skal.map((s) => SKAL[s] ?? s).join(', ')}</dd>
+          </>
+        )}
+        {p.premortem && (
+          <>
+            <dt>Om det går dåligt</dt>
+            <dd>{p.premortem}</dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+  {
+    p.typ === 'tanke' && (p.markning.length > 0 || Object.keys(p.tes_effekt).length > 0 || p.tema) && (
+      <p class="dmarken">
+        {p.tema && <span class="tagg">{p.tema}</span>}
+        {p.markning.map((m) => (
+          <span class="tagg tagg--massing">{MARKNING[m]}</span>
+        ))}
+        {Object.entries(p.tes_effekt).map(([b, e]) => (
+          <span class="meta">
+            Tesen i {namn(b)}: {TES_EFFEKT[e]}
+          </span>
+        ))}
+      </p>
+    )
+  }
+  {
+    p.typ === 'bedomning' && (p.vardedrivare.length > 0 || p.faktorer.length > 0) && (
+      <dl class="dfalt">
+        {p.vardedrivare.length > 0 && (
+          <>
+            <dt>Värdedrivare</dt>
+            <dd>{p.vardedrivare.map((v) => konstrNamn.vardedrivare.get(v) ?? v).join(', ')}</dd>
+          </>
+        )}
+        {p.faktorer.length > 0 && (
+          <>
+            <dt>Faktorer</dt>
+            <dd>{p.faktorer.map((f) => konstrNamn.faktorer.get(f) ?? f).join(', ')}</dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+  {
+    p.typ === 'pipeline' && (p.tes || p.fraga || p.lutning || p.vaknar) && (
+      <dl class="dfalt">
+        {p.tes && (
+          <>
+            <dt>Tes – varför intressant</dt>
+            <dd>{p.tes}</dd>
+          </>
+        )}
+        {p.fraga && (
+          <>
+            <dt>Veckans fråga</dt>
+            <dd>{p.fraga}</dd>
+          </>
+        )}
+        {p.lutning && (
+          <>
+            <dt>Lutning</dt>
+            <dd>{p.lutning}</dd>
+          </>
+        )}
+        {p.vaknar && (
+          <>
+            <dt>Väcks om</dt>
+            <dd>{p.vaknar}</dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+  {
+    p.typ === 'atgard' && p.ny_troskel && (
+      <dl class="dfalt">
+        <dt>Ny tröskel</dt>
+        <dd>{p.ny_troskel}</dd>
+      </dl>
+    )
+  }
+  {
+    p.typ === 'oversyn' && (p.malkurs || forut || kursDa) && (
+      <dl class="dfalt">
+        <dt>Målkurs</dt>
+        <dd>
+          {p.malkurs && p.valuta ? (
+            <>
+              <span class="siffra">{kursText({ kurs: p.malkurs, valuta: p.valuta })}</span>
+              {forut && (
+                <span class="meta">
+                  {' '}
+                  (förut {kursText(forut)}
+                  {forut.valuta === p.valuta.toUpperCase() && forut.kurs !== p.malkurs && `, ${p.malkurs > forut.kurs ? 'höjd' : 'sänkt'} ${procent(p.malkurs / forut.kurs - 1, 1, false)}`})
+                </span>
+              )}
+            </>
+          ) : forut ? (
+            <>
+              oförändrad, <span class="siffra">{kursText(forut)}</span>
+            </>
+          ) : (
+            <span class="meta">ingen angiven</span>
+          )}
+        </dd>
+        {kursDa?.kurs && (
+          <>
+            <dt>Kursen då</dt>
+            <dd>
+              <span class="siffra">{kursText(kursDa.kurs)}</span> <span class="meta">(stängning {kort(kursDa.datum)})</span>
+            </dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+
+  {
+    p.typ === 'malkurs' && p.malkurs && p.valuta && (
+      <dl class="dfalt">
+        <dt>Målkurs</dt>
+        <dd>
+          <span class="siffra">{kursText({ kurs: p.malkurs, valuta: p.valuta })}</span>
+          {forut ? (
+            <span class="meta">
+              {' '}
+              (förut {kursText(forut)}
+              {forut.valuta === p.valuta.toUpperCase() && forut.kurs !== p.malkurs && `, ${p.malkurs > forut.kurs ? 'höjd' : 'sänkt'} ${procent(p.malkurs / forut.kurs - 1, 1, false)}`})
+            </span>
+          ) : (
+            <span class="meta"> (den första)</span>
+          )}
+        </dd>
+        {(p.malkurs_lag != null || p.malkurs_hog != null) && (
+          <>
+            <dt>Spann</dt>
+            <dd>{spannText({ lag: p.malkurs_lag ?? null, hog: p.malkurs_hog ?? null, valuta: p.valuta.toUpperCase() }).replace(/^spann /, '')}</dd>
+          </>
+        )}
+        {kursDa?.kurs && (
+          <>
+            <dt>Kursen då</dt>
+            <dd>
+              <span class="siffra">{kursText(kursDa.kurs)}</span> <span class="meta">(stängning {kort(kursDa.datum)}
+              {kursDa.kurs.valuta === p.valuta.toUpperCase() && `, ${procent(p.malkurs / kursDa.kurs.kurs - 1)} till målkursen`})</span>
+            </dd>
+          </>
+        )}
+      </dl>
+    )
+  }
+
+  {
+    omInlagget.length > 0 && (
+      <div class="dsignaler">
+        {omInlagget.map((s) => (
+          <div class="dsignal">
+            <p class="dsignal-huvud sans">
+              <a href={`/bevakning/#${s.id}`}>{agentNamn.get(s.data.agent) ?? s.data.agent}</a> · {kortAr(s.data.datum)}
+            </p>
+            <p class="dsignal-rubrik sans">{s.data.rubrik}</p>
+            {s.data.text && <Md as="p" class="dsignal-text" text={s.data.text} />}
+            {s.data.kalla && <Md as="p" class="dsignal-kalla meta" text={`Källa: ${s.data.kalla}`} />}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    sparringsvar.length > 0 && (
+      <div class="dsignaler">
+        {sparringsvar.map((s) => (
+          <div class="dsignal dsparring" id={`sparring-${s.id}`}>
+            <p class="dsignal-huvud sans">
+              <a href={svarUrl(s)}>Sparringpartnern</a> · {kortAr(s.datum)} · {SPARRING_SLAG[s.slag].toLowerCase()}{' '}
+              <span class:list={['tagg', SPARRING_TAGG[s.status]]}>{SPARRING_STATUS[s.status]}</span>
+            </p>
+            <p class="dsignal-rubrik sans">{s.rubrik}</p>
+            <p class="dsignal-text">
+              {s.text.length > 500 ? `${s.text.slice(0, 499).trimEnd()}…` : s.text} <a href={svarUrl(s)}>Hela svaret →</a>
+            </p>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    uppfoljningar.length > 0 && (
+      <p class="duppf sans">
+        {uppfoljningar.map((u) => (
+          <span>
+            <a href={url.dagbok(u.id)}>Uppföljd {kortAr(u.data.datum)}</a>
+            {u.data.bedomning && <span class={`tagg dbed dbed--${u.data.bedomning}`}>{BEDOMNING[u.data.bedomning]}</span>}
+          </span>
+        ))}
+      </p>
+    )
+  }
+
+  {
+    till.length > 0 && (
+      <div class="dtill">
+        {till.map((t) => (
+          <div class="dtill-post" id={t.id}>
+            <p class="meta">
+              {DAGBOK_TYP[t.data.typ]} {kortAr(t.data.datum)}
+              {t.data.bedomning && <span class={`tagg dbed dbed--${t.data.bedomning}`}>{BEDOMNING[t.data.bedomning]}</span>}
+            </p>
+            <div class="dpost-text" set:html={t.rendered?.html ?? ''} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    !kompakt && (
+      <p class="dknappar ej-utskrift">
+        {p.typ === 'beslut' && p.forvantan && !uppfoljd && (
+          <a class={forfallen ? 'dknapp dknapp--viktig' : 'dknapp'} href={url.skriv({ typ: 'uppfoljning', avser: post.id })}>
+            Följ upp
+          </a>
+        )}
+        {p.typ !== 'tillagg' && p.typ !== 'markering' && p.typ !== 'sparat' && p.typ !== 'text' && p.typ !== 'anteckning' && (
+          <a class="dknapp" href={url.skriv({ typ: 'tillagg', avser: post.id })}>
+            Tillägg
+          </a>
+        )}
+      </p>
+    )
+  }
+</article>
+
+<style>
+  .dmk {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+  .dmk-post {
+    display: grid;
+    gap: 2px;
+    padding: 6px 0 6px 12px;
+    border-left: 4px solid var(--line);
+    margin: 0 0 6px;
+  }
+  .dmk-post--gul {
+    border-left-color: #f5c518;
+  }
+  .dmk-post--gron {
+    border-left-color: #4aa762;
+  }
+  .dmk-post--rod {
+    border-left-color: #dc4a3a;
+  }
+  .dmk-post--borttagen .dmk-citat {
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  .dmk-vad {
+    font-family: var(--sans);
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .dmk-citat {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  a.dmk-citat:hover {
+    color: var(--gron);
+    text-decoration: underline;
+  }
+  .dmk-kommentar {
+    white-space: pre-wrap;
+    font-family: var(--sans);
+    font-size: 0.92rem;
+  }
+  .dpost {
+    padding: 16px 0 14px;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  .dpost:target {
+    background: linear-gradient(90deg, var(--massing) 0 3px, transparent 3px);
+    padding-left: 14px;
+  }
+  .dpost-huvud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+  }
+  .dtyp {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--massing-text);
+  }
+  .dtyp--beslut {
+    color: var(--gron);
+  }
+  .dtid {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .dtid:hover {
+    text-decoration: underline;
+  }
+  .dbolag {
+    font-weight: 600;
+    color: var(--gron);
+  }
+  .dvad {
+    color: var(--ink-2);
+  }
+  .dref .utfall-ratt {
+    color: var(--green);
+  }
+  .dref .utfall-fel {
+    color: var(--red);
+  }
+  .dref {
+    margin: 6px 0 0;
+  }
+  .dpost-text {
+    margin: 8px 0 0;
+    padding-left: 12px;
+    border-left: 2px solid var(--massing);
+    overflow-wrap: anywhere;
+  }
+  .dpost-text :global(p) {
+    margin: 0 0 0.6em;
+  }
+  .dpost-text :global(p:last-child) {
+    margin-bottom: 0;
+  }
+  .dpost-text :global(ul),
+  .dpost-text :global(ol) {
+    padding-left: 1.2em;
+    margin: 0 0 0.6em;
+  }
+  /* Bilder i inlägget – skärmdumpar och grafer inklistrade på skrivsidan. Ett klick förstorar (Base.astro). */
+  .dpost-text :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 4px 0;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: #ffffff;
+    cursor: zoom-in;
+  }
+  /* I listorna på bolagssidan och veckosidan: lägre, så att listan går att överblicka. */
+  .dpost--kompakt .dpost-text :global(img) {
+    max-height: 260px;
+    width: auto;
+  }
+  .dfalt {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 3px 12px;
+    margin: 10px 0 0;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+  }
+  .dfalt dt {
+    color: var(--ink-3);
+  }
+  .dfalt dd {
+    margin: 0;
+    color: var(--ink);
+  }
+  .forfallen {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .dmarken {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 10px 0 0;
+    font-family: var(--sans);
+  }
+  .dmarken .meta {
+    font-size: 0.84rem;
+  }
+  .dbed--ratt-ratt {
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .dbed--fel-fel {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .dbed--ratt-fel,
+  .dbed--fel-ratt {
+    border-color: var(--amber-fill);
+    color: var(--amber);
+  }
+  .duppf {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 10px 0 0;
+    font-size: 0.86rem;
+  }
+  .duppf .tagg {
+    margin-left: 6px;
+  }
+  .dtill {
+    margin: 10px 0 0 12px;
+    padding-left: 14px;
+    border-left: 1px dashed var(--line-strong);
+  }
+  .dtill-post {
+    margin: 8px 0 0;
+  }
+  .dtill-post .meta {
+    margin: 0 0 4px;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .dtill-post .dpost-text {
+    border-left-color: var(--line-strong);
+  }
+  .dknappar {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 0;
+  }
+  .dknapp {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    text-decoration: none;
+    color: var(--gron);
+    border: 1px solid rgba(31, 61, 49, 0.35);
+    border-radius: 999px;
+    padding: 2px 12px;
+  }
+  .dknapp:hover {
+    border-color: var(--gron);
+    color: var(--gron);
+  }
+  .dknapp--viktig {
+    background: var(--gron);
+    border-color: var(--gron);
+    color: var(--benvit);
+  }
+  .dknapp--viktig:hover {
+    color: var(--benvit);
+    background: var(--gron-mork);
+  }
+  .dpost--kompakt {
+    padding: 12px 0;
+  }
+  /* Agenternas signaler om inlägget: grå ruta, tydligt skild från mina ord. */
+  .dsignaler {
+    margin: 12px 0 0;
+  }
+  .dsignal {
+    background: var(--ground);
+    border-left: 3px solid var(--line-strong);
+    padding: 8px 12px;
+    margin: 0 0 6px;
+  }
+  .dsignal-huvud {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dsignal-huvud a {
+    color: var(--ink-3);
+  }
+  .dsignal-rubrik {
+    margin: 3px 0 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .dsignal :global(.dsignal-text) {
+    margin: 3px 0 0;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+  .dsignal :global(.dsignal-kalla) {
+    margin: 3px 0 0;
+    font-size: 0.8rem;
+  }
+  @media (max-width: 480px) {
+    .dfalt {
+      grid-template-columns: 1fr;
+    }
+    .dfalt dd {
+      margin-bottom: 4px;
+    }
+  }
+</style>

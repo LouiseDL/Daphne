@@ -1,0 +1,145 @@
+# Min checklista – egenskaperna mina röda och gröna markeringar sorteras under (sidan /checklista/, src/lib/checklista.ts).
+# Kategorierna är valda ur det jag faktiskt markerat (november 2026: ~280 röda och gröna markeringar i ett tjugotal bolag
+# och blocken Gillar · Gillar inte), inte ur en mall. Fälten i checklista/_om-checklistan.md.
+#
+# Matchningen är deterministisk och görs vid bygget mot markeringens citat, min kommentar och raderna i Gillar · Gillar
+# inte som pekar på markeringen. Sökorden jämförs utan skillnad på stora och små bokstäver och från ordets början:
+# "marginal" träffar "marginalen" men inte "bruttomarginal". Ett sökord som börjar med * träffar var som helst i ordet
+# ("*marginal" träffar också "bruttomarginal"). En markering kan höra till flera kategorier.
+# krafter: Porters krafter i Gillar · Gillar inte (rivalitet, nya, substitut, leverantorer, kunder, kapital, reglering)
+# som räknas som en träff; teman: hela temat i Gillar · Gillar inte (bransch, affarsmodell, ledning, balans, vardering).
+
+# Utfallet: ett köpbeslut räknas när markeringen gjordes före beslutet eller högst så många dagar efter (samma period).
+fonster_dagar: 45
+# Färre beslut än så på en sida (grönt eller rött) ger "för få beslut än" i stället för ett tal.
+min_beslut: 3
+# Horisonten för utfallet mot index: 1m, 3m, 6m, 12m eller nu (hittills) – samma räkning som Skicklighet.
+horisont: nu
+# En kategori står på checklistan när den markerats i minst så många bolag och minst så många gånger …
+min_bolag: 2
+min_markeringar: 4
+# … och andelen grönt är minst gillar (det jag konsekvent gillar) eller högst undviker (det jag konsekvent undviker).
+gillar: 0.6
+undviker: 0.35
+# Så många exempel per färg och kategori.
+exempel: 3
+
+kategorier:
+  - id: kapitalbindning
+    namn: Kapitalbindning
+    om: kapitallätt eller kapitaltung, capex och rörelsekapital
+    gillar_fraga: Binder bolaget lite kapital – eller är tyngden själva vallgraven?
+    undviker_fraga: Är verksamheten kapitaltung utan att det ger något försprång?
+    sokord: [kapitallätt, kapitaltung, kapitaltunga, kapitalintensi, kapitalkrävand, kapitalbindning, capex, rörelsekapital, investeringarna var, capital intensity, capital-light, asset-light, asset light, lower in capital]
+    krafter: [kapital]
+
+  - id: avkastning
+    namn: Avkastning på kapitalet
+    om: ROIC, ROE, den marginella avkastningen och återbetalningstiden
+    gillar_fraga: Ger kapitalet hög avkastning – också det som investeras nu?
+    undviker_fraga: Är avkastningen på det nya kapitalet obevisad?
+    sokord: [roic, roe, roi, irr, avkastning på, avkastningen på, avkastningskrav, avkastningsmått, marginell avkastning, inkrementell, imkrementell, '% avkastning', återinvester, break even, break-even, return on]
+
+  - id: kunder
+    namn: Kundkoncentration och kundmakt
+    om: få stora kunder, kundernas makt och kunder som finansieras av leverantören
+    gillar_fraga: Är kunderna många och utan makt över priset?
+    undviker_fraga: Är kunderna få och mäktiga?
+    sokord: [kundkoncentration, kundmakt, kundernas makt, kunder står för, kunder på, kunderna är få, få och mäktiga, koncentrerade, största kunden, xpu-kunder, slutkunder, en distributör, large customers, two customers, finansierade kunder, kunder som amazon själv finansierar, kunderna bygger, de kunderna bygger, fem bolag som finansierar, kunder byter, minskar sitt, någon annanstans, göra allt själv, ryktet]
+    krafter: [kunder]
+
+  - id: cyklikalitet
+    namn: Cyklikalitet och kapitalcykel
+    om: konjunkturen, nybyggnation mot underhåll, kapacitet som byggs ut och överkapacitet
+    gillar_fraga: Står efterfrågan stadigt genom konjunkturen, och byggs utbudet ut långsammare än efterfrågan?
+    undviker_fraga: Är bolaget cykliskt – eller bygger alla ut kapacitet samtidigt?
+    sokord: [cyklisk, cykliska, cyklikalitet, ocykliskt, konjunktur, cykeln, kapitalcykel, överkapacitet, utbudssidan, bygger kapacitet, bygger ut, alla bygger, '*kapacitet', nedgång, nybyggnation, byggmarknad, bostadsmarknad, bostäderna, housing market, demografi, oavsett konjunktur, stadig, stabiliteten, lugnt år, en paus, pausar, volymoberoende]
+
+  - id: prissattning
+    namn: Prissättningsmakt
+    om: att kunna höja priset, prispress och billigare alternativ
+    gillar_fraga: Kan bolaget höja priset utan att tappa kunder?
+    undviker_fraga: Pressas priset av kunderna eller en billigare konkurrent?
+    sokord: [höjer priserna, höjer priset, prissättningsmakt, pricing power, prispress, prisrabatt, pristillväxt, lägre pris, billigare konkurrent, kostnadsökningar, dyrare paket, klaga på avgifter, rationellt på pris, rationell]
+
+  - id: aterkommande
+    namn: Återkommande intäkter
+    om: prenumerationer, abonnemang, förnyelser och licenser
+    gillar_fraga: Är intäkterna återkommande?
+    undviker_fraga: Hänger intäkterna på förnyelser som kan utebli?
+    sokord: [återkommande, prenumeration, abonnemang, arr, recurring, subscription, förnyelse, förnyar, licenser, vcf-avtal, volymoberoende]
+
+  - id: skuld
+    namn: Skuld och balansräkning
+    om: nettoskuld och nettokassa, leasing, räntan, garantier och åtaganden
+    gillar_fraga: Är balansräkningen stark – låg skuld eller nettokassa?
+    undviker_fraga: Är skulden eller åtagandena utanför balansräkningen höga?
+    sokord: [nettoskuld, nettokassa, kassan, skuld, skulden, skulder, skuldsättning, skuldliknande, balansräkning, leasing, leasingskulder, räntekostnad, räntesäkra, räntan, räntor, terminslån, osäkrade lån, lån, garanti, garantier, garanterar, åtaganden, dolda åtaganden, tra, finansierad med skuld, lånade pengar, obligationer, net debt, leverage]
+    teman: [balans]
+
+  - id: ledning
+    namn: Ledning, ägare och incitament
+    om: insynshandeln, ledningens track record och uppriktighet, styrelsen och incitamenten
+    gillar_fraga: Köper ledningen aktier och levererar den mer än den lovar?
+    undviker_fraga: Säljer insynspersonerna – och belönar incitamenten storlek i stället för avkastning?
+    sokord: [insyn, insynsförsäljning, insynshandel, insiderköp, insider, ledningen, ny ledning, ledning som, vd, finanschef, styrelse, styrelsen, ordförande, incitament, bonus, skin in the game, aktieprogram, egna pengar, track record, trackrecord, erkänt misstag, erkända misstag, uppriktighet, konsekvens i strategin, personalomsättning, sålde aktier, sålde 300, köpt en aktie, dragningskraften, management]
+
+  - id: kapitalallokering
+    namn: Kapitalallokering och förvärv
+    om: förvärven och priset på dem, nedskrivningar, återköp och utdelning
+    gillar_fraga: Allokerar ledningen kapitalet väl – förvärv till rätt pris och återköp när aktien är billig?
+    undviker_fraga: Saknar förvärven avkastningskrav och facit?
+    sokord: [kapitalallokering, kapitalallokerare, kapitalslallokering, förvärv, förvärven, förvärvsmultiplar, förvärvshistoriken, uppköp, återköp, utdelning, nedskrivning, nedskrivningar, acquisition, buyback, köper bolag]
+
+  - id: vardering
+    namn: Värdering och asymmetri
+    om: multiplarna, rabatten eller premien, vad priset förutsätter och uppsidan mot nedsidan
+    gillar_fraga: Är priset lågt mot vinsten, historiken och jämförbara bolag?
+    undviker_fraga: Förutsätter priset för mycket?
+    sokord: [gånger vinsten, gånger nästa, gånger ebit, gånger konsensus, gånger det fria, x vinsten, p/e, ev/ebit, multipel, multiplar, multipeln, värdering, värderingen, värderad, värderas, högt värderat, fullt värderad, rabatt, rabatten, substansrabatt, premie mot, '% premie', historisk premie, billig, billigare halvan, billigaste, uppsidan, nedsidan, nedsidesfallet, asymmetri, asymmetrin, priset förutsätter, vad priset, kursen kräver, nav, bokfört värde, sotp, valuation, re-rate, multiple]
+    teman: [vardering]
+
+  - id: tillvaxt
+    namn: Tillväxt och medvind
+    om: den organiska tillväxten, efterfrågan, orderböckerna och medvinden i marknaden
+    gillar_fraga: Växer bolaget organiskt, med medvind i marknaden?
+    undviker_fraga: Står den organiska tillväxten still – eller är den köpt?
+    sokord: ['*tillväxt', växer, växte, vuxit, organisk, organiska, medvind, efterfrågan, orderbok, orderböcker, orderstock, orderingång, adresserbar, ökade, omsättning, premieintäkter, provisionsnettot, beläggning, reshoring, katalysator, net sales increased, growth]
+
+  - id: marginal
+    namn: Marginal och marginalrisk
+    om: brutto- och rörelsemarginalen, marginalens topp och vad som späder den
+    gillar_fraga: Håller marginalen – eller stiger den av egen kraft?
+    undviker_fraga: Är marginalen nära toppen eller på väg ned?
+    sokord: ['*marginal', margin, späds, lönsamhet, lönsamheten]
+
+  - id: konkurrens
+    namn: Konkurrens och vallgrav
+    om: inträdesbarriärerna, rivaliteten, marknadsandelarna, substituten och konkurrenterna som återkommer
+    gillar_fraga: Har bolaget en vallgrav – höga inträdesbarriärer och rationell konkurrens?
+    undviker_fraga: Tappar bolaget mark mot konkurrenter eller substitut?
+    sokord: [konkurren, inträdesbarriär, barriären, vallgrav, oligopol, oligopolistisk, rivalitet, marknadsandel, andelsförlust, tappa andel, tar resten, substitut, processled, ledarskap, ledande nod, en nod, differentiering, egna märken, andel av, andelen, extra makt, competitor, moat, intel, samsung, mediatek, ferguson, walmart]
+    krafter: [rivalitet, nya, substitut]
+
+  - id: reglering
+    namn: Reglering och politik
+    om: myndigheter, rättegångar, utredningar, bidrag och politiska risker
+    gillar_fraga: Står bolaget fritt från regleringsrisk och politik – eller gynnas det av den?
+    undviker_fraga: Hänger utfallet på en myndighet, en rättegång eller politiken?
+    sokord: [reglering, regleringsrisk, regulator, regulatory, ftc, monopolmål, rättegång, eu-utredning, utredningen, myndighet, taiwan, politik, politiken, demokraterna, lagstiftning, datacenterstopp, stoppa nya datacenter, delstaterna, clearingtvång, arpa, medicaid, medicare, mellansprsvalet, mellanårsvalet, val i europa, dominerande ställning, antitrust]
+    krafter: [reglering]
+
+  - id: redovisning
+    namn: Redovisning och kassaflöde
+    om: kassaflödet mot vinsten, justerade mått, engångsposter och det bolaget inte redovisar
+    gillar_fraga: Är kassaflödet större än vinsten, och redovisar bolaget öppet?
+    undviker_fraga: Döljer justerade mått, engångsposter eller tystnad något?
+    sokord: [kassaflöde, kassaflödet, justerade resultatmått, underliggande, statutär, statutärt, engångspost, engångsposterna, kassakonvertering, periodisering, redovisar inte, redovisas inte, rapporterar inte, inte redovisat, besvaras, livslängd, livslängder, useful life, nyckeltal, inte offentlig]
+
+  - id: insatspriser
+    namn: Insatspriser och leverantörer
+    om: råvaror som PVC, stål och minne, leverantörernas makt och utrustningen
+    gillar_fraga: Kan bolaget föra vidare stigande insatspriser – eller tjänar det på dem?
+    undviker_fraga: Hänger resultatet på ett råvarupris eller en leverantör?
+    sokord: [pvc, pvc-priset, stål, stålet, råvar, insatspris, inköpt, inköpta, leverantör, leverantörer, leverantörernas, minne, minnet, plaströr, rörpriset, rörpriserna, producentpriset, oljepriset, deflation, tillverkarnas, utrustningen, equipment]
+    krafter: [leverantorer]

@@ -1,0 +1,148 @@
+---
+// Veckovyn: en vecka i dagboken i mallens ordning – veckoplanen, analyslistans ändringar, affärerna,
+// översyner och svar på punkter, tankar och uppföljningar. Söndagens läsning, utan att skriva veckan som ett dokument.
+// På bred skärm står veckoplanen och veckan i siffror (länkar till avsnitten) i en spalt till höger som följer med när
+// man rullar; inläggen i lässpalten, och avsnitten utan inlägg samlade på en rad. På mobilen planen först.
+import Base from '../../../layouts/Base.astro';
+import DagbokPost from '../../../components/DagbokPost.astro';
+import Veckoplan from '../../../components/Veckoplan.astro';
+import { data, url, kort, lang, plusDagar, veckansMandag, veckoId, isoVecka, idag, dagStart } from '../../../lib/data';
+import { veckoplan, veckansInlagg, dennaVecka } from '../../../lib/analyslista';
+
+export async function getStaticPaths() {
+  // Varje vecka med inlägg, plus innevarande vecka och nästa (planen sätts på måndagen).
+  const d = await data();
+  const veckor = new Set<string>(d.dagbok.map((p) => dennaVecka(dagStart(p.data.datum))));
+  const nu = idag();
+  veckor.add(dennaVecka(nu));
+  veckor.add(dennaVecka(plusDagar(nu, 7)));
+  veckor.add(dennaVecka(plusDagar(nu, -7)));
+  return [...veckor].map((vecka) => ({ params: { vecka } }));
+}
+const { vecka } = Astro.params;
+const nr = Number(vecka!.split('-V')[1]);
+const mandag = veckansMandag(vecka!);
+const sondag = plusDagar(mandag, 6);
+const plan = await veckoplan(vecka!);
+const inlagg = (await veckansInlagg(vecka!)).filter((p) => !['veckoplan', 'avbock'].includes(p.data.typ));
+const av = (typ: string[]) => inlagg.filter((p) => typ.includes(p.data.typ));
+const grupper = [
+  { id: 'analyslistan', rubrik: 'Analyslistan', typ: ['pipeline'] },
+  { id: 'affarer', rubrik: 'Affärer och motiveringar', typ: ['beslut'] },
+  { id: 'oversyner', rubrik: 'Översyner, målkurser och svar på punkter', typ: ['oversyn', 'malkurs', 'atgard'] },
+  { id: 'tankar', rubrik: 'Nyheter och tankar', typ: ['tanke'] },
+  { id: 'uppfoljningar', rubrik: 'Uppföljningar och tillägg', typ: ['uppfoljning', 'tillagg'] },
+  { id: 'markeringar', rubrik: 'Markeringar', typ: ['markering'] },
+  { id: 'sparat', rubrik: 'Sparat', typ: ['sparat'] },
+].map((g) => ({ ...g, lista: av(g.typ) }));
+const medInlagg = grupper.filter((g) => g.lista.length > 0);
+const utan = grupper.filter((g) => g.lista.length === 0);
+const { ar: arNu, vecka: vNu } = isoVecka(idag());
+const forra = (() => {
+  const m = plusDagar(mandag, -7);
+  const { ar, vecka: v } = isoVecka(m);
+  return veckoId(ar, v);
+})();
+const nasta = (() => {
+  const m = plusDagar(mandag, 7);
+  const { ar, vecka: v } = isoVecka(m);
+  return veckoId(ar, v);
+})();
+const arNuvarande = veckoId(arNu, vNu) === vecka;
+const brev = (await data()).veckor.find((v) => v.data.vecka === vecka);
+---
+<Base titel={`Vecka ${nr}`} aktiv="vecka" bred innehall={false}>
+  <p class="sans tillbaka"><a href="/dagbok/">Dagbok</a> · <a href={`/dagbok/vecka/${forra}/`}>← vecka {Number(forra.split('-V')[1])}</a> · <a href={`/dagbok/vecka/${nasta}/`}>vecka {Number(nasta.split('-V')[1])} →</a></p>
+  <h1>Vecka {nr}{arNuvarande && <span class="meta"> – den här veckan</span>}</h1>
+  <p class="meta">
+    {kort(mandag)}–{lang(sondag)}. {inlagg.length} {inlagg.length === 1 ? 'inlägg' : 'inlägg'} i dagboken.
+    {brev && (
+      <>
+        {' '}
+        <a href={url.vecka(brev.id)}>Veckobrevet</a>.
+      </>
+    )}
+  </p>
+
+  <div class="spalter">
+    <aside class="spalter-sida spalter-sida--klistrad" aria-label="Veckoplanen och veckan">
+      <section class="sektion" id="veckoplan">
+        <div class="sektion-huvud">
+          <h2>Veckoplan</h2>
+          {plan && <span class="antal">{[...plan.mal, ...plan.gora].filter((x) => x.klar).length} av {plan.mal.length + plan.gora.length} klara</span>}
+        </div>
+        <Veckoplan plan={plan} vecka={vecka!} />
+      </section>
+      <section class="sektion">
+        <h2>I veckan</h2>
+        <ul class="vk-lista sans">
+          {grupper.map((g) => (
+            <li class:list={{ tom: g.lista.length === 0 }}>
+              {g.lista.length > 0 ? <a href={`#${g.id}`}>{g.rubrik}</a> : <span>{g.rubrik}</span>}
+              <span class="vk-antal">{g.lista.length || '–'}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </aside>
+
+    <div class="spalter-huvud">
+      {medInlagg.length === 0 && <p class="meta">Inget i dagboken den här veckan ännu.</p>}
+      {medInlagg.map((g) => (
+        <section class="sektion" id={g.id}>
+          <div class="sektion-huvud">
+            <h2>{g.rubrik}</h2>
+            <span class="antal">{g.lista.length}</span>
+          </div>
+          {g.lista.map((p) => (
+            <DagbokPost post={p} kompakt />
+          ))}
+        </section>
+      ))}
+      {medInlagg.length > 0 && utan.length > 0 && (
+        <p class="meta vk-utan">Inget i veckan: {utan.map((g) => g.rubrik.toLowerCase()).join(', ')}.</p>
+      )}
+    </div>
+  </div>
+</Base>
+
+<style>
+  .tillbaka {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  h1 .meta {
+    font-size: 1rem;
+    font-family: var(--sans);
+  }
+  .vk-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+  .vk-lista li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .vk-lista li.tom {
+    color: var(--ink-3);
+  }
+  .vk-lista a {
+    text-decoration: none;
+  }
+  .vk-lista a:hover {
+    text-decoration: underline;
+  }
+  .vk-antal {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+  }
+  .vk-utan {
+    margin-top: 2rem;
+  }
+</style>
