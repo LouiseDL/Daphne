@@ -4,15 +4,55 @@
 # rapportdagar i januari–mars 2027 är uppskattade ur förra årets dag (6 december 2026) och bekräftas av agenten
 # Rapportkalendern när bolagen meddelar dem. Rader tas aldrig bort; ett flyttat datum ändras på raden.
 rapporter:
+  - bolag: waste-management
+    datum: 2026-10-27
+    rapport: 'Q3 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: alphabet
+    datum: 2026-10-28
+    rapport: 'Q3 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: amphenol
+    datum: 2026-10-28
+    rapport: 'Q3 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: eli-lilly
+    datum: 2026-10-29
+    rapport: 'Q3 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: arista
+    datum: 2026-11-03
+    rapport: 'Q3 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: emerson
+    datum: 2026-11-04
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: mckesson
+    datum: 2026-11-04
+    rapport: 'Q2 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: analog-devices
+    datum: 2026-11-24
+    rapport: 'Q4 2026'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
   - bolag: broadcom
     datum: 2026-12-09
-    rapport: Q4 2026
+    rapport: 'Q4 2026'
     kalla: 'Broadcom, pressmeddelande 9 november 2026 (efter stängning i USA)'
     call_tid: '23.00'
     call_kalla: 'Broadcom: samtal 14.00 Pacific Time'
   - bolag: costco
     datum: 2026-12-10
-    rapport: Q1 2027
+    rapport: 'Q1 2027'
     kalla: 'Costcos IR-sida: Q1 2027 Earnings Call 10 december 2026 (efter stängning i USA)'
     call_tid: '23.00'
     call_kalla: 'Costcos IR-sida: samtal 14.00 Pacific Time'
@@ -149,6 +189,16 @@ rapporter:
     rapport: 'Q4 2027 (räkenskapsår till januari)'
     bekraftad: false
     kalla: 'Börsdata (rapportkalender, preliminärt), via Erics sajt 2026-12-04'
+  - bolag: broadcom
+    datum: 2027-03-04
+    rapport: 'Q1 2027'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: costco
+    datum: 2027-03-05
+    rapport: 'Q2 2027'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
   - bolag: tencent
     datum: 2027-03-17
     rapport: 'Helår 2026'

@@ -24,10 +24,29 @@
 
 portfoljer: [fond1, fond2, fond3]
 index: [OMXSPI]
-instrument: {}
-index_instrument: {}
-dcf: {}
-bevakningslista: {}
-yahoo_komplement: {}
-analyslista: {}
-ideer: {}
+instrument:
+  alphabet: {insId: 10154, namn: 'Alphabet Inc', ticker: 'GOOGL', yahoo: 'GOOGL', valuta: 'USD', global: true}
+  amphenol: {insId: 12520, namn: 'Amphenol Corp', ticker: 'APH', yahoo: 'APH', valuta: 'USD', global: true}
+  analog-devices: {insId: 10196, namn: 'Analog Devices Inc', ticker: 'ADI', yahoo: 'ADI', valuta: 'USD', global: true}
+  arista: {insId: 12559, namn: 'Arista Networks Inc', ticker: 'ANET', yahoo: 'ANET', valuta: 'USD', global: true}
+  broadcom: {insId: 10390, namn: 'Broadcom Inc', ticker: 'AVGO', yahoo: 'AVGO', valuta: 'USD', global: true}
+  costco: {insId: 10625, namn: 'Costco Wholesale Corp', ticker: 'COST', yahoo: 'COST', valuta: 'USD', global: true}
+  eli-lilly: {insId: 12973, namn: 'Eli Lilly & Co', ticker: 'LLY', yahoo: 'LLY', valuta: 'USD', global: true}
+  emerson: {insId: 12982, namn: 'Emerson Electric Co', ticker: 'EMR', yahoo: 'EMR', valuta: 'USD', global: true}
+  jpmorgan: {insId: 13334, namn: 'JPMorgan Chase & Co', ticker: 'JPM', yahoo: 'JPM', valuta: 'USD', global: true}
+  mckesson: {insId: 13467, namn: 'McKesson Corp', ticker: 'MCK', yahoo: 'MCK', valuta: 'USD', global: true}
+  prologis: {insId: 13725, namn: 'Prologis Inc', ticker: 'PLD', yahoo: 'PLD', valuta: 'USD', global: true}
+  tsmc: {insId: 22829, namn: 'Taiwan Semiconductor', ticker: 'TSM', yahoo: 'TSM', valuta: 'USD', global: true}
+  waste-management: {insId: 14104, namn: 'Waste Management Inc', ticker: 'WM', yahoo: 'WM', valuta: 'USD', global: true}
+index_instrument:
+  OMXSPI: {insId: 638, namn: 'OMX Stockholm PI'}
+bevakningslista:
+  hsbc: {insId: 17157, namn: 'HSBC Holdings PLC', ticker: 'HSBA', yahoo: 'HSBA.L', valuta: 'GBP', global: true, sokt: 'HSBA.L'}
+  meta: {insId: 10845, namn: 'Meta Platforms Inc', ticker: 'META', yahoo: 'META', valuta: 'USD', global: true, sokt: 'META'}
+  roche: {saknas: 'ROG.SW', namn: 'Roche'}
+  samsung-electronics: {saknas: '005930.KS', namn: 'Samsung Electronics'}
+  shell: {insId: 37957, namn: 'Shell PLC', ticker: 'SHEL', yahoo: 'SHEL.L', valuta: 'GBP', global: true, sokt: 'SHEL.L'}
+  sk-hynix: {saknas: '000660.KS', namn: 'SK Hynix'}
+  tencent: {saknas: '0700.HK', namn: 'Tencent'}
+  tesla: {insId: 12158, namn: 'Tesla Inc', ticker: 'TSLA', yahoo: 'TSLA', valuta: 'USD', global: true, sokt: 'TSLA'}
+  visa: {insId: 14161, namn: 'Visa Inc', ticker: 'V', yahoo: 'V', valuta: 'USD', global: true, sokt: 'V'}

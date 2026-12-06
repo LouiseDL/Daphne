@@ -1,0 +1,47 @@
+# Stängningskurser 2026-12-03. Kursjobbet skriver innehavens kurser och OMXSPI ur Börsdata och valutorna ur
+# ECB; morgonbriefen fyller i det Börsdata saknar (se prompter/morgonbrief.md). Kurser i lokal valuta: ett tal
+# betyder kronor, annars {kurs, valuta}. GBX = pence.
+
+datum: 2026-12-03
+kalla: 'Yahoo Finance (gratis, scripts/kurser_gratis.py, 2026-12-06): 23 poster; MSCI ACWI USD = ETF:en ACWI som närmevärde. ECB: valutorna 2026-12-03.'
+valutor: # kronor per enhet (ECB:s referenskurser)
+  EUR: 11.2225
+  USD: 10.3653
+  GBP: 13.4562
+  CHF: 12.2156
+  CAD: 7.26893
+  JPY: 0.064642
+  DKK: 1.50168
+  NOK: 1.05109
+  HKD: 1.3233
+  KRW: 0.00784357
+  AUD: 6.85846
+  BRL: 1.84344
+  INR: 0.111486
+  SGD: 8.01207
+  CNY: 1.55665
+index: # samma namn som index i portföljfilerna
+  MSCI ACWI USD: 153.35
+kurser:
+  alphabet: {kurs: 291.71, valuta: USD}
+  amazon: {kurs: 258.78, valuta: USD}
+  amphenol: {kurs: 82.08, valuta: USD}
+  analog-devices: {kurs: 365.89, valuta: USD}
+  apple: {kurs: 346.85, valuta: USD}
+  arista: {kurs: 201.15, valuta: USD}
+  asml: {kurs: 1263.8, valuta: EUR}
+  broadcom: {kurs: 344.08, valuta: USD}
+  costco: {kurs: 1095.26, valuta: USD}
+  eli-lilly: {kurs: 1390.95, valuta: USD}
+  emerson: {kurs: 169.5, valuta: USD}
+  iberdrola: {kurs: 23.71, valuta: EUR}
+  jpmorgan: {kurs: 320.91, valuta: USD}
+  mckesson: {kurs: 1054.86, valuta: USD}
+  microsoft: {kurs: 467.11, valuta: USD}
+  national-grid: {kurs: 1267.5, valuta: GBX}
+  nvidia: {kurs: 150.57, valuta: USD}
+  prologis: {kurs: 127.94, valuta: USD}
+  sompo: {kurs: 7238, valuta: JPY}
+  tsmc: {kurs: 376.05, valuta: USD}
+  waste-connections: {kurs: 178.03, valuta: USD}
+  waste-management: {kurs: 242.12, valuta: USD}

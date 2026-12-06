@@ -1,1 +1,227 @@
-bolag: {}
+# Rapporterade nyckeltal för innehaven ur Börsdatas rapportdata – alltid BAKÅTBLICKANDE: rullande tolv månader (r12) och
+# de senaste åtta kvartalen, räknade av kursjobbet ur rapporterna och senaste stängningskursen i kurser/ (varderingen).
+# Inga estimat eller prognoser här. Belopp i miljoner i rapportvalutan; p_e, ev_ebit m.fl. på R12. Skrivs om av kursjobbet –
+# ändra inte för hand. Sajten visar dem på bolagssidan under "Nyckeltal – rapporterat".
+datum: '2026-12-06'
+bolag:
+  alphabet:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 285.39, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 471098.0, omsattning_tillvaxt: 22.2, ebit: 156976.0, ebit_marginal: 33.3, vinst: 235694.0, eps: 19.36, eps_tillvaxt: 89.2, eget_kapital: 677549.0, nettoskuld: -123181.0, kassaflode_lopande: 179551.0,
+      utdelning_per_aktie: 0.83}
+    varderingen: {borsvarde: 3466133, p_e: 14.74, p_s: 7.36, p_b: 5.12, ev_ebit: 21.3, roe: 44.3, nettoskuld_ebit: -0.8, direktavkastning: 0.3, kassaflodesavkastning: 5.2}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 127577.0, tillvaxt: 24.7, ebit: 40576.0, ebit_marginal: 31.8, eps: 2.14}
+    - {kvartal: Q2 2026, omsattning: 119796.0, tillvaxt: 24.2, ebit: 40770.0, ebit_marginal: 34, eps: 9.23}
+    - {kvartal: Q1 2026, omsattning: 109896.0, tillvaxt: 21.8, ebit: 39696.0, ebit_marginal: 36.1, eps: 5.17}
+    - {kvartal: Q4 2025, omsattning: 113829.0, tillvaxt: 18, ebit: 35934.0, ebit_marginal: 31.6, eps: 2.85}
+    - {kvartal: Q3 2025, omsattning: 102346.0, tillvaxt: 15.9, ebit: 31228.0, ebit_marginal: 30.5, eps: 2.89}
+    - {kvartal: Q2 2025, omsattning: 96428.0, tillvaxt: 13.8, ebit: 31271.0, ebit_marginal: 32.4, eps: 2.33}
+    - {kvartal: Q1 2025, omsattning: 90234.0, tillvaxt: 12, ebit: 30606.0, ebit_marginal: 33.9, eps: 2.84}
+    - {kvartal: Q4 2024, omsattning: 96469.0, tillvaxt: 11.8, ebit: 30972.0, ebit_marginal: 32.1, eps: 2.17}
+  amphenol:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 79.33, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 33046.9, omsattning_tillvaxt: 57.6, ebit: 9363.2, ebit_marginal: 28.3, vinst: 5932.0, eps: 2.415, eps_tillvaxt: 54.3, eget_kapital: 17271.5, nettoskuld: 12569.4, kassaflode_lopande: 6479.4,
+      utdelning_per_aktie: 0.3725}
+    varderingen: {borsvarde: 195106, p_e: 32.85, p_s: 5.9, p_b: 11.3, ev_ebit: 22.2, roe: 39.7, nettoskuld_ebit: 1.3, direktavkastning: 0.5, kassaflodesavkastning: 3.3}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 10229.7, tillvaxt: 65.1, ebit: 3036.3, ebit_marginal: 29.7, eps: 0.82}
+    - {kvartal: Q2 2026, omsattning: 8758.1, tillvaxt: 55, ebit: 2608.1, ebit_marginal: 29.8, eps: 0.72}
+    - {kvartal: Q1 2026, omsattning: 7620.1, tillvaxt: 58.4, ebit: 1948.7, ebit_marginal: 25.6, eps: 0.38}
+    - {kvartal: Q4 2025, omsattning: 6439.0, tillvaxt: 49.1, ebit: 1770.1, ebit_marginal: 27.5, eps: 0.495}
+    - {kvartal: Q3 2025, omsattning: 6194.4, tillvaxt: 53.4, ebit: 1702.3, ebit_marginal: 27.5, eps: 0.51}
+    - {kvartal: Q2 2025, omsattning: 5650.3, tillvaxt: 56.5, ebit: 1430.8, ebit_marginal: 25.3, eps: 0.45}
+    - {kvartal: Q1 2025, omsattning: 4811.0, tillvaxt: 47.7, ebit: 1068.8, ebit_marginal: 22.2, eps: 0.305}
+    - {kvartal: Q4 2024, omsattning: 4317.8, tillvaxt: 29.8, ebit: 965.7, ebit_marginal: 22.4, eps: 0.305}
+  analog-devices:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q4 2026
+    kurs: {kurs: 350.09, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 15179.047, omsattning_tillvaxt: 37.7, ebit: 5881.955, ebit_marginal: 38.8, vinst: 4997.425, eps: 10.27, eps_tillvaxt: 123.7, eget_kapital: 33908.669, nettoskuld: 6301.228, kassaflode_lopande: 6185.545,
+      utdelning_per_aktie: 4.29}
+    varderingen: {borsvarde: 170324, p_e: 34.09, p_s: 11.22, p_b: 5.02, ev_ebit: 30, roe: 14.8, nettoskuld_ebit: 1.1, direktavkastning: 1.2, kassaflodesavkastning: 3.6}
+    kvartal:
+    - {kvartal: Q4 2026, omsattning: 4373.42, tillvaxt: 42.2, ebit: 1868.514, ebit_marginal: 42.7, eps: 3.4}
+    - {kvartal: Q3 2026, omsattning: 4021.899, tillvaxt: 39.6, ebit: 1588.753, ebit_marginal: 39.5, eps: 2.76}
+    - {kvartal: Q2 2026, omsattning: 3623.465, tillvaxt: 37.2, ebit: 1379.68, ebit_marginal: 38.1, eps: 2.41}
+    - {kvartal: Q1 2026, omsattning: 3160.263, tillvaxt: 30.4, ebit: 1045.008, ebit_marginal: 33.1, eps: 1.7}
+    - {kvartal: Q4 2025, omsattning: 3076.117, tillvaxt: 25.9, ebit: 945.211, ebit_marginal: 30.7, eps: 1.6}
+    - {kvartal: Q3 2025, omsattning: 2880.348, tillvaxt: 24.6, ebit: 822.376, ebit_marginal: 28.6, eps: 1.05}
+    - {kvartal: Q2 2025, omsattning: 2640.068, tillvaxt: 22.3, ebit: 679.689, ebit_marginal: 25.7, eps: 1.15}
+    - {kvartal: Q1 2025, omsattning: 2423.174, tillvaxt: -3.6, ebit: 555.2, ebit_marginal: 22.9, eps: 0.79}
+  arista:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 196.05, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 11890.1, omsattning_tillvaxt: 40.7, ebit: 5211.1, ebit_marginal: 43.8, vinst: 4752.0, eps: 3.77, eps_tillvaxt: 41.2, eget_kapital: 16446.7, nettoskuld: -14359.0, kassaflode_lopande: 5239.3,
+      utdelning_per_aktie: 0.0}
+    varderingen: {borsvarde: 246910, p_e: 52, p_s: 20.77, p_b: 15.01, ev_ebit: 44.6, roe: 33.5, nettoskuld_ebit: -2.8, direktavkastning: 0, kassaflodesavkastning: 2.1}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 3657.6, tillvaxt: 58.5, ebit: 1642.4, ebit_marginal: 44.9, eps: 1.24}
+    - {kvartal: Q2 2026, omsattning: 3035.7, tillvaxt: 37.7, ebit: 1378.0, ebit_marginal: 45.4, eps: 0.96}
+    - {kvartal: Q1 2026, omsattning: 2709.0, tillvaxt: 35.1, ebit: 1157.8, ebit_marginal: 42.7, eps: 0.81}
+    - {kvartal: Q4 2025, omsattning: 2487.8, tillvaxt: 28.9, ebit: 1032.9, ebit_marginal: 41.5, eps: 0.76}
+    - {kvartal: Q3 2025, omsattning: 2308.3, tillvaxt: 27.5, ebit: 978.2, ebit_marginal: 42.4, eps: 0.68}
+    - {kvartal: Q2 2025, omsattning: 2204.8, tillvaxt: 30.4, ebit: 986.2, ebit_marginal: 44.7, eps: 0.71}
+    - {kvartal: Q1 2025, omsattning: 2004.8, tillvaxt: 27.6, ebit: 858.8, ebit_marginal: 42.8, eps: 0.65}
+    - {kvartal: Q4 2024, omsattning: 1930.4, tillvaxt: 25.3, ebit: 799.6, ebit_marginal: 41.4, eps: 0.64}
+  broadcom:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 317.18, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 89104.0, omsattning_tillvaxt: 48.7, ebit: 43237.0, ebit_marginal: 48.5, vinst: 38265.0, eps: 8.06, eps_tillvaxt: 102, eget_kapital: 99690.0, nettoskuld: 35444.0, kassaflode_lopande: 40653.0,
+      utdelning_per_aktie: 2.36}
+    varderingen: {borsvarde: 1505733, p_e: 39.35, p_s: 16.9, p_b: 15.1, ev_ebit: 35.6, roe: 44.2, nettoskuld_ebit: 0.8, direktavkastning: 0.7, kassaflodesavkastning: 2.7}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 29591.0, tillvaxt: 85.5, ebit: 16058.0, ebit_marginal: 54.3, eps: 2.75}
+    - {kvartal: Q2 2026, omsattning: 22187.0, tillvaxt: 47.9, ebit: 10859.0, ebit_marginal: 48.9, eps: 1.96}
+    - {kvartal: Q1 2026, omsattning: 19311.0, tillvaxt: 29.5, ebit: 8666.0, ebit_marginal: 44.9, eps: 1.55}
+    - {kvartal: Q4 2025, omsattning: 18015.0, tillvaxt: 28.2, ebit: 7654.0, ebit_marginal: 42.5, eps: 1.8}
+    - {kvartal: Q3 2025, omsattning: 15952.0, tillvaxt: 22, ebit: 6074.0, ebit_marginal: 38.1, eps: 0.88}
+    - {kvartal: Q2 2025, omsattning: 15004.0, tillvaxt: 20.2, ebit: 5915.0, ebit_marginal: 39.4, eps: 1.05}
+    - {kvartal: Q1 2025, omsattning: 14916.0, tillvaxt: 24.7, ebit: 6432.0, ebit_marginal: 43.1, eps: 1.17}
+    - {kvartal: Q4 2024, omsattning: 14054.0, tillvaxt: 51.2, ebit: 4945.0, ebit_marginal: 35.2, eps: 0.89}
+  costco:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q4 2026
+    kurs: {kurs: 1105.04, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 303154.0, omsattning_tillvaxt: 10.1, ebit: 11685.0, ebit_marginal: 3.9, vinst: 9226.0, eps: 20.78, eps_tillvaxt: 13.9, eget_kapital: 35803.0, nettoskuld: -12725.0, kassaflode_lopande: 15817.0,
+      utdelning_per_aktie: 5.54}
+    varderingen: {borsvarde: 490586, p_e: 53.18, p_s: 1.62, p_b: 13.7, ev_ebit: 40.9, roe: 28.4, nettoskuld_ebit: -1.1, direktavkastning: 0.5, kassaflodesavkastning: 3.2}
+    kvartal:
+    - {kvartal: Q4 2026, omsattning: 95723.0, tillvaxt: 11.1, ebit: 3801.0, ebit_marginal: 4, eps: 6.75}
+    - {kvartal: Q3 2026, omsattning: 70527.0, tillvaxt: 11.6, ebit: 2815.0, ebit_marginal: 4, eps: 4.94}
+    - {kvartal: Q2 2026, omsattning: 69597.0, tillvaxt: 9.2, ebit: 2606.0, ebit_marginal: 3.7, eps: 4.58}
+    - {kvartal: Q1 2026, omsattning: 67307.0, tillvaxt: 8.3, ebit: 2463.0, ebit_marginal: 3.7, eps: 4.51}
+    - {kvartal: Q4 2025, omsattning: 86156.0, tillvaxt: 8.1, ebit: 3341.0, ebit_marginal: 3.9, eps: 5.88}
+    - {kvartal: Q3 2025, omsattning: 63205.0, tillvaxt: 8, ebit: 2530.0, ebit_marginal: 4, eps: 4.29}
+    - {kvartal: Q2 2025, omsattning: 63723.0, tillvaxt: 9, ebit: 2316.0, ebit_marginal: 3.6, eps: 4.03}
+    - {kvartal: Q1 2025, omsattning: 62151.0, tillvaxt: 7.5, ebit: 2196.0, ebit_marginal: 3.5, eps: 4.05}
+  eli-lilly:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 1424.07, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 86462.0, omsattning_tillvaxt: 45.5, ebit: 44315.0, ebit_marginal: 51.3, vinst: 27580.0, eps: 30.85, eps_tillvaxt: 50.5, eget_kapital: 40271.0, nettoskuld: 44618.0, kassaflode_lopande: 30645.0,
+      utdelning_per_aktie: 6.0}
+    varderingen: {borsvarde: 1272585, p_e: 46.16, p_s: 14.72, p_b: 31.6, ev_ebit: 29.7, roe: 86, nettoskuld_ebit: 1, direktavkastning: 0.4, kassaflodesavkastning: 2.4}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 24397.0, tillvaxt: 38.6, ebit: 13092.0, ebit_marginal: 53.7, eps: 7.23}
+    - {kvartal: Q2 2026, omsattning: 22974.0, tillvaxt: 47.7, ebit: 12457.0, ebit_marginal: 54.2, eps: 7.95}
+    - {kvartal: Q1 2026, omsattning: 19799.0, tillvaxt: 55.5, ebit: 9778.0, ebit_marginal: 49.4, eps: 8.27}
+    - {kvartal: Q4 2025, omsattning: 19292.0, tillvaxt: 42.6, ebit: 8988.0, ebit_marginal: 46.6, eps: 7.4}
+    - {kvartal: Q3 2025, omsattning: 17601.0, tillvaxt: 53.9, ebit: 8386.0, ebit_marginal: 47.6, eps: 6.22}
+    - {kvartal: Q2 2025, omsattning: 15558.0, tillvaxt: 37.6, ebit: 7021.0, ebit_marginal: 45.1, eps: 6.3}
+    - {kvartal: Q1 2025, omsattning: 12729.0, tillvaxt: 45.2, ebit: 5302.0, ebit_marginal: 41.7, eps: 3.07}
+    - {kvartal: Q4 2024, omsattning: 13533.1, tillvaxt: 44.7, ebit: 5682.0, ebit_marginal: 42, eps: 4.9}
+  emerson:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q4 2026
+    kurs: {kurs: 166.98, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 18982.0, omsattning_tillvaxt: 5.4, ebit: 4016.0, ebit_marginal: 21.2, vinst: 2691.0, eps: 4.81, eps_tillvaxt: 20, eget_kapital: 20756.0, nettoskuld: 11063.0, kassaflode_lopande: 3978.0,
+      utdelning_per_aktie: 2.22}
+    varderingen: {borsvarde: 93442, p_e: 34.72, p_s: 4.92, p_b: 4.5, ev_ebit: 26, roe: 13.1, nettoskuld_ebit: 2.8, direktavkastning: 1.3, kassaflodesavkastning: 4.3}
+    kvartal:
+    - {kvartal: Q4 2026, omsattning: 5201.0, tillvaxt: 7.1, ebit: 1143.0, ebit_marginal: 22, eps: 1.35}
+    - {kvartal: Q3 2026, omsattning: 4873.0, tillvaxt: 7, ebit: 1108.0, ebit_marginal: 22.7, eps: 1.28}
+    - {kvartal: Q2 2026, omsattning: 4562.0, tillvaxt: 2.9, ebit: 901.0, ebit_marginal: 19.8, eps: 1.1}
+    - {kvartal: Q1 2026, omsattning: 4346.0, tillvaxt: 4.1, ebit: 864.0, ebit_marginal: 19.9, eps: 1.08}
+    - {kvartal: Q4 2025, omsattning: 4855.0, tillvaxt: 5.1, ebit: 982.0, ebit_marginal: 20.2, eps: 1.09}
+    - {kvartal: Q3 2025, omsattning: 4553.0, tillvaxt: 3.9, ebit: 908.0, ebit_marginal: 19.9, eps: 1.03}
+    - {kvartal: Q2 2025, omsattning: 4432.0, tillvaxt: 1.3, ebit: 859.0, ebit_marginal: 19.4, eps: 0.86}
+    - {kvartal: Q1 2025, omsattning: 4175.0, tillvaxt: 1.4, ebit: 782.0, ebit_marginal: 18.7, eps: 1.03}
+  jpmorgan:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 317.85, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 198653.0, omsattning_tillvaxt: 11.1, ebit: 85289.0, ebit_marginal: 42.9, vinst: 65979.0, eps: 23.88, eps_tillvaxt: 18, eget_kapital: 372368.0, nettoskuld: 531499.0, kassaflode_lopande: -84159.0,
+      utdelning_per_aktie: 5.8}
+    varderingen: {borsvarde: 859792, p_e: 13.31, p_s: 4.33, p_b: 2.31, ev_ebit: 16.3, roe: 18, nettoskuld_ebit: 6.2, direktavkastning: 1.8, kassaflodesavkastning: -9.8}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 50172.0, tillvaxt: 8.1, ebit: 20134.0, ebit_marginal: 40.1, eps: 5.58}
+    - {kvartal: Q2 2026, omsattning: 52852.0, tillvaxt: 17.8, ebit: 27516.0, ebit_marginal: 52.1, eps: 7.71}
+    - {kvartal: Q1 2026, omsattning: 49833.0, tillvaxt: 9.9, ebit: 20479.0, ebit_marginal: 41.1, eps: 5.95}
+    - {kvartal: Q4 2025, omsattning: 45796.0, tillvaxt: 7, ebit: 17160.0, ebit_marginal: 37.5, eps: 4.64}
+    - {kvartal: Q3 2025, omsattning: 46430.0, tillvaxt: 8.8, ebit: 18743.0, ebit_marginal: 40.4, eps: 5.08}
+    - {kvartal: Q2 2025, omsattning: 44882.0, tillvaxt: 6.7, ebit: 18284.0, ebit_marginal: 40.7, eps: 5.25}
+    - {kvartal: Q1 2025, omsattning: 45327.0, tillvaxt: 8.2, ebit: 18408.0, ebit_marginal: 40.6, eps: 5.08}
+    - {kvartal: Q4 2024, omsattning: 42791.0, tillvaxt: 10.9, ebit: 17375.0, ebit_marginal: 40.6, eps: 4.82}
+  mckesson:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q2 2027
+    kurs: {kurs: 1073.8, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 418790.0, omsattning_tillvaxt: 8.2, ebit: 7011.0, ebit_marginal: 1.7, vinst: 4700.0, eps: 38.94, eps_tillvaxt: 21, eget_kapital: -1016.0, nettoskuld: 4633.0, kassaflode_lopande: 7503.0,
+      utdelning_per_aktie: 3.17}
+    varderingen: {borsvarde: 128963, p_e: 27.58, p_s: 0.31, p_b: null, ev_ebit: 19.1, roe: -589.7, nettoskuld_ebit: 0.7, direktavkastning: 0.3, kassaflodesavkastning: 5.8}
+    kvartal:
+    - {kvartal: Q2 2027, omsattning: 110957.0, tillvaxt: 7.6, ebit: 1687.0, ebit_marginal: 1.5, eps: 10.47}
+    - {kvartal: Q1 2027, omsattning: 105380.0, tillvaxt: 7.7, ebit: 1421.0, ebit_marginal: 1.3, eps: 5.17}
+    - {kvartal: Q4 2026, omsattning: 96295.0, tillvaxt: 6, ebit: 2248.0, ebit_marginal: 2.3, eps: 13.72}
+    - {kvartal: Q3 2026, omsattning: 106158.0, tillvaxt: 11.4, ebit: 1655.0, ebit_marginal: 1.6, eps: 9.63}
+    - {kvartal: Q2 2026, omsattning: 103150.0, tillvaxt: 10.1, ebit: 1468.0, ebit_marginal: 1.4, eps: 8.95}
+    - {kvartal: Q1 2026, omsattning: 97827.0, tillvaxt: 23.4, ebit: 1083.0, ebit_marginal: 1.1, eps: 6.28}
+    - {kvartal: Q4 2025, omsattning: 90823.0, tillvaxt: 18.9, ebit: 1664.0, ebit_marginal: 1.8, eps: 9.98}
+    - {kvartal: Q3 2025, omsattning: 95294.0, tillvaxt: 17.8, ebit: 1256.0, ebit_marginal: 1.3, eps: 6.98}
+  prologis:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 128.37, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 9363.405, omsattning_tillvaxt: 7.2, ebit: 3575.827, ebit_marginal: 38.2, vinst: 4261.053, eps: 4.56, eps_tillvaxt: 32.2, eget_kapital: 60341.631, nettoskuld: 34558.985, kassaflode_lopande: 5551.145,
+      utdelning_per_aktie: 4.04}
+    varderingen: {borsvarde: 119965, p_e: 28.15, p_s: 12.81, p_b: 1.99, ev_ebit: 43.2, roe: 7.2, nettoskuld_ebit: 9.7, direktavkastning: 3.1, kassaflodesavkastning: 4.6}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 2387.518, tillvaxt: 7.8, ebit: 936.747, ebit_marginal: 39.2, eps: 0.86}
+    - {kvartal: Q2 2026, omsattning: 2425.452, tillvaxt: 11.1, ebit: 959.691, ebit_marginal: 39.6, eps: 1.14}
+    - {kvartal: Q1 2026, omsattning: 2297.723, tillvaxt: 7.4, ebit: 827.032, ebit_marginal: 36, eps: 1.05}
+    - {kvartal: Q4 2025, omsattning: 2252.712, tillvaxt: 2.4, ebit: 852.357, ebit_marginal: 37.8, eps: 1.51}
+    - {kvartal: Q3 2025, omsattning: 2213.881, tillvaxt: 8.7, ebit: 892.591, ebit_marginal: 40.3, eps: 0.82}
+    - {kvartal: Q2 2025, omsattning: 2183.869, tillvaxt: 8.8, ebit: 855.191, ebit_marginal: 39.2, eps: 0.61}
+    - {kvartal: Q1 2025, omsattning: 2139.665, tillvaxt: 9.4, ebit: 814.163, ebit_marginal: 38.1, eps: 0.64}
+    - {kvartal: Q4 2024, omsattning: 2200.646, tillvaxt: 16.5, ebit: 914.17, ebit_marginal: 41.5, eps: 1.38}
+  tsmc:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: TWD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 358.41, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 4944817.423, omsattning_tillvaxt: 36.2, ebit: 2866829.715, ebit_marginal: 58, vinst: 2527571.475, eps: 487.35, eps_tillvaxt: 60.8, eget_kapital: 7043227.43, nettoskuld: -3028664.402,
+      kassaflode_lopande: 3127625.487, utdelning_per_aktie: 95.7369}
+    varderingen: {borsvarde: null, p_e: null, p_s: null, p_b: null, ev_ebit: null, roe: 41.9, nettoskuld_ebit: -1.1, direktavkastning: null, kassaflodesavkastning: null}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 1494243.284, tillvaxt: 50.9, ebit: 876431.811, ebit_marginal: 58.7, eps: 147.15}
+    - {kvartal: Q2 2026, omsattning: 1270380.25, tillvaxt: 36, ebit: 766568.191, ebit_marginal: 60.3, eps: 136.25}
+    - {kvartal: Q1 2026, omsattning: 1134103.44, tillvaxt: 35.1, ebit: 658948.859, ebit_marginal: 58.1, eps: 110.4}
+    - {kvartal: Q4 2025, omsattning: 1046090.449, tillvaxt: 20.5, ebit: 564880.854, ebit_marginal: 54, eps: 93.6}
+    - {kvartal: Q3 2025, omsattning: 989918.318, tillvaxt: 30.3, ebit: 500685.08, ebit_marginal: 50.6, eps: 87.2}
+    - {kvartal: Q2 2025, omsattning: 933791.869, tillvaxt: 38.6, ebit: 463440.498, ebit_marginal: 49.6, eps: 76.8}
+    - {kvartal: Q1 2025, omsattning: 839253.664, tillvaxt: 41.6, ebit: 407089.168, ebit_marginal: 48.5, eps: 69.75}
+    - {kvartal: Q4 2024, omsattning: 868461.179, tillvaxt: 38.8, ebit: 425698.231, ebit_marginal: 49, eps: 69.4}
+  waste-management:
+    bas: rapporterat – bakåtblickande
+    rapportvaluta: USD
+    period: R12 t.o.m. Q3 2026
+    kurs: {kurs: 244.42, valuta: USD, datum: '2026-12-04'}
+    r12: {omsattning: 26070.0, omsattning_tillvaxt: 5.2, ebit: 4842.0, ebit_marginal: 18.6, vinst: 3070.0, eps: 7.64, eps_tillvaxt: 19.9, eget_kapital: 9868.0, nettoskuld: 23123.0, kassaflode_lopande: 6565.0,
+      utdelning_per_aktie: 3.3}
+    varderingen: {borsvarde: 98171, p_e: 31.99, p_s: 3.77, p_b: 9.95, ev_ebit: 25.1, roe: 31.7, nettoskuld_ebit: 4.8, direktavkastning: 1.4, kassaflodesavkastning: 6.7}
+    kvartal:
+    - {kvartal: Q3 2026, omsattning: 6846.0, tillvaxt: 6.3, ebit: 1306.0, ebit_marginal: 19.1, eps: 2.06}
+    - {kvartal: Q2 2026, omsattning: 6684.0, tillvaxt: 4, ebit: 1269.0, ebit_marginal: 19, eps: 1.96}
+    - {kvartal: Q1 2026, omsattning: 6227.0, tillvaxt: 3.5, ebit: 1091.0, ebit_marginal: 17.5, eps: 1.79}
+    - {kvartal: Q4 2025, omsattning: 6313.0, tillvaxt: 7.1, ebit: 1176.0, ebit_marginal: 18.6, eps: 1.84}
+    - {kvartal: Q3 2025, omsattning: 6443.0, tillvaxt: 14.9, ebit: 1216.0, ebit_marginal: 18.9, eps: 1.5}
+    - {kvartal: Q2 2025, omsattning: 6430.0, tillvaxt: 19, ebit: 1187.0, ebit_marginal: 18.5, eps: 1.8}
+    - {kvartal: Q1 2025, omsattning: 6018.0, tillvaxt: 16.7, ebit: 1028.0, ebit_marginal: 17.1, eps: 1.58}
+    - {kvartal: Q4 2024, omsattning: 5893.0, tillvaxt: 13, ebit: 941.0, ebit_marginal: 16, eps: 1.49}

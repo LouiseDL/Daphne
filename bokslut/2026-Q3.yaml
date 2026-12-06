@@ -1,0 +1,57 @@
+# Förvaltarbokslutet 2026-Q3: vikterna vid kvartalets slut, sparade av kursjobbet 2026-12-06
+# (scripts/bokslut_vikter.py). Sidan Bokslut räknar kvartalet med dem. Filen ändras inte.
+kvartal: 2026-Q3
+sparad: '2026-12-06'
+portfoljer:
+  fond1:
+    per: '2026-09-30'
+    kalla: portfolj/fond1.yaml när kvartalet var slut – vikterna per 2026-09-30.
+    vikter:
+      alphabet: 4.81
+      tsmc: 4.78
+      microsoft: 4.55
+      nvidia: 4.42
+      amazon: 3.33
+      apple: 3.25
+      broadcom: 2.41
+      iberdrola: 2.18
+      emerson: 2.03
+      analog-devices: 1.99
+      prologis: 1.82
+      eli-lilly: 1.76
+      waste-connections: null
+      mckesson: null
+  fond2:
+    per: '2026-09-30'
+    kalla: portfolj/fond2.yaml när kvartalet var slut – vikterna per 2026-09-30.
+    vikter:
+      nvidia: 6.39
+      microsoft: 5.42
+      apple: 4.89
+      alphabet: 3.97
+      amazon: 3.08
+      broadcom: 2.75
+      jpmorgan: 2.51
+      asml: 2.34
+      arista: 1.98
+      eli-lilly: 1.96
+      tsmc: 1.89
+      costco: 1.88
+  fond3:
+    per: '2026-09-30'
+    kalla: portfolj/fond3.yaml när kvartalet var slut – vikterna per 2026-09-30.
+    vikter:
+      nvidia: 6.63
+      alphabet: 5.12
+      microsoft: 5.01
+      tsmc: 3.79
+      apple: 3.63
+      amazon: 3.59
+      eli-lilly: 3.12
+      amphenol: 2.45
+      broadcom: 2.37
+      jpmorgan: 2.35
+      waste-management: 2.21
+      sompo: 2.01
+      iberdrola: null
+      national-grid: null

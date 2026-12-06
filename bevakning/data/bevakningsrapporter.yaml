@@ -1,0 +1,18 @@
+# Bevakningslistans rapporter – kursjobbet (scripts/kurser_borsdata.py, delen bevakningslista) skriver filen; ändras
+# inte för hand. En rad per rapport för bolagen på listan, ur Börsdatas rapportkalender: bolaget, rapportdagen och
+# rapporten, och stängningarna kring rapporten i bolagets valuta som [dag, kurs] – fore (sista handelsdagen före
+# rapportdagen), dag (rapportdagen, eller första handelsdagen efter den) och efter (handelsdagen efter dag). Sidan
+# Rapporter räknar kursreaktionen ur dem (src/lib/bevakningsrapporter.ts). En rad läggs till när Börsdata visar
+# rapporten och flyttas när Börsdata flyttar dagen; en kommande rapport som försvunnit ur Börsdatas kalender tas bort,
+# en rapport vars dag kommit tas aldrig bort.
+rapporter:
+  - {bolag: meta, datum: '2026-10-21', rapport: Q3 2026, fore: ['2026-10-20', 694.25], dag: ['2026-10-21', 697.52], efter: ['2026-10-22', 648.85]}
+  - {bolag: tesla, datum: '2026-10-21', rapport: Q3 2026, fore: ['2026-10-20', 373.71], dag: ['2026-10-21', 386.47], efter: ['2026-10-22', 374.58]}
+  - {bolag: hsbc, datum: '2026-10-27', rapport: Q3 2026, fore: ['2026-10-26', 13.662], dag: ['2026-10-27', 12.849], efter: ['2026-10-28', 12.924]}
+  - {bolag: visa, datum: '2026-10-27', rapport: Q4 2026, fore: ['2026-10-26', 404.16], dag: ['2026-10-27', 401.86], efter: ['2026-10-28', 400.6]}
+  - {bolag: shell, datum: '2026-10-29', rapport: Q3 2026, fore: ['2026-10-28', 39.57], dag: ['2026-10-29', 40.25], efter: ['2026-10-30', 40.485]}
+  - {bolag: meta, datum: '2027-01-28', rapport: Q4 2026}
+  - {bolag: tesla, datum: '2027-01-28', rapport: Q4 2026}
+  - {bolag: visa, datum: '2027-01-29', rapport: Q1 2027}
+  - {bolag: shell, datum: '2027-02-05', rapport: Q4 2026}
+  - {bolag: hsbc, datum: '2027-02-23', rapport: Q4 2026}
