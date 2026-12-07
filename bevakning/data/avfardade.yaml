@@ -5,7 +5,7 @@
 # Varje punkt har dagen, kursen (bolagets valuta), utv (kursen sedan nejet, procent i bolagets valuta), utv_kr och
 # index_kr (bolaget och indexet i kronor, procent) och mot_index (utv_kr − index_kr, procentenheter) – minus är ett
 # rätt nej. Sidorna Analysdatabanken (Nejen) och Facit räknar ur dem (src/lib/analysdatabank.ts, arkivet).
-uppdaterad: '2026-12-06T17:57:35+01:00'
-dag: '2026-12-04'
+uppdaterad: '2026-12-07T23:45:42+01:00'
+dag: '2026-12-07'
 bolag: {}
 ej_hittade: [comfort-systems, hill-smith-plc]
