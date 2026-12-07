@@ -1,0 +1,5 @@
+# Ledande indikatorer för agenten Tesvakten, ur FRED, Eurostat och SEC XBRL enligt bevakning/kallor/indikatorer.yaml – de
+# senaste 36 perioderna per serie. Skrivs om av källjobbet – ändra inte för hand. Trösklarna står i bevakning/data/tesvakt.yaml.
+# mot_foregaende = förändring mot föregående period, mot_aret_innan = mot samma period ett år tidigare (procentenheter eller enheter).
+datum: '2026-12-07'
+serier: {}

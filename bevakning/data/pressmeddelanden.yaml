@@ -1,0 +1,4 @@
+# Bolagens pressmeddelanden de senaste 14 dagarna, ur MFN:s flöde och flödena i bevakning/kallor/rss.yaml.
+# Skrivs om av källjobbet – ändra inte för hand. Kvällsbevakningen läser den först.
+datum: '2026-12-07'
+bolag: {}

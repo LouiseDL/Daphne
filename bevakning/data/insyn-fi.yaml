@@ -1,0 +1,5 @@
+# Insynsregistret (Finansinspektionen) för innehaven med svensk notering: transaktioner publicerade de senaste 60
+# dagarna. Skrivs om av källjobbet (scripts/kallor.py) – ändra inte för hand. belopp = volym × pris; genom = bolaget eller
+# den närstående som anmält; program = kopplad till aktieprogram. Länken går till registrets sökning för bolaget.
+datum: '2026-12-07'
+bolag: {}

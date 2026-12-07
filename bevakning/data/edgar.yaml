@@ -1,0 +1,793 @@
+# SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
+# S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
+# källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
+datum: '2026-12-07'
+bolag:
+  tsmc:
+    cik: 1046179
+    namn_sec: TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001046179&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-20', publicerad: '2026-11-20', namn: Lu Lee-Chung, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 2000.0, kurs: 60.57, belopp: 121140.0, valuta: USD, kvar: 17000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000211403226000002/xslF345X06/wk-form4_1795172790.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-20', namn: Lu Lee-Chung, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 3000.0, kurs: 60.57, belopp: 181710.0, valuta: USD, kvar: 20000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000211403226000002/xslF345X06/wk-form4_1795172790.xml'}
+    - {datum: '2026-11-17', publicerad: '2026-11-18', namn: Burns Ursula M, roll: styrelse, typ: köp, kod: P, riktning: köp, aktier: 1375.0, kurs: 363.665, belopp: 500039.0, valuta: USD, kvar: 4375.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000803/xslF345X06/wk-form4_1794999834.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wu Shien-Yang, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 59.0, kurs: 70.5, belopp: 4160.0, valuta: USD, kvar: 60.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000794/xslF345X06/wk-form4_1794310898.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yoo Chue-San, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 54.0, kurs: 70.5, belopp: 3807.0, valuta: USD, kvar: 6798.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000793/xslF345X06/wk-form4_1794310890.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yeap Choh Fei, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 57.0, kurs: 70.5, belopp: 4018.0, valuta: USD, kvar: 110.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000792/xslF345X06/wk-form4_1794310883.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Zhang Kevin Xiaoqiang, roll: SVP and Deputy Co-COO, typ: köp, kod: P, riktning: köp, aktier: 65.0, kurs: 70.5, belopp: 4582.0, valuta: USD, kvar: 7471.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000791/xslF345X06/wk-form4_1794310876.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wu Yi-Huang, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 41.0, kurs: 70.5, belopp: 2890.0, valuta: USD, kvar: 240.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000790/xslF345X06/wk-form4_1794310870.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 1384.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000789/xslF345X06/wk-form4_1794310863.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Tien Bor-Zen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 396.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000782/xslF345X06/wk-form4_1794310702.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Tien Bor-Zen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 6.0, kurs: 70.5, belopp: 423.0, valuta: USD, kvar: 98.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000782/xslF345X06/wk-form4_1794310702.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lin Chris Horng-Dar, roll: VP and CIO, typ: köp, kod: P, riktning: köp, aktier: 50.0, kurs: 70.5, belopp: 3525.0, valuta: USD, kvar: 95.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000781/xslF345X06/wk-form4_1794310695.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Hwang Yuan-Ko, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 41.0, kurs: 70.5, belopp: 2890.0, valuta: USD, kvar: 379.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000780/xslF345X06/wk-form4_1794310688.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wei Che-Chia, roll: 'styrelse, Chairman and CEO', typ: köp, kod: P, riktning: köp, aktier: 155.0, kurs: 70.5, belopp: 10928.0, valuta: USD, kvar: 18435.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000779/xslF345X06/wk-form4_1794310680.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Jang Syun-Ming, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 51.0, kurs: 70.5, belopp: 3596.0, valuta: USD, kvar: 6039.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000778/xslF345X06/wk-form4_1794310674.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Ku Yao-Ching, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 48.0, kurs: 70.5, belopp: 3384.0, valuta: USD, kvar: 282.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000777/xslF345X06/wk-form4_1794310668.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lu Chin-Sheng, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 40.0, kurs: 70.5, belopp: 2820.0, valuta: USD, kvar: 227.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000776/xslF345X06/wk-form4_1794310662.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wang Ying-Lang, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 56.0, kurs: 70.5, belopp: 3948.0, valuta: USD, kvar: 58.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000775/xslF345X06/wk-form4_1794310656.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lin Shyue-Shyh, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 47.0, kurs: 70.5, belopp: 3314.0, valuta: USD, kvar: 431.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000774/xslF345X06/wk-form4_1794310650.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lu Lee-Chung, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 53.0, kurs: 70.5, belopp: 3736.0, valuta: USD, kvar: 6587.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000773/xslF345X06/wk-form4_1794310644.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lee Chun-Hsien, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 54.0, kurs: 70.5, belopp: 3807.0, valuta: USD, kvar: 6146.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000772/xslF345X06/wk-form4_1794310638.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Mii Yuh-Jier, roll: EVP and Co-COO, typ: köp, kod: P, riktning: köp, aktier: 73.0, kurs: 70.5, belopp: 5146.0, valuta: USD, kvar: 8311.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000771/xslF345X06/wk-form4_1794310631.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Huang Jen-Chau, roll: SVP and CFO, typ: köp, kod: P, riktning: köp, aktier: 30.0, kurs: 70.5, belopp: 2115.0, valuta: USD, kvar: 3641.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000758/xslF345X06/wk-form4_1794310320.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chuang Tzu-Sou, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 48.0, kurs: 70.5, belopp: 3384.0, valuta: USD, kvar: 95.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000757/xslF345X06/wk-form4_1794310312.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Hsu Kuo-Chin, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 56.0, kurs: 70.5, belopp: 3948.0, valuta: USD, kvar: 6837.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000756/xslF345X06/wk-form4_1794310306.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Fang Shu-Hua, roll: SVP and GC, typ: köp, kod: P, riktning: köp, aktier: 58.0, kurs: 70.5, belopp: 4089.0, valuta: USD, kvar: 6819.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000755/xslF345X06/wk-form4_1794310298.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Hou Yung-Chin, roll: SVP and Deputy Co-COO, typ: köp, kod: P, riktning: köp, aktier: 64.0, kurs: 70.5, belopp: 4512.0, valuta: USD, kvar: 124.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000754/xslF345X06/wk-form4_1794310289.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: He Jun, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 47.0, kurs: 70.5, belopp: 3314.0, valuta: USD, kvar: 92.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000753/xslF345X06/wk-form4_1794310280.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chuang Juiping, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 50.0, kurs: 70.5, belopp: 3525.0, valuta: USD, kvar: 98.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000746/xslF345X06/wk-form4_1794309328.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chen Pei-Hung, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 48.0, kurs: 70.5, belopp: 3384.0, valuta: USD, kvar: 1486.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000745/xslF345X06/wk-form4_1794309321.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chen Chih-Ho, roll: Controller, typ: köp, kod: P, riktning: köp, aktier: 33.0, kurs: 70.5, belopp: 2326.0, valuta: USD, kvar: 266.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000744/xslF345X06/wk-form4_1794309313.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chang Tzonz-Sheng, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 55.0, kurs: 70.5, belopp: 3878.0, valuta: USD, kvar: 107.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000743/xslF345X06/wk-form4_1794309306.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Chin Yung-Pei, roll: EVP and Co-COO, typ: köp, kod: P, riktning: köp, aktier: 73.0, kurs: 70.5, belopp: 5146.0, valuta: USD, kvar: 8646.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000742/xslF345X06/wk-form4_1794309298.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Cao Min, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 57.0, kurs: 70.5, belopp: 4018.0, valuta: USD, kvar: 6881.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000741/xslF345X06/wk-form4_1794309291.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Splinter Michael R, roll: styrelse, typ: köp, kod: P, riktning: köp, aktier: 840.0, kurs: 357.0, belopp: 299880.0, valuta: USD, kvar: 8405.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000734/xslF345X06/wk-form4_1794222904.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 1000.0, kurs: 71.49, belopp: 71490.0, valuta: USD, kvar: 8000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000732/xslF345X06/wk-form4_1793707033.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 40.0, kurs: 79.39, belopp: 3176.0, valuta: USD, kvar: 1341.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000724/xslF345X06/wk-form4_1791455755.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yeap Choh Fei, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 52.0, kurs: 79.39, belopp: 4128.0, valuta: USD, kvar: 53.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000723/xslF345X06/wk-form4_1791455750.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Zhang Kevin Xiaoqiang, roll: SVP and Deputy Co-COO, typ: köp, kod: P, riktning: köp, aktier: 59.0, kurs: 79.39, belopp: 4684.0, valuta: USD, kvar: 7406.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000722/xslF345X06/wk-form4_1791455743.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yoo Chue-San, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 50.0, kurs: 79.39, belopp: 3970.0, valuta: USD, kvar: 6744.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000721/xslF345X06/wk-form4_1791455737.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Wu Shien-Yang, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 53.0, kurs: 79.39, belopp: 4208.0, valuta: USD, kvar: 6915.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000716/xslF345X06/wk-form4_1791455553.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Wei Che-Chia, roll: 'styrelse, Chairman and CEO', typ: köp, kod: P, riktning: köp, aktier: 144.0, kurs: 79.39, belopp: 11432.0, valuta: USD, kvar: 18280.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000715/xslF345X06/wk-form4_1791455546.xml'}
+    agare:
+    - {datum: '2026-10-27', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000201238326003352/xslSCHEDULE_13G_X02/primary_doc.xml'}
+  emerson:
+    cik: 32604
+    namn_sec: EMERSON ELECTRIC CO
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000032604&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: sälj, aktier: 48896.0, kurs: null, belopp: null, valuta: USD, kvar: 49812.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000016/xslF345X06/wk-form4_1795640717.xml'}
+    - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: köp, aktier: 48896.0, kurs: null, belopp: null, valuta: USD, kvar: 208535.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000016/xslF345X06/wk-form4_1795640717.xml'}
+    - {datum: '2026-11-19', publicerad: '2026-11-23', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: gåva, kod: G, riktning: sälj, aktier: 113162.0, kurs: null, belopp: null,
+      valuta: USD, kvar: 168974.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000014/xslF345X06/wk-form4_1795467858.xml'}
+    - {datum: '2026-11-19', publicerad: '2026-11-23', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: tilldelning, kod: A, riktning: köp, aktier: 113162.0, kurs: null, belopp: null,
+      valuta: USD, kvar: 384905.0331, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000014/xslF345X06/wk-form4_1795467858.xml'}
+    - {datum: '2026-11-12', publicerad: '2026-11-16', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: sälj, kod: S, riktning: sälj, aktier: 17427.0, kurs: 168.5408, belopp: 2937161.0, valuta: USD,
+      kvar: 227491.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000012/xslF345X06/wk-form4_1794864777.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 10016.0, kurs: 163.0625,
+      belopp: 1633234.0, valuta: USD, kvar: 282136.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000012/xslF345X06/wk-form4_1794345341.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 4293.0, kurs: 163.0625, belopp: 700027.0,
+      valuta: USD, kvar: 98708.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000014/xslF345X06/wk-form4_1794345306.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 2003.0, kurs: 163.0625, belopp: 326614.0,
+      valuta: USD, kvar: 145469.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000006/xslF345X06/wk-form4_1794345279.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Zornio Peter, roll: Chief Technology Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 480.0, kurs: 163.0625, belopp: 78270.0,
+      valuta: USD, kvar: 67646.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000195712926000006/xslF345X06/wk-form4_1794345248.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1431.0, kurs: 163.0625, belopp: 233342.0,
+      valuta: USD, kvar: 244918.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000010/xslF345X06/wk-form4_1794345223.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Flavin Lisa, roll: Senior VP & CCO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1002.0, kurs: 163.0625, belopp: 163389.0, valuta: USD,
+      kvar: 101857.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000006/xslF345X06/wk-form4_1794345194.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 293.0, kurs: 163.0625, belopp: 47777.0, valuta: USD,
+      kvar: 43939.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000006/xslF345X06/wk-form4_1794345165.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 859.0, kurs: 163.0625, belopp: 140071.0,
+      valuta: USD, kvar: 39830.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000010/xslF345X06/wk-form4_1794345135.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Mitra Sabyaschi, roll: Group President, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 410.0, kurs: 163.0625, belopp: 66856.0, valuta: USD,
+      kvar: 171861.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000010/xslF345X06/wk-form4_1794345106.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 9022.0, kurs: 167.615,
+      belopp: 1512223.0, valuta: USD, kvar: 292152.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000010/xslF345X06/wk-form4_1794000114.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1937.0, kurs: 167.615, belopp: 324670.0,
+      valuta: USD, kvar: 147472.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000004/xslF345X06/wk-form4_1794000075.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 3609.0, kurs: 167.615, belopp: 604923.0,
+      valuta: USD, kvar: 103001.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000012/xslF345X06/wk-form4_1794000037.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Flavin Lisa, roll: Senior VP & CCO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 842.0, kurs: 167.615, belopp: 141132.0, valuta: USD,
+      kvar: 102859.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000004/xslF345X06/wk-form4_1793999993.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Mitra Sabyaschi, roll: Group President, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 492.0, kurs: 167.615, belopp: 82467.0, valuta: USD,
+      kvar: 172271.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000008/xslF345X06/wk-form4_1793999958.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 903.0, kurs: 167.615, belopp: 151356.0, valuta: USD,
+      kvar: 40689.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000008/xslF345X06/wk-form4_1793999929.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 295.0, kurs: 167.615, belopp: 49446.0, valuta: USD,
+      kvar: 44232.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000004/xslF345X06/wk-form4_1793999899.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Sengupta Rudra, roll: SVP Chief Tech and AI Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 189.0, kurs: 167.615, belopp: 31679.0,
+      valuta: USD, kvar: 9806.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215153826000007/xslF345X06/wk-form4_1793999865.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Tang Michael, roll: 'Sr VP, Secy & Chf Leg Ofc', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1168.0, kurs: 167.615, belopp: 195774.0,
+      valuta: USD, kvar: 48793.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000166302026000006/xslF345X06/wk-form4_1793999835.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1204.0, kurs: 167.615, belopp: 201808.0,
+      valuta: USD, kvar: 246349.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000008/xslF345X06/wk-form4_1793999796.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-06', namn: Zornio Peter, roll: Chief Technology Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 403.0, kurs: 167.615, belopp: 67549.0,
+      valuta: USD, kvar: 68126.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000195712926000004/xslF345X06/wk-form4_1793999737.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-04', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: tilldelning, kod: A, riktning: köp, aktier: 23462.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 106610.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000010/xslF345X06/wk-form4_1793828516.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 2223.0, kurs: 166.425, belopp: 369963.0,
+      valuta: USD, kvar: 247553.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000006/xslF345X06/wk-form4_1793832424.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Zornio Peter, roll: Chief Technology Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 745.0, kurs: 166.425, belopp: 123987.0,
+      valuta: USD, kvar: 68529.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000195712926000002/xslF345X06/wk-form4_1793832353.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 7999.0, kurs: 166.425,
+      belopp: 1331234.0, valuta: USD, kvar: 301174.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000008/xslF345X06/wk-form4_1793828574.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 4000.0, kurs: 166.425, belopp: 665700.0,
+      valuta: USD, kvar: 83148.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000010/xslF345X06/wk-form4_1793828516.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Tang Michael, roll: 'Sr VP, Secy & Chf Leg Ofc', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1073.0, kurs: 166.425, belopp: 178574.0,
+      valuta: USD, kvar: 49961.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000166302026000004/xslF345X06/wk-form4_1793828466.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Flavin Lisa, roll: Senior VP & CCO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 750.0, kurs: 166.425, belopp: 124819.0, valuta: USD,
+      kvar: 103701.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000002/xslF345X06/wk-form4_1793828417.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 2000.0, kurs: 166.425, belopp: 332850.0,
+      valuta: USD, kvar: 149409.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000002/xslF345X06/wk-form4_1793828367.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Mitra Sabyaschi, roll: Group President, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 477.0, kurs: 166.425, belopp: 79385.0, valuta: USD,
+      kvar: 172763.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000006/xslF345X06/wk-form4_1793828284.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 875.0, kurs: 166.425, belopp: 145622.0, valuta: USD,
+      kvar: 41592.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000006/xslF345X06/wk-form4_1793827597.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 259.0, kurs: 166.425, belopp: 43104.0, valuta: USD,
+      kvar: 44527.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000002/xslF345X06/wk-form4_1793827273.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Sengupta Rudra, roll: SVP Chief Tech and AI Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 201.0, kurs: 166.425, belopp: 33451.0,
+      valuta: USD, kvar: 9995.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215153826000005/xslF345X06/wk-form4_1793827207.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: tilldelning, kod: A, riktning: köp, aktier: 20126.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 258642.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000006/xslF345X06/wk-form4_1793832424.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 8866.0, kurs: 167.95, belopp: 1489045.0,
+      valuta: USD, kvar: 249776.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000006/xslF345X06/wk-form4_1793832424.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Zornio Peter, roll: Chief Technology Officer, typ: tilldelning, kod: A, riktning: köp, aktier: 7547.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 72244.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000195712926000002/xslF345X06/wk-form4_1793832353.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Zornio Peter, roll: Chief Technology Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 2970.0, kurs: 167.95, belopp: 498811.0,
+      valuta: USD, kvar: 69274.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000195712926000002/xslF345X06/wk-form4_1793832353.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: tilldelning, kod: A, riktning: köp, aktier: 140886.0, kurs: null, belopp: null,
+      valuta: USD, kvar: 324184.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000008/xslF345X06/wk-form4_1793828574.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 62061.0, kurs: 167.95,
+      belopp: 10423145.0, valuta: USD, kvar: 262123.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000008/xslF345X06/wk-form4_1793828574.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: tilldelning, kod: A, riktning: köp, aktier: 47050.0, kurs: null, belopp: null,
+      valuta: USD, kvar: 309173.4016, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000008/xslF345X06/wk-form4_1793828574.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: tilldelning, kod: A, riktning: köp, aktier: 60380.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 113746.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000010/xslF345X06/wk-form4_1793828516.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 26598.0, kurs: 167.95, belopp: 4467134.0,
+      valuta: USD, kvar: 87148.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000010/xslF345X06/wk-form4_1793828516.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Tang Michael, roll: 'Sr VP, Secy & Chf Leg Ofc', typ: tilldelning, kod: A, riktning: köp, aktier: 28223.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 57508.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000166302026000004/xslF345X06/wk-form4_1793828466.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Tang Michael, roll: 'Sr VP, Secy & Chf Leg Ofc', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 12701.0, kurs: 167.95, belopp: 2133133.0,
+      valuta: USD, kvar: 44807.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000166302026000004/xslF345X06/wk-form4_1793828466.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Tang Michael, roll: 'Sr VP, Secy & Chf Leg Ofc', typ: tilldelning, kod: A, riktning: köp, aktier: 6227.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 51034.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000166302026000004/xslF345X06/wk-form4_1793828466.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Flavin Lisa, roll: Senior VP & CCO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 4406.0, kurs: 167.95, belopp: 739988.0, valuta: USD,
+      kvar: 92142.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000002/xslF345X06/wk-form4_1793828417.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Flavin Lisa, roll: Senior VP & CCO, typ: tilldelning, kod: A, riktning: köp, aktier: 14087.0, kurs: null, belopp: null, valuta: USD, kvar: 106229.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000002/xslF345X06/wk-form4_1793828417.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Flavin Lisa, roll: Senior VP & CCO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 6206.0, kurs: 167.95, belopp: 1042298.0, valuta: USD,
+      kvar: 100023.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000002/xslF345X06/wk-form4_1793828417.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Flavin Lisa, roll: Senior VP & CCO, typ: tilldelning, kod: A, riktning: köp, aktier: 4428.0, kurs: null, belopp: null, valuta: USD, kvar: 104451.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000177182626000002/xslF345X06/wk-form4_1793828417.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 4406.0, kurs: 167.95, belopp: 739988.0,
+      valuta: USD, kvar: 121807.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000002/xslF345X06/wk-form4_1793828367.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: tilldelning, kod: A, riktning: köp, aktier: 28177.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 149984.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000002/xslF345X06/wk-form4_1793828367.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 12413.0, kurs: 167.95, belopp: 2084763.0,
+      valuta: USD, kvar: 137571.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000002/xslF345X06/wk-form4_1793828367.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: tilldelning, kod: A, riktning: köp, aktier: 13838.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 151409.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000002/xslF345X06/wk-form4_1793828367.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Mitra Sabyaschi, roll: Group President, typ: tilldelning, kod: A, riktning: köp, aktier: 10565.0, kurs: null, belopp: null, valuta: USD, kvar: 170795.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000006/xslF345X06/wk-form4_1793828284.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Mitra Sabyaschi, roll: Group President, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 2536.0, kurs: 167.95, belopp: 425921.0, valuta: USD,
+      kvar: 168259.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000006/xslF345X06/wk-form4_1793828284.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Mitra Sabyaschi, roll: Group President, typ: tilldelning, kod: A, riktning: köp, aktier: 4981.0, kurs: null, belopp: null, valuta: USD, kvar: 173240.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215143126000006/xslF345X06/wk-form4_1793828284.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: tilldelning, kod: A, riktning: köp, aktier: 12075.0, kurs: null, belopp: null, valuta: USD, kvar: 42391.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000006/xslF345X06/wk-form4_1793827597.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 5320.0, kurs: 167.95, belopp: 893494.0, valuta: USD,
+      kvar: 37071.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000006/xslF345X06/wk-form4_1793827597.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Piazza Nicholas J., roll: Senior VP & CPO, typ: tilldelning, kod: A, riktning: köp, aktier: 5396.0, kurs: null, belopp: null, valuta: USD, kvar: 42467.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000198823826000006/xslF345X06/wk-form4_1793827597.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: tilldelning, kod: A, riktning: köp, aktier: 7547.0, kurs: null, belopp: null, valuta: USD, kvar: 43831.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000002/xslF345X06/wk-form4_1793827273.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1812.0, kurs: 167.95, belopp: 304325.0, valuta: USD,
+      kvar: 42019.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000002/xslF345X06/wk-form4_1793827273.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Ramnath Vidya, roll: Senior VP &CMO, typ: tilldelning, kod: A, riktning: köp, aktier: 2767.0, kurs: null, belopp: null, valuta: USD, kvar: 44786.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000197345426000002/xslF345X06/wk-form4_1793827273.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Sengupta Rudra, roll: SVP Chief Tech and AI Officer, typ: tilldelning, kod: A, riktning: köp, aktier: 2490.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 10196.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000215153826000005/xslF345X06/wk-form4_1793827207.xml'}
+    agare: []
+  prologis:
+    cik: 1045609
+    namn_sec: Prologis, Inc.
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045609&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-28', publicerad: '2026-12-01', namn: Burns Trisha, roll: Chief Accounting Officer, typ: option utnyttjad, kod: M, riktning: köp, aktier: 413.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 3923.0, lank: 'https://www.sec.gov/Archives/edgar/data/1045609/000119312526484014/xslF345X06/ownership.xml'}
+    - {datum: '2026-11-28', publicerad: '2026-12-01', namn: Burns Trisha, roll: Chief Accounting Officer, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 121.0, kurs: 126.95, belopp: 15361.0,
+      valuta: USD, kvar: 3802.0, lank: 'https://www.sec.gov/Archives/edgar/data/1045609/000119312526484014/xslF345X06/ownership.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-19', namn: Kelly Alfred F Jr, roll: styrelse, typ: köp, kod: P, riktning: köp, aktier: 4700.0, kurs: 124.968, belopp: 587350.0, valuta: USD, kvar: 4978.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1045609/000119312526468660/xslF345X06/ownership.xml'}
+    agare: []
+  eli-lilly:
+    cik: 59478
+    namn_sec: ELI LILLY & Co
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000059478&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-12-01', publicerad: '2026-12-02', namn: Ho Carole, roll: 'EVP & Pres, Lilly Neuroscience', typ: option utnyttjad, kod: M, riktning: köp, aktier: 904.631, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 904.631, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000172460526000009/xslF345X06/wk-form4_1796246140.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-02', namn: Ho Carole, roll: 'EVP & Pres, Lilly Neuroscience', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 332.445, kurs: 1394.32, belopp: 463535.0,
+      valuta: USD, kvar: 572.186, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000172460526000009/xslF345X06/wk-form4_1796246140.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Jackson Jamere, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 9861.2537,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000120/xslF345X06/wk-form4_1794952246.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Moeller Jon R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 473.021,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000116/xslF345X06/wk-form4_1794950360.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Kaelin William G Jr, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD,
+      kvar: 22139.3689, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000155171526000002/xslF345X06/wk-form4_1794950295.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Johnson Kimberly H, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 3452.2788,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000114/xslF345X06/wk-form4_1794950232.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Bertozzi Carolyn R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 177.7405, kurs: 1431.67, belopp: 254466.0, valuta: USD, kvar: 2177.7405,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000169876626000008/xslF345X06/wk-form4_1794950142.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Baicker Katherine, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 23815.4982,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000153706726000002/xslF345X06/wk-form4_1794950088.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Hedley Mary Lynne, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 2429.9017,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000134082326000002/xslF345X06/wk-form4_1794950042.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Sulzberger Gabrielle, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 3.4633, kurs: 1431.67, belopp: 4958.0, valuta: USD, kvar: 3019.9082,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000126238826000022/xslF345X06/wk-form4_1794949988.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Sulzberger Gabrielle, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD,
+      kvar: 3187.5446, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000126238826000022/xslF345X06/wk-form4_1794949988.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Luciano Juan R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 11.1176, kurs: 1431.67, belopp: 15917.0, valuta: USD, kvar: 16980.7639,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000112/xslF345X06/wk-form4_1794949942.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Luciano Juan R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 17148.4003,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000112/xslF345X06/wk-form4_1794949942.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Fyrwald J Erik, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 6.9266, kurs: 1431.67, belopp: 9917.0, valuta: USD, kvar: 75551.0525,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000110/xslF345X06/wk-form4_1794949896.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Fyrwald J Erik, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 75718.6889,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000110/xslF345X06/wk-form4_1794949896.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Alvarez Ralph, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 8.6729, kurs: 1431.67, belopp: 12417.0, valuta: USD, kvar: 55856.9028,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000021/xslF345X06/wk-form4_1794949833.xml'}
+    - {datum: '2026-11-16', publicerad: '2026-11-17', namn: Alvarez Ralph, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 167.6364, kurs: 1431.67, belopp: 240000.0, valuta: USD, kvar: 56024.5392,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000021/xslF345X06/wk-form4_1794949833.xml'}
+    - {datum: '2026-11-10', publicerad: '2026-11-10', namn: Jonsson Patrik, roll: 'EVP & President, LLY Int''l', typ: gåva, kod: G, riktning: sälj, aktier: 704.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 53442.62,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000178605426000008/xslF345X06/wk-form4_1794346693.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Ricks David A, roll: 'styrelse, President, Chair, and CEO', typ: gåva, kod: G, riktning: sälj, aktier: 23538.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 555278.097, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000153860426000006/xslF345X06/wk-form4_1793827065.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Skovronsky Daniel, roll: 'EVP, CS&PO & Pres. LRL', typ: gåva, kod: G, riktning: sälj, aktier: 119.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 159952.725,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000174147426000006/xslF345X06/wk-form4_1793740513.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Hakim Anat, roll: 'EVP, GC & Secretary', typ: sälj, kod: S, riktning: sälj, aktier: 5000.0, kurs: 1402.52, belopp: 7012600.0, valuta: USD, kvar: 4137.456,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000168555626000008/xslF345X06/wk-form4_1793740481.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Montarce Lucas, roll: EVP & CFO, typ: option utnyttjad, kod: M, riktning: köp, aktier: 1610.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 17868.473,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000175244726000006/xslF345X06/wk-form4_1793740453.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Montarce Lucas, roll: EVP & CFO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 677.593, kurs: 1417.54, belopp: 960515.0, valuta: USD,
+      kvar: 17190.88, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000175244726000006/xslF345X06/wk-form4_1793740453.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Hernandez Edgardo, roll: 'EVP & Pres., Mfg. Operations', typ: option utnyttjad, kod: M, riktning: köp, aktier: 2530.0, kurs: 0.0, belopp: 0.0,
+      valuta: USD, kvar: 48612.717, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000186105226000008/xslF345X06/wk-form4_1793740438.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Hernandez Edgardo, roll: 'EVP & Pres., Mfg. Operations', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1122.902, kurs: 1417.54, belopp: 1591759.0,
+      valuta: USD, kvar: 47489.815, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000186105226000008/xslF345X06/wk-form4_1793740438.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Dozier Eric, roll: 'EVP, Chief People Officer', typ: option utnyttjad, kod: M, riktning: köp, aktier: 2300.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 16539.212, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000195597226000010/xslF345X06/wk-form4_1793740421.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Dozier Eric, roll: 'EVP, Chief People Officer', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1019.361, kurs: 1417.54, belopp: 1444985.0,
+      valuta: USD, kvar: 15519.851, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000195597226000010/xslF345X06/wk-form4_1793740421.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Custer Kenneth L., roll: 'EVP & President, Card Met Hlth', typ: option utnyttjad, kod: M, riktning: köp, aktier: 3220.0, kurs: 0.0, belopp: 0.0,
+      valuta: USD, kvar: 13360.544, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000207154226000006/xslF345X06/wk-form4_1793740364.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Custer Kenneth L., roll: 'EVP & President, Card Met Hlth', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1425.447, kurs: 1417.54,
+      belopp: 2020628.0, valuta: USD, kvar: 11935.097, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000207154226000006/xslF345X06/wk-form4_1793740364.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Brown Adrienne S, roll: 'EVP,  President LLY Imm', typ: option utnyttjad, kod: M, riktning: köp, aktier: 2530.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 10992.579, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000209688826000008/xslF345X06/wk-form4_1793740348.xml'}
+    - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Brown Adrienne S, roll: 'EVP,  President LLY Imm', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1098.656, kurs: 1417.54, belopp: 1557389.0,
+      valuta: USD, kvar: 9893.923, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000209688826000008/xslF345X06/wk-form4_1793740348.xml'}
+    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Sulzberger Gabrielle, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 3.9976, kurs: 1240.34, belopp: 4958.0, valuta: USD, kvar: 3016.4449,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000126238826000020/xslF345X06/wk-form4_1792528615.xml'}
+    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Luciano Juan R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 12.8325, kurs: 1240.34, belopp: 15917.0, valuta: USD, kvar: 16969.6463,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000099/xslF345X06/wk-form4_1792528553.xml'}
+    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Fyrwald J Erik, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 7.9951, kurs: 1240.34, belopp: 9917.0, valuta: USD, kvar: 75544.1259,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000097/xslF345X06/wk-form4_1792528484.xml'}
+    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Alvarez Ralph, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 10.0107, kurs: 1240.34, belopp: 12417.0, valuta: USD, kvar: 55848.2299,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000019/xslF345X06/wk-form4_1792528368.xml'}
+    agare:
+    - {datum: '2026-10-19', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000031601126000036/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13D, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000095/xslSCHEDULE_13D_X02/primary_doc.xml'}
+  waste-connections:
+    cik: 1318220
+    namn_sec: Waste Connections, Inc.
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001318220&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-11', publicerad: '2026-11-13', namn: Whitney Mary Anne, roll: Executive Vice President & CFO, typ: sälj, kod: S, riktning: sälj, aktier: 5500.0, kurs: 190.0, belopp: 1045000.0, valuta: USD,
+      kvar: 56935.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420226000003/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Nielsen Iii Robert, roll: SR VP Operations, typ: sälj, kod: S, riktning: sälj, aktier: 1500.0, kurs: 185.5, belopp: 278250.0, valuta: USD, kvar: 1250.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000198393826000008/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Nielsen Iii Robert, roll: SR VP Operations, typ: sälj, kod: S, riktning: sälj, aktier: 490.0, kurs: 187.06, belopp: 91659.0, valuta: USD, kvar: 2760.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000198393826000008/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Nielsen Iii Robert, roll: SR VP Operations, typ: sälj, kod: S, riktning: sälj, aktier: 10.0, kurs: 184.095, belopp: 1841.0, valuta: USD, kvar: 2750.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000198393826000008/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-29', publicerad: '2026-11-02', namn: Black Matthew Stephen, roll: Sr VP Chief Tax Officer, typ: sälj, kod: S, riktning: sälj, aktier: 5583.0, kurs: 181.15, belopp: 1011360.0, valuta: USD,
+      kvar: 37947.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420126000007/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-29', publicerad: '2026-11-02', namn: Black Matthew Stephen, roll: Sr VP Chief Tax Officer, typ: sälj, kod: S, riktning: sälj, aktier: 5417.0, kurs: 180.04, belopp: 975277.0, valuta: USD,
+      kvar: 32530.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420126000007/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-27', publicerad: '2026-10-29', namn: Little James, roll: Executive VP Engineering, typ: sälj, kod: S, riktning: sälj, aktier: 2000.0, kurs: 185.22, belopp: 370440.0, valuta: USD,
+      kvar: 32395.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000113041626000005/xslF345X06/primarydocument.xml'}
+    - {datum: '2026-10-26', publicerad: '2026-10-28', namn: Tan Derek, roll: SR VP Chief Accounting Officer, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 186.77, belopp: 186770.0, valuta: USD,
+      kvar: 404.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000205308926000003/xslF345X06/primarydocument.xml'}
+    agare: []
+  mckesson:
+    cik: 927653
+    namn_sec: MCKESSON CORP
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000927653&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-05', publicerad: '2026-11-06', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 650.0, kurs: 1102.96, belopp: 716924.0, valuta: USD, kvar: 4414.496,
+      lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000288/xslF345X06/form4.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-05', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 600.0, kurs: 1050.0, belopp: 630000.0, valuta: USD, kvar: 5064.496,
+      lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000286/xslF345X06/form4.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-05', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 398.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 5821.496,
+      lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000286/xslF345X06/form4.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-05', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 157.0, kurs: 999.62, belopp: 156940.0, valuta: USD,
+      kvar: 5664.496, lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000286/xslF345X06/form4.xml'}
+    - {datum: '2026-10-15', publicerad: '2026-10-19', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 800.491, kurs: 995.8, belopp: 797129.0, valuta: USD, kvar: 5423.496,
+      lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000255/xslF345X06/form4.xml'}
+    agare: []
+  jpmorgan:
+    cik: 19617
+    namn_sec: JPMORGAN CHASE & CO
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000019617&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-12', publicerad: '2026-11-13', namn: Petno Douglas B, roll: Co-President; CEO CIB, typ: gåva, kod: G, riktning: sälj, aktier: 872.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 222883.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-12', publicerad: '2026-11-13', namn: Petno Douglas B, roll: Co-President; CEO CIB, typ: gåva, kod: G, riktning: sälj, aktier: 8702.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 214181.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-12', publicerad: '2026-11-13', namn: Petno Douglas B, roll: Co-President; CEO CIB, typ: gåva, kod: G, riktning: köp, aktier: 8702.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 79159.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/xslF345X06/doc4.xml'}
+    - {datum: '2026-10-14', publicerad: '2026-10-15', namn: Burke Stephen B, roll: styrelse, typ: gåva, kod: G, riktning: sälj, aktier: 30000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 179166.9615, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008428/xslF345X06/doc4.xml'}
+    agare:
+    - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000421/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000420/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000419/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000418/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000417/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-11-10', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000402/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000400/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000399/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000398/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000397/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000392/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000391/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000390/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000389/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000388/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000387/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000373/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000372/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000371/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000370/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000369/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000368/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000361/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000360/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000359/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000358/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000353/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000352/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000351/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000350/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000349/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000348/xslSCHEDULE_13G_X02/primary_doc.xml'}
+  arista:
+    cik: 1596532
+    namn_sec: Arista Networks, Inc.
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 44272.0, kurs: 199.2351, belopp: 8820536.0,
+      valuta: USD, kvar: 4730419.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 44272.0, kurs: 199.2351, belopp: 8820536.0,
+      valuta: USD, kvar: 4730419.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 929.0, kurs: 199.2351, belopp: 185089.0, valuta: USD,
+      kvar: 24071.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 929.0, kurs: 199.2351, belopp: 185089.0, valuta: USD,
+      kvar: 24071.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 210234.0, kurs: 199.2351, belopp: 41885992.0,
+      valuta: USD, kvar: 14332273.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 657.0, kurs: 186.0784, belopp: 122254.0, valuta: USD, kvar: 43292.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 540.0, kurs: 187.2066, belopp: 101092.0, valuta: USD, kvar: 42752.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 203.0, kurs: 188.0726, belopp: 38179.0, valuta: USD, kvar: 42549.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 300.0, kurs: 189.56, belopp: 56868.0, valuta: USD, kvar: 42249.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 700.0, kurs: 190.9731, belopp: 133681.0, valuta: USD, kvar: 41549.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 300.0, kurs: 191.96, belopp: 57588.0, valuta: USD, kvar: 41249.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 400.0, kurs: 193.1108, belopp: 77244.0, valuta: USD, kvar: 40849.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 875.0, kurs: 195.464, belopp: 171031.0, valuta: USD, kvar: 39974.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 1025.0, kurs: 196.4902, belopp: 201402.0, valuta: USD, kvar: 38949.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000314/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-01', publicerad: '2026-12-03', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: sälj, kod: S, riktning: sälj, aktier: 612.0, kurs: 187.5, belopp: 114750.0,
+      valuta: USD, kvar: 74207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000313/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 3810.0, kurs: 156.7725, belopp: 597303.0, valuta: USD,
+      kvar: 19918.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000299/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 4266.0, kurs: 157.6951, belopp: 672727.0, valuta: USD,
+      kvar: 15652.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000299/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 3347.0, kurs: 158.6183, belopp: 530895.0, valuta: USD,
+      kvar: 12305.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000299/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 2058.0, kurs: 159.7418, belopp: 328749.0, valuta: USD,
+      kvar: 10247.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000299/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 330.0, kurs: 160.4606, belopp: 52952.0, valuta: USD,
+      kvar: 9917.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000299/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 94406.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 1233324.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 73723.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 618381.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 47203.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 571178.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 73723.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 616898.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 47203.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 569695.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 147446.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 244862.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000298/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 3200.0, kurs: 184.8983, belopp: 591675.0, valuta: USD, kvar: 181133.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000295/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 1800.0, kurs: 185.9465, belopp: 334704.0, valuta: USD, kvar: 179333.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000295/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: option utnyttjad, kod: M, riktning: köp, aktier: 27668.0, kurs: 0.0, belopp: 0.0,
+      valuta: USD, kvar: 37585.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000293/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 13857.0, kurs: 189.59, belopp: 2627149.0,
+      valuta: USD, kvar: 23728.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000293/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Nightingale Todd, roll: President and COO, typ: option utnyttjad, kod: M, riktning: köp, aktier: 29129.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 98592.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000292/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Nightingale Todd, roll: President and COO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 14588.0, kurs: 189.59, belopp: 2765739.0,
+      valuta: USD, kvar: 84004.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000292/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 185.0, kurs: 182.0164, belopp: 33673.0, valuta: USD,
+      kvar: 1138918.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 947.0, kurs: 166.2241, belopp: 157414.0, valuta: USD,
+      kvar: 431453.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 2267.0, kurs: 167.0816, belopp: 378774.0, valuta: USD,
+      kvar: 429186.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1999.0, kurs: 168.154, belopp: 336140.0, valuta: USD,
+      kvar: 427187.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 865.0, kurs: 169.0564, belopp: 146234.0, valuta: USD,
+      kvar: 426322.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 715.0, kurs: 170.2004, belopp: 121693.0, valuta: USD,
+      kvar: 425607.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 456.0, kurs: 171.0208, belopp: 77985.0, valuta: USD,
+      kvar: 425151.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 508.0, kurs: 172.1493, belopp: 87452.0, valuta: USD,
+      kvar: 424643.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 190.0, kurs: 173.1601, belopp: 32900.0, valuta: USD,
+      kvar: 424453.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 203.0, kurs: 174.2682, belopp: 35376.0, valuta: USD,
+      kvar: 424250.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 397.0, kurs: 175.1122, belopp: 69520.0, valuta: USD,
+      kvar: 423853.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 646.0, kurs: 176.7064, belopp: 114152.0, valuta: USD,
+      kvar: 423207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 415.0, kurs: 177.7689, belopp: 73774.0, valuta: USD,
+      kvar: 422792.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 231.0, kurs: 178.5987, belopp: 41256.0, valuta: USD,
+      kvar: 422561.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 46.0, kurs: 180.56, belopp: 8306.0, valuta: USD,
+      kvar: 422515.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 115.0, kurs: 182.0164, belopp: 20932.0, valuta: USD,
+      kvar: 422400.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 3884.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 85811.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 4148.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 89959.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 1836.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 91795.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 19816.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 111611.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 1350.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 112961.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 15545.0, kurs: 189.59, belopp: 2947177.0,
+      valuta: USD, kvar: 97416.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000291/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 17333.0, kurs: 14.1463, belopp: 245198.0,
+      valuta: USD, kvar: 30309.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1640.0, kurs: 166.2241, belopp: 272608.0, valuta: USD,
+      kvar: 28669.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3929.0, kurs: 167.0816, belopp: 656464.0, valuta: USD,
+      kvar: 24740.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3465.0, kurs: 168.154, belopp: 582654.0, valuta: USD,
+      kvar: 21275.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1500.0, kurs: 169.0564, belopp: 253585.0, valuta: USD,
+      kvar: 19775.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1239.0, kurs: 170.2004, belopp: 210878.0, valuta: USD,
+      kvar: 18536.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 789.0, kurs: 171.0208, belopp: 134935.0, valuta: USD,
+      kvar: 17747.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 881.0, kurs: 172.1493, belopp: 151664.0, valuta: USD,
+      kvar: 16866.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 330.0, kurs: 173.1601, belopp: 57143.0, valuta: USD,
+      kvar: 16536.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 352.0, kurs: 174.2682, belopp: 61342.0, valuta: USD,
+      kvar: 16184.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 688.0, kurs: 175.1122, belopp: 120477.0, valuta: USD,
+      kvar: 15496.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1120.0, kurs: 176.7064, belopp: 197911.0, valuta: USD,
+      kvar: 14376.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 720.0, kurs: 177.7689, belopp: 127994.0, valuta: USD,
+      kvar: 13656.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 400.0, kurs: 178.5987, belopp: 71439.0, valuta: USD,
+      kvar: 13256.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 80.0, kurs: 180.56, belopp: 14445.0, valuta: USD,
+      kvar: 13176.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 200.0, kurs: 182.0164, belopp: 36403.0, valuta: USD,
+      kvar: 12976.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1514.0, kurs: 166.2241, belopp: 251663.0, valuta: USD,
+      kvar: 1153404.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3626.0, kurs: 167.0816, belopp: 605838.0, valuta: USD,
+      kvar: 1149778.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3198.0, kurs: 168.154, belopp: 537756.0, valuta: USD,
+      kvar: 1146580.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1385.0, kurs: 169.0564, belopp: 234143.0, valuta: USD,
+      kvar: 1145195.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1144.0, kurs: 170.2004, belopp: 194709.0, valuta: USD,
+      kvar: 1144051.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 728.0, kurs: 171.0208, belopp: 124503.0, valuta: USD,
+      kvar: 1143323.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 813.0, kurs: 172.1493, belopp: 139957.0, valuta: USD,
+      kvar: 1142510.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 305.0, kurs: 173.1601, belopp: 52814.0, valuta: USD,
+      kvar: 1142205.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 325.0, kurs: 174.2682, belopp: 56637.0, valuta: USD,
+      kvar: 1141880.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 635.0, kurs: 175.1122, belopp: 111196.0, valuta: USD,
+      kvar: 1141245.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 1034.0, kurs: 176.7064, belopp: 182714.0, valuta: USD,
+      kvar: 1140211.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 665.0, kurs: 177.7689, belopp: 118216.0, valuta: USD,
+      kvar: 1139546.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 369.0, kurs: 178.5987, belopp: 65903.0, valuta: USD,
+      kvar: 1139177.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 74.0, kurs: 180.56, belopp: 13361.0, valuta: USD,
+      kvar: 1139103.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000290/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 10916.0, kurs: 0.0, belopp: 0.0,
+      valuta: USD, kvar: 79613.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000289/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 1350.0, kurs: 0.0, belopp: 0.0,
+      valuta: USD, kvar: 80963.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000289/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 6144.0, kurs: 189.59,
+      belopp: 1164841.0, valuta: USD, kvar: 74819.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000289/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Wassenaar Yvonne, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 10861.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000288/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Templeton Mark B, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 43949.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000287/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Scheinman Daniel, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 159269.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000286/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Lavender Robert G, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 5146.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000285/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Giancarlo Charles H, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 2048.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000284/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Chew Lewis, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 29809.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000283/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-20', publicerad: '2026-11-24', namn: Battles Kelly Bodnar, roll: styrelse, typ: option utnyttjad, kod: M, riktning: köp, aktier: 539.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 10733.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000282/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 38593.0, kurs: 183.5958, belopp: 7085513.0, valuta: USD, kvar: 179716563.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 51536.0, kurs: 184.5352, belopp: 9510206.0, valuta: USD, kvar: 179665027.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 37402.0, kurs: 185.5069, belopp: 6938329.0, valuta: USD, kvar: 179627625.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 52682.0, kurs: 186.626, belopp: 9831831.0, valuta: USD, kvar: 179574943.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 40226.0, kurs: 187.6257, belopp: 7547431.0, valuta: USD, kvar: 179534717.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 26823.0, kurs: 188.453, belopp: 5054875.0, valuta: USD, kvar: 179507894.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 3825.0, kurs: 189.3492, belopp: 724261.0, valuta: USD, kvar: 179504069.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 8192.0, kurs: 190.7393, belopp: 1562536.0, valuta: USD, kvar: 179495877.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 14073.0, kurs: 191.6774, belopp: 2697476.0, valuta: USD, kvar: 179481804.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 6865.0, kurs: 192.7068, belopp: 1322932.0, valuta: USD, kvar: 179474939.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 14130.0, kurs: 193.5719, belopp: 2735171.0, valuta: USD, kvar: 179460809.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 5637.0, kurs: 194.5768, belopp: 1096829.0, valuta: USD, kvar: 179455172.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-18', publicerad: '2026-11-20', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 16.0, kurs: 195.17, belopp: 3123.0, valuta: USD, kvar: 179455156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000269/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-17', publicerad: '2026-11-19', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: gåva, kod: G, riktning: sälj, aktier: 890000.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 14542507.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000267/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-13', publicerad: '2026-11-17', namn: Chew Lewis, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 2500.0, kurs: 196.8851, belopp: 492213.0, valuta: USD, kvar: 29270.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000265/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 88958.0, kurs: 167.7389, belopp: 14921717.0, valuta: USD,
+      kvar: 179926198.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 69244.0, kurs: 168.5572, belopp: 11671575.0, valuta: USD,
+      kvar: 179856954.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 39733.0, kurs: 169.7598, belopp: 6745066.0, valuta: USD, kvar: 179817221.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 55452.0, kurs: 170.4868, belopp: 9453834.0, valuta: USD, kvar: 179761769.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 4962.0, kurs: 171.5874, belopp: 851417.0, valuta: USD, kvar: 179756807.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 1651.0, kurs: 172.4382, belopp: 284695.0, valuta: USD, kvar: 179755156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000262/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 8775.0, kurs: 159.1067, belopp: 1396161.0, valuta: USD, kvar: 180266381.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 18582.0, kurs: 159.9196, belopp: 2971626.0, valuta: USD, kvar: 180247799.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 21923.0, kurs: 160.773, belopp: 3524626.0, valuta: USD, kvar: 180225876.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 10649.0, kurs: 161.7975, belopp: 1722982.0, valuta: USD, kvar: 180215227.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 8079.0, kurs: 162.823, belopp: 1315447.0, valuta: USD, kvar: 180207148.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 9522.0, kurs: 163.924, belopp: 1560884.0, valuta: USD, kvar: 180197626.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 9029.0, kurs: 164.8862, belopp: 1488757.0, valuta: USD, kvar: 180188597.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 32951.0, kurs: 166.0009, belopp: 5469896.0, valuta: USD, kvar: 180155646.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 77657.0, kurs: 166.8955, belopp: 12960604.0, valuta: USD,
+      kvar: 180077989.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 33469.0, kurs: 167.8798, belopp: 5618769.0, valuta: USD, kvar: 180044520.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 10473.0, kurs: 168.8863, belopp: 1768746.0, valuta: USD, kvar: 180034047.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 10528.0, kurs: 169.9048, belopp: 1788758.0, valuta: USD, kvar: 180023519.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 7664.0, kurs: 170.8644, belopp: 1309505.0, valuta: USD, kvar: 180015855.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 699.0, kurs: 171.4519, belopp: 119845.0, valuta: USD, kvar: 180015156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000260/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 1400.0, kurs: 164.0672, belopp: 229694.0, valuta: USD, kvar: 47010.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000258/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 1200.0, kurs: 165.0033, belopp: 198004.0, valuta: USD, kvar: 45810.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000258/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 900.0, kurs: 166.3643, belopp: 149728.0, valuta: USD, kvar: 44910.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000258/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 167.4054, belopp: 167405.0, valuta: USD, kvar: 43910.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000258/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-04', namn: Templeton Mark B, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 500.0, kurs: 168.848, belopp: 84424.0, valuta: USD, kvar: 43410.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000258/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 13617.0, kurs: 167.506, belopp: 2280929.0, valuta: USD, kvar: 180529431.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 27061.0, kurs: 168.4776, belopp: 4559172.0, valuta: USD, kvar: 180502370.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 11845.0, kurs: 169.3737, belopp: 2006231.0, valuta: USD, kvar: 180490525.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 53787.0, kurs: 170.3498, belopp: 9162605.0, valuta: USD, kvar: 180436738.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 38272.0, kurs: 171.3707, belopp: 6558699.0, valuta: USD, kvar: 180398466.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 91746.0, kurs: 172.4579, belopp: 15822322.0, valuta: USD,
+      kvar: 180306720.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 29129.0, kurs: 173.2074, belopp: 5045358.0, valuta: USD, kvar: 180277591.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 2435.0, kurs: 174.1378, belopp: 424026.0, valuta: USD, kvar: 180275156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 17333.0, kurs: 14.1463, belopp: 245198.0,
+      valuta: USD, kvar: 30309.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 649.0, kurs: 177.9108, belopp: 115464.0, valuta: USD,
+      kvar: 29660.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 486.0, kurs: 179.0184, belopp: 87003.0, valuta: USD,
+      kvar: 29174.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3538.0, kurs: 180.1198, belopp: 637264.0, valuta: USD,
+      kvar: 25636.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 6487.0, kurs: 180.9298, belopp: 1173692.0, valuta: USD,
+      kvar: 19149.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5973.0, kurs: 181.7814, belopp: 1085780.0, valuta: USD,
+      kvar: 13176.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 200.0, kurs: 182.7925, belopp: 36558.0, valuta: USD,
+      kvar: 12976.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 599.0, kurs: 177.9108, belopp: 106569.0, valuta: USD,
+      kvar: 1170319.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 449.0, kurs: 179.0184, belopp: 80379.0, valuta: USD,
+      kvar: 1169870.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3265.0, kurs: 180.1198, belopp: 588091.0, valuta: USD,
+      kvar: 1166605.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5988.0, kurs: 180.9298, belopp: 1083408.0, valuta: USD,
+      kvar: 1160617.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5514.0, kurs: 181.7814, belopp: 1002343.0, valuta: USD,
+      kvar: 1155103.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 185.0, kurs: 182.7925, belopp: 33817.0, valuta: USD,
+      kvar: 1154918.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 374.0, kurs: 177.9108, belopp: 66539.0, valuta: USD,
+      kvar: 442026.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 281.0, kurs: 179.0184, belopp: 50304.0, valuta: USD,
+      kvar: 441745.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 2041.0, kurs: 180.1198, belopp: 367625.0, valuta: USD,
+      kvar: 439704.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3742.0, kurs: 180.9298, belopp: 677039.0, valuta: USD,
+      kvar: 435962.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3446.0, kurs: 181.7814, belopp: 626419.0, valuta: USD,
+      kvar: 432516.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 116.0, kurs: 182.7925, belopp: 21204.0, valuta: USD,
+      kvar: 432400.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 18656.0, kurs: 217.0958, belopp: 4050139.0,
+      valuta: USD, kvar: 4774691.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 18656.0, kurs: 217.0958, belopp: 4050139.0,
+      valuta: USD, kvar: 4774691.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 93241.0, kurs: 217.0958, belopp: 20242229.0,
+      valuta: USD, kvar: 15432507.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 4000.0, kurs: 217.0483, belopp: 868193.0, valuta: USD,
+      kvar: 4793347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 4000.0, kurs: 217.0483, belopp: 868193.0, valuta: USD,
+      kvar: 4793347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 19990.0, kurs: 217.0483, belopp: 4338796.0,
+      valuta: USD, kvar: 15525748.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13860.0, kurs: 217.1408, belopp: 3009571.0,
+      valuta: USD, kvar: 4797347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13860.0, kurs: 217.1408, belopp: 3009571.0,
+      valuta: USD, kvar: 4797347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 69272.0, kurs: 217.1408, belopp: 15041777.0,
+      valuta: USD, kvar: 15545738.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13179.0, kurs: 211.3602, belopp: 2785516.0,
+      valuta: USD, kvar: 4863793.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 51805.0, kurs: 212.2662, belopp: 10996450.0,
+      valuta: USD, kvar: 4811988.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 781.0, kurs: 213.0637, belopp: 166403.0, valuta: USD,
+      kvar: 4811207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13179.0, kurs: 211.3602, belopp: 2785516.0,
+      valuta: USD, kvar: 4863793.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 51805.0, kurs: 212.2662, belopp: 10996450.0,
+      valuta: USD, kvar: 4811988.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 781.0, kurs: 213.0637, belopp: 166403.0, valuta: USD,
+      kvar: 4811207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 65897.0, kurs: 211.3602, belopp: 13928003.0,
+      valuta: USD, kvar: 15877957.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 259045.0, kurs: 212.2662, belopp: 54986498.0,
+      valuta: USD, kvar: 15618912.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 3902.0, kurs: 213.0637, belopp: 831375.0, valuta: USD,
+      kvar: 15615010.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: sälj, kod: S, riktning: sälj, aktier: 1224.0, kurs: 215.0, belopp: 263160.0,
+      valuta: USD, kvar: 68697.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000239/xslF345X06/edgardoc.xml'}
+    agare: []
+  amphenol:
+    cik: 820313
+    namn_sec: AMPHENOL CORP /DE/
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000820313&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-12-03', publicerad: '2026-12-03', namn: Ivas Michael R., roll: VP & Corporate Controller, typ: option utnyttjad, kod: M, riktning: köp, aktier: 100000.0, kurs: 11.185, belopp: 1118500.0,
+      valuta: USD, kvar: 409896.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134310/xslF345X06/tm2631216-4_4seq1.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-03', namn: Ivas Michael R., roll: VP & Corporate Controller, typ: sälj, kod: S, riktning: sälj, aktier: 100000.0, kurs: 83.4661, belopp: 8346610.0, valuta: USD,
+      kvar: 309896.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134310/xslF345X06/tm2631216-4_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Silverman David M, roll: 'EVP, Human Resources', typ: option utnyttjad, kod: M, riktning: köp, aktier: 240000.0, kurs: 10.9975, belopp: 2639400.0,
+      valuta: USD, kvar: 271344.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134307/xslF345X06/tm2631216-3_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Silverman David M, roll: 'EVP, Human Resources', typ: sälj, kod: S, riktning: sälj, aktier: 240000.0, kurs: 83.1917, belopp: 19966008.0, valuta: USD,
+      kvar: 31344.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134307/xslF345X06/tm2631216-3_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Straub Peter, roll: 'President, ISS Division', typ: option utnyttjad, kod: M, riktning: köp, aktier: 88000.0, kurs: 11.275, belopp: 992200.0,
+      valuta: USD, kvar: 88000.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134305/xslF345X06/tm2631216-2_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Straub Peter, roll: 'President, ISS Division', typ: sälj, kod: S, riktning: sälj, aktier: 88000.0, kurs: 83.0332, belopp: 7306922.0, valuta: USD,
+      kvar: 0.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134305/xslF345X06/tm2631216-2_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Straub Peter, roll: 'President, ISS Division', typ: option utnyttjad, kod: M, riktning: köp, aktier: 168000.0, kurs: 16.6475, belopp: 2796780.0,
+      valuta: USD, kvar: 168000.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134305/xslF345X06/tm2631216-2_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Straub Peter, roll: 'President, ISS Division', typ: sälj, kod: S, riktning: sälj, aktier: 168000.0, kurs: 83.0332, belopp: 13949578.0, valuta: USD,
+      kvar: 0.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134305/xslF345X06/tm2631216-2_4seq1.xml'}
+    - {datum: '2026-12-02', publicerad: '2026-12-03', namn: Lampo Craig A, roll: EVP& CFO, typ: gåva, kod: G, riktning: sälj, aktier: 237508.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 0.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926134302/xslF345X06/tm2631216-1_4seq1.xml'}
+    - {datum: '2026-11-30', publicerad: '2026-11-30', namn: Walter Luc, roll: 'President, HES Division', typ: option utnyttjad, kod: M, riktning: köp, aktier: 100000.0, kurs: 18.95, belopp: 1895000.0, valuta: USD,
+      kvar: 630484.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926132798/xslF345X06/tm2630864-1_4seq1.xml'}
+    - {datum: '2026-11-30', publicerad: '2026-11-30', namn: Walter Luc, roll: 'President, HES Division', typ: sälj, kod: S, riktning: sälj, aktier: 100000.0, kurs: 77.6816, belopp: 7768160.0, valuta: USD,
+      kvar: 530484.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926132798/xslF345X06/tm2630864-1_4seq1.xml'}
+    - {datum: '2026-11-27', publicerad: '2026-11-30', namn: Walter Luc, roll: 'President, HES Division', typ: option utnyttjad, kod: M, riktning: köp, aktier: 291460.0, kurs: 18.95, belopp: 5523167.0, valuta: USD,
+      kvar: 998944.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926132798/xslF345X06/tm2630864-1_4seq1.xml'}
+    - {datum: '2026-11-27', publicerad: '2026-11-30', namn: Walter Luc, roll: 'President, HES Division', typ: sälj, kod: S, riktning: sälj, aktier: 291460.0, kurs: 75.0382, belopp: 21870634.0, valuta: USD,
+      kvar: 707484.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926132798/xslF345X06/tm2630864-1_4seq1.xml'}
+    - {datum: '2026-11-27', publicerad: '2026-11-30', namn: Walter Luc, roll: 'President, HES Division', typ: sälj, kod: S, riktning: sälj, aktier: 177000.0, kurs: 75.0264, belopp: 13279673.0, valuta: USD,
+      kvar: 530484.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926132798/xslF345X06/tm2630864-1_4seq1.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Norwitt Richard Adam, roll: 'styrelse, President & CEO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 799576.0, kurs: 11.1863, belopp: 8944297.0,
+      valuta: USD, kvar: 4654590.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926121973/xslF345X06/tm2628914-1_4seq1.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Norwitt Richard Adam, roll: 'styrelse, President & CEO', typ: sälj, kod: S, riktning: sälj, aktier: 799576.0, kurs: 82.4762, belopp: 65945990.0,
+      valuta: USD, kvar: 3855014.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926121973/xslF345X06/tm2628914-1_4seq1.xml'}
+    - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Norwitt Richard Adam, roll: 'styrelse, President & CEO', typ: gåva, kod: G, riktning: sälj, aktier: 200000.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 3655014.0, lank: 'https://www.sec.gov/Archives/edgar/data/820313/000110465926121973/xslF345X06/tm2628914-1_4seq1.xml'}
+    agare: []
+  waste-management:
+    cik: 823768
+    namn_sec: WASTE MANAGEMENT INC
+    lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000823768&type=4&owner=include&count=40
+    insyn:
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: DeSantis Christopher P., roll: SVP Operations - East, typ: option utnyttjad, kod: M, riktning: köp, aktier: 2493.0, kurs: 110.81, belopp: 276249.0,
+      valuta: USD, kvar: 11997.168, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826009176/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-25', publicerad: '2026-11-27', namn: DeSantis Christopher P., roll: SVP Operations - East, typ: sälj, kod: S, riktning: sälj, aktier: 2493.0, kurs: 249.0, belopp: 620757.0, valuta: USD,
+      kvar: 9504.168, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826009176/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Varkey Johnson, roll: SVP-Chief Information Officer, typ: sälj, kod: S, riktning: sälj, aktier: 500.0, kurs: 242.0, belopp: 121000.0, valuta: USD,
+      kvar: 8712.9536, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826008762/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-05', namn: Reed David L., roll: EVP & CFO, typ: gåva, kod: G, riktning: sälj, aktier: 531.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 2373.0, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826008729/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-04', publicerad: '2026-11-05', namn: Reed David L., roll: EVP & CFO, typ: gåva, kod: G, riktning: köp, aktier: 531.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 5888.168, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826008729/xslF345X06/doc4.xml'}
+    - {datum: '2026-11-03', publicerad: '2026-11-04', namn: Reed David L., roll: EVP & CFO, typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 345.0, kurs: 235.5, belopp: 81248.0, valuta: USD, kvar: 2904.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826008658/xslF345X06/doc4.xml'}
+    agare:
+    - {datum: '2026-11-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000110465926128343/xslSCHEDULE_13G_X02/primary_doc.xml'}
