@@ -2,7 +2,6 @@
 # utdelningen), belopp per aktie, valuta och typ (Börsdatas dividendType: 0 ordinarie, 1 extra) – två år bakåt
 # och de beslutade eller föreslagna framåt. Skrivs om av kursjobbet vid varje körning – ändra inte för hand.
 utdelningar:
-  - {bolag: waste-management, exdag: 2024-12-06, belopp: 0.75, valuta: USD, typ: ordinarie}
   - {bolag: alphabet, exdag: 2024-12-09, belopp: 0.2, valuta: USD, typ: ordinarie}
   - {bolag: analog-devices, exdag: 2024-12-09, belopp: 0.92, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2024-12-12, belopp: 0.48, valuta: USD, typ: ordinarie}

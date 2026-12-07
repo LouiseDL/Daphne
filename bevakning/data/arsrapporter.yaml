@@ -5,7 +5,7 @@
 # finansiella tillgångar), at (anläggningstillgångar), kassa, ot (omsättningstillgångar), ta, ek, ls/ks (lång- och
 # kortfristiga skulder), nd (nettoskuld), cfo/cfi/cff (kassaflödet). Bolag utanför portföljerna (utanfor) har också
 # senaste stängningskursen. Inga estimat. Skrivs om av kursjobbet – ändra inte för hand.
-datum: '2026-12-06'
+datum: '2026-12-07'
 bolag:
   alphabet:
     namn: Alphabet Inc
@@ -92,9 +92,9 @@ bolag:
     - {ar: 2023, slut: '2023-10-31', oms: 12305.539, brutto: 7877.218, ebit: 3983.822, ptax: 3608.003, vinst: 3314.579, eps: 6.6, aktier: 502.232, utd: 3.34, imm: 38225.091, mat: 3219.157, fin: 2966.208,
       at: 44410.456, kassa: 958.061, ot: 4384.022, ta: 48794.478, ek: 35565.122, ls: 10028.385, ks: 3200.971, nd: 6055.417, cfo: 4817.634, cfi: -1266.385, cff: -4063.76, ebitda: 6276.925, pe: 27.46, evebit: 24.37}
     - {ar: 2024, slut: '2024-10-31', oms: 9427.157, brutto: 5381.343, ebit: 2070.056, ptax: 1777.34, vinst: 1635.273, eps: 3.3, aktier: 496.166, utd: 3.62, imm: 36495.239, mat: 3415.55, fin: 2832.834, at: 42743.623,
-      kassa: 2363.164, ot: 5484.654, ta: 48228.277, ek: 35176.317, ls: 10063.68, ks: 2988.28, nd: 5286.653, cfo: 3852.529, cfi: -1104.858, cff: -1714.39, ebitda: 1315.272, pe: 66.38, evebit: 55.06}
+      kassa: 2363.164, ot: 5484.654, ta: 48228.277, ek: 35176.317, ls: 10063.68, ks: 2988.28, nd: 5286.653, cfo: 3852.529, cfi: -1104.858, cff: -1714.39, ebitda: 4174.372, pe: 66.38, evebit: 55.06}
     - {ar: 2025, slut: '2025-10-31', oms: 11019.707, brutto: 6773.478, ebit: 3002.476, ptax: 2712.112, vinst: 2267.342, eps: 4.59, aktier: 494.381, utd: 3.89, imm: 34958.995, mat: 3315.696, fin: 2609.96,
-      at: 40884.651, kassa: 3652.321, ot: 7108.061, ta: 47992.712, ek: 33815.755, ls: 10931.156, ks: 3245.801, nd: 5012.289, cfo: 4812.202, cfi: -1321.521, cff: -2982.617, ebitda: 2252.814, pe: 54.91, evebit: 43.17}
+      at: 40884.651, kassa: 3652.321, ot: 7108.061, ta: 47992.712, ek: 33815.755, ls: 10931.156, ks: 3245.801, nd: 5012.289, cfo: 4812.202, cfi: -1321.521, cff: -2982.617, ebitda: 5001.321, pe: 54.91, evebit: 43.17}
     - {ar: 2026, slut: '2026-10-31', oms: 15179.047, brutto: 10225.038, ebit: 5881.955, ptax: 5650.464, vinst: 4997.425, eps: 10.27, aktier: 486.516, utd: 4.29, imm: 35014.453, mat: 3537.488, fin: 2541.798,
       at: 41093.739, kassa: 5198.165, ot: 10432.935, ta: 51526.674, ek: 33908.669, ls: 11962.909, ks: 5655.096, nd: 6301.228, cfo: 6185.545, cfi: -1372.991, cff: -2413.506}
   arista:
