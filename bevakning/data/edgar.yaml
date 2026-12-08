@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-07'
+datum: '2026-12-08'
 bolag:
   tsmc:
     cik: 1046179
@@ -48,14 +48,6 @@ bolag:
     - {datum: '2026-11-05', publicerad: '2026-11-09', namn: Splinter Michael R, roll: styrelse, typ: köp, kod: P, riktning: köp, aktier: 840.0, kurs: 357.0, belopp: 299880.0, valuta: USD, kvar: 8405.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000734/xslF345X06/wk-form4_1794222904.xml'}
     - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 1000.0, kurs: 71.49, belopp: 71490.0, valuta: USD, kvar: 8000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000732/xslF345X06/wk-form4_1793707033.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 40.0, kurs: 79.39, belopp: 3176.0, valuta: USD, kvar: 1341.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000724/xslF345X06/wk-form4_1791455755.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yeap Choh Fei, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 52.0, kurs: 79.39, belopp: 4128.0, valuta: USD, kvar: 53.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000723/xslF345X06/wk-form4_1791455750.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Zhang Kevin Xiaoqiang, roll: SVP and Deputy Co-COO, typ: köp, kod: P, riktning: köp, aktier: 59.0, kurs: 79.39, belopp: 4684.0, valuta: USD, kvar: 7406.0,
-      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000722/xslF345X06/wk-form4_1791455743.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Yoo Chue-San, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 50.0, kurs: 79.39, belopp: 3970.0, valuta: USD, kvar: 6744.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000721/xslF345X06/wk-form4_1791455737.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Wu Shien-Yang, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 53.0, kurs: 79.39, belopp: 4208.0, valuta: USD, kvar: 6915.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000716/xslF345X06/wk-form4_1791455553.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-08', namn: Wei Che-Chia, roll: 'styrelse, Chairman and CEO', typ: köp, kod: P, riktning: köp, aktier: 144.0, kurs: 79.39, belopp: 11432.0, valuta: USD, kvar: 18280.0,
-      lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000715/xslF345X06/wk-form4_1791455546.xml'}
     agare:
     - {datum: '2026-10-27', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000201238326003352/xslSCHEDULE_13G_X02/primary_doc.xml'}
   emerson:
@@ -376,6 +368,92 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 48314.0, kurs: 199.2102, belopp: 9624642.0,
+      valuta: USD, kvar: 4682105.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 21363.0, kurs: 200.6494, belopp: 4286473.0,
+      valuta: USD, kvar: 4660742.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 65549.0, kurs: 201.5501, belopp: 13211408.0,
+      valuta: USD, kvar: 4595193.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 20073.0, kurs: 202.4352, belopp: 4063482.0,
+      valuta: USD, kvar: 4575120.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 33141.0, kurs: 203.5863, belopp: 6747054.0,
+      valuta: USD, kvar: 4541979.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 5772.0, kurs: 204.3023, belopp: 1179233.0, valuta: USD,
+      kvar: 4536207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 48314.0, kurs: 199.2102, belopp: 9624642.0,
+      valuta: USD, kvar: 4682105.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 21363.0, kurs: 200.6494, belopp: 4286473.0,
+      valuta: USD, kvar: 4660742.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 65549.0, kurs: 201.5501, belopp: 13211408.0,
+      valuta: USD, kvar: 4595193.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 20073.0, kurs: 202.4352, belopp: 4063482.0,
+      valuta: USD, kvar: 4575120.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 33141.0, kurs: 203.5863, belopp: 6747054.0,
+      valuta: USD, kvar: 4541979.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 5772.0, kurs: 204.3023, belopp: 1179233.0, valuta: USD,
+      kvar: 4536207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 1012.0, kurs: 199.2102, belopp: 201601.0, valuta: USD,
+      kvar: 23059.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 448.0, kurs: 200.6494, belopp: 89891.0, valuta: USD,
+      kvar: 22611.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 1374.0, kurs: 201.5501, belopp: 276930.0, valuta: USD,
+      kvar: 21237.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 421.0, kurs: 202.4352, belopp: 85225.0, valuta: USD,
+      kvar: 20816.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 695.0, kurs: 203.5863, belopp: 141492.0, valuta: USD,
+      kvar: 20121.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 121.0, kurs: 204.3023, belopp: 24721.0, valuta: USD,
+      kvar: 20000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 1012.0, kurs: 199.2102, belopp: 201601.0, valuta: USD,
+      kvar: 23059.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 448.0, kurs: 200.6494, belopp: 89891.0, valuta: USD,
+      kvar: 22611.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 1374.0, kurs: 201.5501, belopp: 276930.0, valuta: USD,
+      kvar: 21237.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 421.0, kurs: 202.4352, belopp: 85225.0, valuta: USD,
+      kvar: 20816.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 695.0, kurs: 203.5863, belopp: 141492.0, valuta: USD,
+      kvar: 20121.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 121.0, kurs: 204.3023, belopp: 24721.0, valuta: USD,
+      kvar: 20000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 229424.0, kurs: 199.2102, belopp: 45703601.0,
+      valuta: USD, kvar: 14102849.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 101450.0, kurs: 200.6494, belopp: 20355882.0,
+      valuta: USD, kvar: 14001399.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 311277.0, kurs: 201.5501, belopp: 62737910.0,
+      valuta: USD, kvar: 13690122.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 95321.0, kurs: 202.4352, belopp: 19296326.0,
+      valuta: USD, kvar: 13594801.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 157379.0, kurs: 203.5863, belopp: 32040208.0,
+      valuta: USD, kvar: 13437422.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 27412.0, kurs: 204.3023, belopp: 5600335.0,
+      valuta: USD, kvar: 13410010.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Scheinman Daniel, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 8000.0, kurs: 200.0441, belopp: 1600353.0, valuta: USD, kvar: 151269.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000322/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 19323.0, kurs: 193.011, belopp: 3729552.0, valuta: USD, kvar: 179435833.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 22482.0, kurs: 193.9487, belopp: 4360355.0, valuta: USD, kvar: 179413351.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 25700.0, kurs: 195.1046, belopp: 5014188.0, valuta: USD, kvar: 179387651.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 24728.0, kurs: 196.11, belopp: 4849408.0, valuta: USD, kvar: 179362923.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 10693.0, kurs: 197.0969, belopp: 2107557.0, valuta: USD, kvar: 179352230.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 27822.0, kurs: 198.0974, belopp: 5511466.0, valuta: USD, kvar: 179324408.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 55632.0, kurs: 198.9851, belopp: 11069939.0, valuta: USD,
+      kvar: 179268776.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 38895.0, kurs: 199.9686, belopp: 7777779.0, valuta: USD, kvar: 179229881.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 31688.0, kurs: 200.9606, belopp: 6368039.0, valuta: USD, kvar: 179198193.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 23214.0, kurs: 201.9957, belopp: 4689128.0, valuta: USD, kvar: 179174979.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 11457.0, kurs: 202.8287, belopp: 2323808.0, valuta: USD, kvar: 179163522.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 8366.0, kurs: 203.8565, belopp: 1705463.0, valuta: USD, kvar: 179155156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000321/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 44272.0, kurs: 199.2351, belopp: 8820536.0,
       valuta: USD, kvar: 4730419.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000316/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-02', publicerad: '2026-12-04', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 44272.0, kurs: 199.2351, belopp: 8820536.0,
@@ -714,26 +792,6 @@ bolag:
       valuta: USD, kvar: 4797347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
     - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 69272.0, kurs: 217.1408, belopp: 15041777.0,
       valuta: USD, kvar: 15545738.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13179.0, kurs: 211.3602, belopp: 2785516.0,
-      valuta: USD, kvar: 4863793.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 51805.0, kurs: 212.2662, belopp: 10996450.0,
-      valuta: USD, kvar: 4811988.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 781.0, kurs: 213.0637, belopp: 166403.0, valuta: USD,
-      kvar: 4811207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13179.0, kurs: 211.3602, belopp: 2785516.0,
-      valuta: USD, kvar: 4863793.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 51805.0, kurs: 212.2662, belopp: 10996450.0,
-      valuta: USD, kvar: 4811988.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 781.0, kurs: 213.0637, belopp: 166403.0, valuta: USD,
-      kvar: 4811207.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 65897.0, kurs: 211.3602, belopp: 13928003.0,
-      valuta: USD, kvar: 15877957.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 259045.0, kurs: 212.2662, belopp: 54986498.0,
-      valuta: USD, kvar: 15618912.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 3902.0, kurs: 213.0637, belopp: 831375.0, valuta: USD,
-      kvar: 15615010.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000240/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-06', publicerad: '2026-10-08', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: sälj, kod: S, riktning: sälj, aktier: 1224.0, kurs: 215.0, belopp: 263160.0,
-      valuta: USD, kvar: 68697.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000239/xslF345X06/edgardoc.xml'}
     agare: []
   amphenol:
     cik: 820313
@@ -779,6 +837,8 @@ bolag:
     namn_sec: WASTE MANAGEMENT INC
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000823768&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-07', publicerad: '2026-12-07', namn: Fish James C Jr, roll: Chief Executive Officer, typ: gåva, kod: G, riktning: sälj, aktier: 25000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 195087.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826009496/xslF345X06/doc4.xml'}
     - {datum: '2026-11-25', publicerad: '2026-11-27', namn: DeSantis Christopher P., roll: SVP Operations - East, typ: option utnyttjad, kod: M, riktning: köp, aktier: 2493.0, kurs: 110.81, belopp: 276249.0,
       valuta: USD, kvar: 11997.168, lank: 'https://www.sec.gov/Archives/edgar/data/823768/000122520826009176/xslF345X06/doc4.xml'}
     - {datum: '2026-11-25', publicerad: '2026-11-27', namn: DeSantis Christopher P., roll: SVP Operations - East, typ: sälj, kod: S, riktning: sälj, aktier: 2493.0, kurs: 249.0, belopp: 620757.0, valuta: USD,
