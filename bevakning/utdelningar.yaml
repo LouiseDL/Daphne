@@ -100,7 +100,7 @@ utdelningar:
   - {bolag: waste-management, exdag: 2026-12-04, belopp: 0.95, valuta: USD, typ: ordinarie}
   - {bolag: alphabet, exdag: 2026-12-07, belopp: 0.22, valuta: USD, typ: ordinarie}
   - {bolag: analog-devices, exdag: 2026-12-07, belopp: 1.1, valuta: USD, typ: ordinarie}
-  - {bolag: tsmc, exdag: 2026-12-10, belopp: 0.86, valuta: USD, typ: ordinarie}
+  - {bolag: tsmc, exdag: 2026-12-10, belopp: 0.84, valuta: USD, typ: ordinarie}
   - {bolag: prologis, exdag: 2026-12-16, belopp: 1.07, valuta: USD, typ: ordinarie}
   - {bolag: amphenol, exdag: 2026-12-22, belopp: 0.15, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2027-03-11, belopp: 1.08, valuta: USD, typ: ordinarie}
