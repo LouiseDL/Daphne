@@ -1,12 +1,11 @@
 # Riksbanken (SWEA): styrräntan och statsobligationsräntorna 2, 5 och 10 år (nollkupong), dag för dag de senaste
 # 120 dagarna. Skrivs om av källjobbet – ändra inte för hand.
-datum: '2026-12-08'
+datum: '2026-12-09'
 serier:
   styrranta:
     serie: SECBREPOEFF
-    senast: &id001 {datum: '2026-12-08', varde: 2}
+    senast: &id001 {datum: '2026-12-09', varde: 2}
     observationer:
-    - {datum: '2026-08-10', varde: 1.75}
     - {datum: '2026-08-11', varde: 1.75}
     - {datum: '2026-08-12', varde: 1.75}
     - {datum: '2026-08-13', varde: 1.75}
@@ -92,12 +91,12 @@ serier:
     - {datum: '2026-12-03', varde: 2}
     - {datum: '2026-12-04', varde: 2}
     - {datum: '2026-12-07', varde: 2}
+    - {datum: '2026-12-08', varde: 2}
     - *id001
   obligation_2ar:
     serie: SEGVB2YC
-    senast: &id002 {datum: '2026-12-07', varde: 2.736}
+    senast: &id002 {datum: '2026-12-08', varde: 2.719}
     observationer:
-    - {datum: '2026-08-10', varde: 2.479}
     - {datum: '2026-08-11', varde: 2.444}
     - {datum: '2026-08-12', varde: 2.441}
     - {datum: '2026-08-13', varde: 2.416}
@@ -182,12 +181,12 @@ serier:
     - {datum: '2026-12-02', varde: 2.735}
     - {datum: '2026-12-03', varde: 2.743}
     - {datum: '2026-12-04', varde: 2.729}
+    - {datum: '2026-12-07', varde: 2.736}
     - *id002
   obligation_5ar:
     serie: SEGVB5YC
-    senast: &id003 {datum: '2026-12-07', varde: 2.796}
+    senast: &id003 {datum: '2026-12-08', varde: 2.765}
     observationer:
-    - {datum: '2026-08-10', varde: 2.752}
     - {datum: '2026-08-11', varde: 2.736}
     - {datum: '2026-08-12', varde: 2.715}
     - {datum: '2026-08-13', varde: 2.678}
@@ -272,12 +271,12 @@ serier:
     - {datum: '2026-12-02', varde: 2.85}
     - {datum: '2026-12-03', varde: 2.847}
     - {datum: '2026-12-04', varde: 2.804}
+    - {datum: '2026-12-07', varde: 2.796}
     - *id003
   obligation_10ar:
     serie: SEGVB10YC
-    senast: &id004 {datum: '2026-12-07', varde: 2.975}
+    senast: &id004 {datum: '2026-12-08', varde: 2.94}
     observationer:
-    - {datum: '2026-08-10', varde: 3.032}
     - {datum: '2026-08-11', varde: 3.011}
     - {datum: '2026-08-12', varde: 3}
     - {datum: '2026-08-13', varde: 2.967}
@@ -362,4 +361,5 @@ serier:
     - {datum: '2026-12-02', varde: 3.04}
     - {datum: '2026-12-03', varde: 3.02}
     - {datum: '2026-12-04', varde: 2.999}
+    - {datum: '2026-12-07', varde: 2.975}
     - *id004

@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-08'
+datum: '2026-12-09'
 bolag:
   tsmc:
     cik: 1046179
@@ -55,6 +55,10 @@ bolag:
     namn_sec: EMERSON ELECTRIC CO
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000032604&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-07', publicerad: '2026-12-08', namn: Train Michael H., roll: SVP & Chief Sustain Officer, typ: gåva, kod: G, riktning: sälj, aktier: 14383.0, kurs: null, belopp: null, valuta: USD,
+      kvar: 213161.184, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000168696326000014/xslF345X06/wk-form4_1796764093.xml'}
+    - {datum: '2026-12-04', publicerad: '2026-12-08', namn: Karsanbhai Surendralal Lanca, roll: 'styrelse, President & CEO', typ: gåva, kod: G, riktning: sälj, aktier: 6075.0, kurs: null, belopp: null,
+      valuta: USD, kvar: 378830.0331, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000175488126000016/xslF345X06/wk-form4_1796764131.xml'}
     - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: sälj, aktier: 48896.0, kurs: null, belopp: null, valuta: USD, kvar: 49812.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000016/xslF345X06/wk-form4_1795640717.xml'}
     - {datum: '2026-11-23', publicerad: '2026-11-25', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: köp, aktier: 48896.0, kurs: null, belopp: null, valuta: USD, kvar: 208535.0,
@@ -786,12 +790,6 @@ bolag:
       kvar: 4793347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
     - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 19990.0, kurs: 217.0483, belopp: 4338796.0,
       valuta: USD, kvar: 15525748.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13860.0, kurs: 217.1408, belopp: 3009571.0,
-      valuta: USD, kvar: 4797347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 13860.0, kurs: 217.1408, belopp: 3009571.0,
-      valuta: USD, kvar: 4797347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-07', publicerad: '2026-10-09', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 69272.0, kurs: 217.1408, belopp: 15041777.0,
-      valuta: USD, kvar: 15545738.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000242/xslF345X06/edgardoc.xml'}
     agare: []
   amphenol:
     cik: 820313
