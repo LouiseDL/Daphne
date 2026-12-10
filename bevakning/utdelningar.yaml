@@ -2,8 +2,6 @@
 # utdelningen), belopp per aktie, valuta och typ (Börsdatas dividendType: 0 ordinarie, 1 extra) – två år bakåt
 # och de beslutade eller föreslagna framåt. Skrivs om av kursjobbet vid varje körning – ändra inte för hand.
 utdelningar:
-  - {bolag: alphabet, exdag: 2024-12-09, belopp: 0.2, valuta: USD, typ: ordinarie}
-  - {bolag: analog-devices, exdag: 2024-12-09, belopp: 0.92, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2024-12-12, belopp: 0.48, valuta: USD, typ: ordinarie}
   - {bolag: prologis, exdag: 2024-12-16, belopp: 0.96, valuta: USD, typ: ordinarie}
   - {bolag: amphenol, exdag: 2024-12-17, belopp: 0.08, valuta: USD, typ: ordinarie}
@@ -103,4 +101,5 @@ utdelningar:
   - {bolag: tsmc, exdag: 2026-12-10, belopp: 0.84, valuta: USD, typ: ordinarie}
   - {bolag: prologis, exdag: 2026-12-16, belopp: 1.07, valuta: USD, typ: ordinarie}
   - {bolag: amphenol, exdag: 2026-12-22, belopp: 0.15, valuta: USD, typ: ordinarie}
+  - {bolag: jpmorgan, exdag: 2027-01-06, belopp: 1.65, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2027-03-11, belopp: 1.08, valuta: USD, typ: ordinarie}
