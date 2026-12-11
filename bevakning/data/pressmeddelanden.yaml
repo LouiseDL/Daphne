@@ -1,4 +1,7 @@
 # Bolagens pressmeddelanden de senaste 14 dagarna, ur MFN:s flöde och flödena i bevakning/kallor/rss.yaml.
 # Skrivs om av källjobbet – ändra inte för hand. Kvällsbevakningen läser den först.
-datum: '2026-12-07'
-bolag: {}
+datum: '2026-12-11'
+bolag:
+  costco:
+  - {datum: '2026-12-10', rubrik: Costco Wholesale Corporation Reports First Quarter Fiscal Year 2027 Operating Results, lank: 'https://mfn.se/one/a/costco/costco-wholesale-corporation-reports-first-quarter-fiscal-year-2027-operating-results-0b485942',
+    kalla: MFN}

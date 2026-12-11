@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-09'
+datum: '2026-12-11'
 bolag:
   tsmc:
     cik: 1046179
@@ -379,6 +379,18 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 24599.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 546579.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 100000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 646579.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 24599.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 545096.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 100000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 645096.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 49198.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 294060.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 200000.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 94060.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 48314.0, kurs: 199.2102, belopp: 9624642.0,
       valuta: USD, kvar: 4682105.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000323/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-03', publicerad: '2026-12-07', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 21363.0, kurs: 200.6494, belopp: 4286473.0,
