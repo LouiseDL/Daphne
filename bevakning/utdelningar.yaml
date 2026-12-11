@@ -100,6 +100,7 @@ utdelningar:
   - {bolag: analog-devices, exdag: 2026-12-07, belopp: 1.1, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2026-12-10, belopp: 0.84, valuta: USD, typ: ordinarie}
   - {bolag: prologis, exdag: 2026-12-16, belopp: 1.07, valuta: USD, typ: ordinarie}
+  - {bolag: broadcom, exdag: 2026-12-21, belopp: 0.72, valuta: USD, typ: ordinarie}
   - {bolag: amphenol, exdag: 2026-12-22, belopp: 0.15, valuta: USD, typ: ordinarie}
   - {bolag: jpmorgan, exdag: 2027-01-06, belopp: 1.65, valuta: USD, typ: ordinarie}
   - {bolag: tsmc, exdag: 2027-03-11, belopp: 1.08, valuta: USD, typ: ordinarie}
