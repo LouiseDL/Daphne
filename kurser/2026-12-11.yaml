@@ -3,24 +3,25 @@
 # betyder kronor, annars {kurs, valuta}. GBX = pence.
 
 datum: 2026-12-11
-kalla: 'Yahoo Finance (gratis, scripts/kurser_gratis.py, 2026-12-11): 23 poster; MSCI ACWI USD = ETF:en ACWI som närmevärde. ECB: valutorna 2026-12-11.'
+kalla: 'Börsdata (API): Global och FOLO och Global Trends (13 av 22) och OMXSPI. ECB: valutorna 2026-12-11. Hämtat av kursjobbet 2026-12-12 07.04. Yahoo Finance (gratis, scripts/kurser_gratis.py, 2026-12-11): 23 poster; MSCI ACWI USD = ETF:en ACWI som närmevärde. ECB: valutorna 2026-12-11.'
 valutor: # kronor per enhet (ECB:s referenskurser)
   EUR: 11.2785
   USD: 10.4238
   GBP: 13.5064
   CHF: 12.1313
   CAD: 7.2652
+  BRL: 1.81683
   JPY: 0.0646629
   DKK: 1.50881
   NOK: 1.05151
-  HKD: 1.33078
-  KRW: 0.00786402
   AUD: 6.81028
-  BRL: 1.81683
-  INR: 0.11278
-  SGD: 8.04228
   CNY: 1.5603
+  HKD: 1.33078
+  INR: 0.11278
+  KRW: 0.00786402
+  SGD: 8.04228
 index: # samma namn som index i portföljfilerna
+  OMXSPI: 1150.33
   MSCI ACWI USD: 146.69
 kurser:
   alphabet: {kurs: 268.85, valuta: USD}

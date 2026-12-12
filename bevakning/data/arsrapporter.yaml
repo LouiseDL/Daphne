@@ -5,7 +5,7 @@
 # finansiella tillgångar), at (anläggningstillgångar), kassa, ot (omsättningstillgångar), ta, ek, ls/ks (lång- och
 # kortfristiga skulder), nd (nettoskuld), cfo/cfi/cff (kassaflödet). Bolag utanför portföljerna (utanfor) har också
 # senaste stängningskursen. Inga estimat. Skrivs om av kursjobbet – ändra inte för hand.
-datum: '2026-12-07'
+datum: '2026-12-12'
 bolag:
   alphabet:
     namn: Alphabet Inc
@@ -251,7 +251,7 @@ bolag:
     namn: JPMorgan Chase & Co
     insId: 13334
     rapportvaluta: USD
-    senaste: {period: Q3 2026, slut: '2026-09-30', nd: 531499, aktier: 2678.6, kassa: 0, ek: 372368}
+    senaste: {period: Q3 2026, slut: '2026-09-30', nd: 3689413, aktier: 2678.6, kassa: 0, ek: 372368}
     ar:
     - {ar: 2014, slut: '2014-12-31', oms: 95112, brutto: 95112, ebit: 30699, ptax: 30699, vinst: 21745, eps: 5.33, aktier: 3763.5, utd: 1.58, imm: 56275, mat: 15133, fin: 2500866, at: 2572274, kassa: 0,
       ot: 0, ta: 2572274, ek: 231727, ls: 2340547, ks: 0, nd: 1416165, cfo: 36593, cfi: -165636, cff: 118228, ebitda: 35458, pe: 10.66, evebit: 53.1}
