@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-11'
+datum: '2026-12-14'
 bolag:
   tsmc:
     cik: 1046179
@@ -364,16 +364,6 @@ bolag:
     - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000370/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000369/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000368/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000361/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000360/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000359/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000358/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000353/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000352/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000351/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000350/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000349/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-13', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000348/xslSCHEDULE_13G_X02/primary_doc.xml'}
   arista:
     cik: 1596532
     namn_sec: Arista Networks, Inc.
@@ -797,18 +787,6 @@ bolag:
       kvar: 432516.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
     - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 116.0, kurs: 182.7925, belopp: 21204.0, valuta: USD,
       kvar: 432400.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 18656.0, kurs: 217.0958, belopp: 4050139.0,
-      valuta: USD, kvar: 4774691.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 18656.0, kurs: 217.0958, belopp: 4050139.0,
-      valuta: USD, kvar: 4774691.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-09', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 93241.0, kurs: 217.0958, belopp: 20242229.0,
-      valuta: USD, kvar: 15432507.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 4000.0, kurs: 217.0483, belopp: 868193.0, valuta: USD,
-      kvar: 4793347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 4000.0, kurs: 217.0483, belopp: 868193.0, valuta: USD,
-      kvar: 4793347.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-08', publicerad: '2026-10-13', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: sälj, kod: S, riktning: sälj, aktier: 19990.0, kurs: 217.0483, belopp: 4338796.0,
-      valuta: USD, kvar: 15525748.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000244/xslF345X06/edgardoc.xml'}
     agare: []
   amphenol:
     cik: 820313
