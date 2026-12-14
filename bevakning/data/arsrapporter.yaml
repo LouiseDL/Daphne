@@ -5,7 +5,7 @@
 # finansiella tillgångar), at (anläggningstillgångar), kassa, ot (omsättningstillgångar), ta, ek, ls/ks (lång- och
 # kortfristiga skulder), nd (nettoskuld), cfo/cfi/cff (kassaflödet). Bolag utanför portföljerna (utanfor) har också
 # senaste stängningskursen. Inga estimat. Skrivs om av kursjobbet – ändra inte för hand.
-datum: '2026-12-12'
+datum: '2026-12-14'
 bolag:
   alphabet:
     namn: Alphabet Inc
@@ -134,29 +134,29 @@ bolag:
     senaste: {period: Q3 2026, slut: '2026-07-31', nd: 35444, aktier: 4766, kassa: 23975, ek: 99690}
     ar:
     - {ar: 2014, slut: '2014-10-31', oms: 4269, brutto: 1877, ebit: 578, ptax: 342, vinst: 263, eps: 0.123, aktier: 2510, utd: 0.113, imm: 5213, mat: 1158, fin: 285, at: 6656, kassa: 1604, ot: 3835, ta: 10491,
-      ek: 3243, ls: 6232, ks: 1016, nd: 3905, cfo: 1175, cfi: -5885, cff: 5329, ebitda: 1203, pe: 77.34, evebit: 48.07}
+      ek: 3243, ls: 6232, ks: 1016, nd: 3905, cfo: 1175, cfi: -5885, cff: 5329, ebitda: 381, pe: 77.34, evebit: 48.07}
     - {ar: 2015, slut: '2015-10-31', oms: 6824, brutto: 3553, ebit: 1769, ptax: 1467, vinst: 1364, eps: 0.527, aktier: 2640, utd: 0.155, imm: 4951, mat: 1460, fin: 345, at: 6756, kassa: 1822, ot: 3759,
-      ta: 10515, ek: 4714, ls: 4682, ks: 1119, nd: 2050, cfo: 2318, cfi: -241, cff: -1859, ebitda: 2731, pe: 25.09, evebit: 20.89}
+      ta: 10515, ek: 4714, ls: 4682, ks: 1119, nd: 2050, cfo: 2318, cfi: -241, cff: -1859, ebitda: 1520, pe: 25.09, evebit: 20.89}
     - {ar: 2016, slut: '2016-10-31', oms: 13240, brutto: 5940, ebit: 587, ptax: -1107, vinst: -1739, eps: -0.446, aktier: 3660, utd: 0.194, imm: 39800, mat: 2509, fin: 532, at: 42841, kassa: 3097, ot: 7125,
-      ta: 49966, ek: 21876, ls: 25012, ks: 3078, nd: 10545, cfo: 3411, cfi: -9840, cff: 7704, ebitda: 3629, pe: -38.28, evebit: 124.4}
+      ta: 49966, ek: 21876, ls: 25012, ks: 3078, nd: 10545, cfo: 3411, cfi: -9840, cff: 7704, ebitda: -1286, pe: -38.28, evebit: 124.4}
     - {ar: 2017, slut: '2017-10-31', oms: 17636, brutto: 8509, ebit: 2654, ptax: 1825, vinst: 1692, eps: 0.419, aktier: 4050, utd: 0.408, imm: 35538, mat: 2599, fin: 458, at: 38595, kassa: 11204, ot: 15823,
-      ta: 54418, ek: 23186, ls: 28703, ks: 2529, nd: 6344, cfo: 6551, cfi: -674, cff: 2230, ebitda: 7391, pe: 62.98, evebit: 42.66}
+      ta: 54418, ek: 23186, ls: 28703, ks: 2529, nd: 6344, cfo: 6551, cfi: -674, cff: 2230, ebitda: 890, pe: 62.98, evebit: 42.66}
     - {ar: 2018, slut: '2018-10-31', oms: 20848, brutto: 10733, ebit: 5368, ptax: 4545, vinst: 12259, eps: 2.8409, aktier: 4190.476, utd: 0.7, imm: 37675, mat: 2635, fin: 707, at: 41017, kassa: 4292, ot: 9107,
-      ta: 50124, ek: 26657, ls: 21129, ks: 2338, nd: 13201, cfo: 8880, cfi: -4674, cff: -11118, ebitda: 9449, pe: 8, evebit: 20.2}
+      ta: 50124, ek: 26657, ls: 21129, ks: 2338, nd: 13201, cfo: 8880, cfi: -4674, cff: -11118, ebitda: 4827, pe: 8, evebit: 20.2}
     - {ar: 2019, slut: '2019-10-31', oms: 22597, brutto: 12483, ebit: 4180, ptax: 2226, vinst: 2724, eps: 0.6783, aktier: 3989.975, utd: 1.06, imm: 54268, mat: 2565, fin: 743, at: 57576, kassa: 5055, ot: 9917,
-      ta: 67493, ek: 24970, ls: 35624, ks: 6899, nd: 27743, cfo: 9697, cfi: -15422, cff: 6488, ebitda: 9988, pe: 48.33, evebit: 37.93}
+      ta: 67493, ek: 24970, ls: 35624, ks: 6899, nd: 27743, cfo: 9697, cfi: -15422, cff: 6488, ebitda: 2282, pe: 48.33, evebit: 37.93}
     - {ar: 2020, slut: '2020-10-31', oms: 23888, brutto: 13516, ebit: 4212, ptax: 2443, vinst: 2960, eps: 0.6607, aktier: 4030.075, utd: 1.3, imm: 60229, mat: 2509, fin: 1300, at: 64038, kassa: 7618, ot: 11895,
-      ta: 75933, ek: 23901, ls: 45661, ks: 6371, nd: 33444, cfo: 12061, cfi: -11109, cff: 1611, ebitda: 11117, pe: 62.06, evebit: 47.17}
+      ta: 75933, ek: 23901, ls: 45661, ks: 6371, nd: 33444, cfo: 12061, cfi: -11109, cff: 1611, ebitda: 1811, pe: 62.06, evebit: 47.17}
     - {ar: 2021, slut: '2021-10-31', oms: 27450, brutto: 16844, ebit: 8667, ptax: 6765, vinst: 6736, eps: 1.57, aktier: 4100, utd: 1.44, imm: 54824, mat: 2348, fin: 1812, at: 58984, kassa: 12163, ot: 16586,
-      ta: 75570, ek: 24989, ls: 44300, ks: 6281, nd: 27567, cfo: 13764, cfi: -245, cff: -8974, ebitda: 14708, pe: 37.16, evebit: 30.78}
+      ta: 75570, ek: 24989, ls: 44300, ks: 6281, nd: 27567, cfo: 13764, cfi: -245, cff: -8974, ebitda: 6691, pe: 37.16, evebit: 30.78}
     - {ar: 2022, slut: '2022-10-31', oms: 33203, brutto: 22095, ebit: 14282, ptax: 12434, vinst: 11495, eps: 2.74, aktier: 4089, utd: 1.64, imm: 50725, mat: 2223, fin: 1797, at: 54745, kassa: 12416, ot: 18504,
-      ta: 73249, ek: 22709, ls: 43488, ks: 7052, nd: 27099, cfo: 16736, cfi: -667, cff: -15816, ebitda: 19266, pe: 19.38, evebit: 17.1}
+      ta: 73249, ek: 22709, ls: 43488, ks: 7052, nd: 27099, cfo: 16736, cfi: -667, cff: -15816, ebitda: 12770, pe: 19.38, evebit: 17.1}
     - {ar: 2023, slut: '2023-10-31', oms: 35819, brutto: 24690, ebit: 16451, ptax: 15097, vinst: 14082, eps: 3.39, aktier: 4149, utd: 1.84, imm: 47520, mat: 2154, fin: 2340, at: 52014, kassa: 14189, ot: 20847,
-      ta: 72861, ek: 23988, ls: 41468, ks: 7405, nd: 25040, cfo: 18085, cfi: -689, cff: -15623, ebitda: 20286, pe: 27.2, evebit: 24.78}
+      ta: 72861, ek: 23988, ls: 41468, ks: 7405, nd: 25040, cfo: 18085, cfi: -689, cff: -15623, ebitda: 15057, pe: 27.2, evebit: 24.78}
     - {ar: 2024, slut: '2024-10-31', oms: 51574, brutto: 32509, ebit: 14996, ptax: 9916, vinst: 5895, eps: 1.33, aktier: 4624, utd: 2.105, imm: 138456, mat: 2521, fin: 5073, at: 146050, kassa: 9348, ot: 19595,
-      ta: 165645, ek: 67678, ls: 81270, ks: 16697, nd: 58218, cfo: 19962, cfi: -23070, cff: -1733, ebitda: 25006, pe: 135.84, evebit: 59.59}
+      ta: 165645, ek: 67678, ls: 81270, ks: 16697, nd: 58218, cfo: 19962, cfi: -23070, cff: -1733, ebitda: 11752, pe: 135.84, evebit: 59.59}
     - {ar: 2025, slut: '2025-10-31', oms: 63887, brutto: 43294, ebit: 26075, ptax: 22729, vinst: 23126, eps: 4.91, aktier: 4712, utd: 2.36, imm: 130074, mat: 2530, fin: 6915, at: 139519, kassa: 16178, ot: 31573,
-      ta: 171092, ek: 81292, ls: 71286, ks: 18514, nd: 48958, cfo: 27537, cfi: -580, cff: -20127, ebitda: 34850, pe: 82.76, evebit: 75.31}
+      ta: 171092, ek: 81292, ls: 71286, ks: 18514, nd: 48958, cfo: 27537, cfi: -580, cff: -20127, ebitda: 24044, pe: 82.76, evebit: 75.31}
   costco:
     namn: Costco Wholesale Corp
     insId: 10625
@@ -224,27 +224,27 @@ bolag:
     senaste: {period: Q4 2026, slut: '2026-09-30', nd: 11063, aktier: 557.2, kassa: 1806, ek: 20756}
     ar:
     - {ar: 2015, slut: '2015-09-30', oms: 16249, brutto: 7008, ebit: 3179, ptax: 3807, vinst: 2710, eps: 3.72, aktier: 673.3, utd: 1.88, imm: 4785, mat: 2929, fin: 4325, at: 12039, kassa: 3054, ot: 10049,
-      ta: 22088, ek: 8128, ls: 6160, ks: 7800, nd: 3787, cfo: 2529, cfi: 591, cff: -2948, ebitda: 3752, pe: 13.34, evebit: 11.7}
+      ta: 22088, ek: 8128, ls: 6160, ks: 7800, nd: 3787, cfo: 2529, cfi: 591, cff: -2948, ebitda: 3085, pe: 13.34, evebit: 11.7}
     - {ar: 2016, slut: '2016-09-30', oms: 14522, brutto: 6262, ebit: 2714, ptax: 2316, vinst: 1635, eps: 2.46, aktier: 644, utd: 1.9, imm: 4811, mat: 2931, fin: 4030, at: 11772, kassa: 3182, ot: 9960, ta: 21732,
-      ek: 7618, ls: 6106, ks: 8008, nd: 3453, cfo: 2881, cfi: -626, cff: -2045, ebitda: 3282, pe: 20.73, evebit: 13.37}
+      ek: 7618, ls: 6106, ks: 8008, nd: 3453, cfo: 2881, cfi: -626, cff: -2045, ebitda: 2630, pe: 20.73, evebit: 13.37}
     - {ar: 2017, slut: '2017-09-30', oms: 15264, brutto: 6431, ebit: 2688, ptax: 2335, vinst: 1518, eps: 2.54, aktier: 642.1, utd: 1.92, imm: 7206, mat: 3321, fin: 810, at: 11337, kassa: 3062, ot: 8252,
-      ta: 19589, ek: 8770, ls: 5774, ks: 5045, nd: 1594, cfo: 1912, cfi: 1514, cff: -3591, ebitda: 3324, pe: 24.83, evebit: 15.66}
+      ta: 19589, ek: 8770, ls: 5774, ks: 5045, nd: 1594, cfo: 1912, cfi: 1514, cff: -3591, ebitda: 2552, pe: 24.83, evebit: 15.66}
     - {ar: 2018, slut: '2018-09-30', oms: 17408, brutto: 7432, ebit: 2952, ptax: 2667, vinst: 2203, eps: 3.48, aktier: 632, utd: 1.94, imm: 9206, mat: 3562, fin: 1003, at: 13771, kassa: 1093, ot: 6619,
-      ta: 20390, ek: 8990, ls: 5236, ks: 6164, nd: 3667, cfo: 2892, cfi: -2720, cff: -2092, ebitda: 3710, pe: 20.27, evebit: 16.34}
+      ta: 20390, ek: 8990, ls: 5236, ks: 6164, nd: 3667, cfo: 2892, cfi: -2720, cff: -2092, ebitda: 2741, pe: 20.27, evebit: 16.34}
     - {ar: 2019, slut: '2019-09-30', oms: 18372, brutto: 7815, ebit: 3120, ptax: 2859, vinst: 2306, eps: 3.74, aktier: 616.2, utd: 1.96, imm: 9151, mat: 3642, fin: 565, at: 13358, kassa: 1494, ot: 7139,
-      ta: 20497, ek: 8273, ls: 6248, ks: 5976, nd: 4227, cfo: 3006, cfi: -1174, cff: -1391, ebitda: 3942, pe: 19.73, evebit: 15.93}
+      ta: 20497, ek: 8273, ls: 6248, ks: 5976, nd: 4227, cfo: 3006, cfi: -1174, cff: -1391, ebitda: 2882, pe: 19.73, evebit: 15.93}
     - {ar: 2020, slut: '2020-09-30', oms: 16785, brutto: 7009, ebit: 2784, ptax: 2335, vinst: 1965, eps: 3.26, aktier: 602.9, utd: 2, imm: 9202, mat: 3688, fin: 1186, at: 14076, kassa: 3315, ot: 8806, ta: 22882,
-      ek: 8447, ls: 8650, ks: 5785, nd: 4544, cfo: 3083, cfi: -740, cff: -509, ebitda: 3638, pe: 21.59, evebit: 16.88}
+      ek: 8447, ls: 8650, ks: 5785, nd: 4544, cfo: 3083, cfi: -740, cff: -509, ebitda: 2545, pe: 21.59, evebit: 16.88}
     - {ar: 2021, slut: '2021-09-30', oms: 12932, brutto: 5730, ebit: 1959, ptax: 1762, vinst: 2303, eps: 2.36, aktier: 598.1, utd: 2.02, imm: 10600, mat: 3738, fin: 1945, at: 16283, kassa: 2354, ot: 8432,
-      ta: 24715, ek: 9923, ls: 8546, ks: 6246, nd: 4724, cfo: 3575, cfi: -2120, cff: -2422, ebitda: 2721, pe: 40.37, evebit: 31.5}
+      ta: 24715, ek: 9923, ls: 8546, ks: 6246, nd: 4724, cfo: 3575, cfi: -2120, cff: -2422, ebitda: 1682, pe: 40.37, evebit: 31.5}
     - {ar: 2022, slut: '2022-09-30', oms: 13804, brutto: 6306, ebit: 2356, ptax: 2432, vinst: 3231, eps: 3.17, aktier: 592.9, utd: 2.06, imm: 20518, mat: 2239, fin: 4409, at: 27166, kassa: 1804, ot: 8506,
-      ta: 35672, ek: 16316, ls: 11579, ks: 7777, nd: 8882, cfo: 2922, cfi: -5334, cff: 2048, ebitda: 3198, pe: 26.8, evebit: 25.15}
+      ta: 35672, ek: 16316, ls: 11579, ks: 7777, nd: 8882, cfo: 2922, cfi: -5334, cff: 2048, ebitda: 2020, pe: 26.8, evebit: 25.15}
     - {ar: 2023, slut: '2023-09-30', oms: 15165, brutto: 7427, ebit: 2759, ptax: 2903, vinst: 13219, eps: 3.98, aktier: 574.2, utd: 2.08, imm: 20743, mat: 2363, fin: 5821, at: 28927, kassa: 8051, ot: 13819,
-      ta: 42746, ek: 26598, ls: 11116, ks: 5032, nd: 510, cfo: 637, cfi: 12415, cff: -6823, ebitda: 3810, pe: 21.34, evebit: 17.86}
+      ta: 42746, ek: 26598, ls: 11116, ks: 5032, nd: 510, cfo: 637, cfi: 12415, cff: -6823, ebitda: 2277, pe: 21.34, evebit: 17.86}
     - {ar: 2024, slut: '2024-09-30', oms: 17492, brutto: 8885, ebit: 2666, ptax: 2031, vinst: 1974, eps: 2.84, aktier: 571.3, utd: 2.1, imm: 28503, mat: 3499, fin: 2052, at: 34054, kassa: 3588, ot: 10192,
-      ta: 44246, ek: 27509, ls: 10995, ks: 5742, nd: 4768, cfo: 3332, cfi: -5360, cff: -2455, ebitda: 4355, pe: 41.43, evebit: 27}
+      ta: 44246, ek: 27509, ls: 10995, ks: 5742, nd: 4768, cfo: 3332, cfi: -5360, cff: -2455, ebitda: 1589, pe: 41.43, evebit: 27}
     - {ar: 2025, slut: '2025-09-30', oms: 18016, brutto: 9519, ebit: 3532, ptax: 2905, vinst: 2270, eps: 4.01, aktier: 564, utd: 2.11, imm: 27651, mat: 3508, fin: 2222, at: 33381, kassa: 1544, ot: 8583,
-      ta: 41964, ek: 20298, ls: 11869, ks: 9797, nd: 12215, cfo: 3098, cfi: -593, cff: -4510, ebitda: 5050, pe: 33.03, evebit: 24.61}
+      ta: 41964, ek: 20298, ls: 11869, ks: 9797, nd: 12215, cfo: 3098, cfi: -593, cff: -4510, ebitda: 2648, pe: 33.03, evebit: 24.61}
     - {ar: 2026, slut: '2026-09-30', oms: 18982, brutto: 10128, ebit: 4016, ptax: 3489, vinst: 2691, eps: 4.81, aktier: 559.6, utd: 2.22, imm: 26546, mat: 3526, fin: 2225, at: 32297, kassa: 1806, ot: 9517,
       ta: 41814, ek: 20756, ls: 10940, ks: 10118, nd: 11063, cfo: 3978, cfi: -455, cff: -3222}
   jpmorgan:
@@ -380,26 +380,26 @@ bolag:
     senaste: {period: Q3 2026, slut: '2026-09-30', nd: 23123, aktier: 398.9, kassa: 247, ek: 9868}
     ar:
     - {ar: 2014, slut: '2014-12-31', oms: 13996, brutto: 4994, ebit: 2221, ptax: 1751, vinst: 1298, eps: 2.8, aktier: 462.6, utd: 1.5, imm: 6180, mat: 10657, fin: 934, at: 17771, kassa: 1307, ot: 3526,
-      ta: 21297, ek: 5889, ls: 11923, ks: 3485, nd: 8128, cfo: 2331, cfi: 995, cff: -2072, ebitda: 3513, pe: 19.26, evebit: 14.89}
+      ta: 21297, ek: 5889, ls: 11923, ks: 3485, nd: 8128, cfo: 2331, cfi: 995, cff: -2072, ebitda: 929, pe: 19.26, evebit: 14.89}
     - {ar: 2015, slut: '2015-12-31', oms: 12961, brutto: 4730, ebit: 2142, ptax: 1060, vinst: 753, eps: 1.66, aktier: 452.7, utd: 1.54, imm: 6461, mat: 10665, fin: 896, at: 18022, kassa: 39, ot: 2345, ta: 20367,
-      ek: 5367, ls: 12490, ks: 2510, nd: 8890, cfo: 2528, cfi: -1608, cff: -2185, ebitda: 3387, pe: 33.32, evebit: 15.84}
+      ek: 5367, ls: 12490, ks: 2510, nd: 8890, cfo: 2528, cfi: -1608, cff: -2185, ebitda: 897, pe: 33.32, evebit: 15.84}
     - {ar: 2016, slut: '2016-12-31', oms: 13609, brutto: 5123, ebit: 2412, ptax: 1822, vinst: 1182, eps: 2.66, aktier: 443.5, utd: 1.64, imm: 6806, mat: 10950, fin: 727, at: 18483, kassa: 32, ot: 2376,
-      ta: 20859, ek: 5320, ls: 12745, ks: 2794, nd: 9278, cfo: 3003, cfi: -1929, cff: -1084, ebitda: 3713, pe: 26.76, evebit: 16.93}
+      ta: 20859, ek: 5320, ls: 12745, ks: 2794, nd: 9278, cfo: 3003, cfi: -1929, cff: -1084, ebitda: 1111, pe: 26.76, evebit: 16.93}
     - {ar: 2017, slut: '2017-12-31', oms: 14485, brutto: 5464, ebit: 2620, ptax: 2191, vinst: 1949, eps: 4.44, aktier: 438.8, utd: 1.7, imm: 6794, mat: 11559, fin: 782, at: 19135, kassa: 22, ot: 2694, ta: 21829,
-      ek: 6042, ls: 12525, ks: 3262, nd: 9469, cfo: 3180, cfi: -1620, cff: -1361, ebitda: 3996, pe: 18.92, evebit: 17.69}
+      ek: 6042, ls: 12525, ks: 3262, nd: 9469, cfo: 3180, cfi: -1620, cff: -1361, ebitda: 1244, pe: 18.92, evebit: 17.69}
     - {ar: 2018, slut: '2018-12-31', oms: 14914, brutto: 5665, ebit: 2735, ptax: 2376, vinst: 1925, eps: 4.49, aktier: 429.1, utd: 1.86, imm: 7002, mat: 11942, fin: 1061, at: 20005, kassa: 61, ot: 2645,
-      ta: 22650, ek: 6276, ls: 13266, ks: 3108, nd: 9965, cfo: 3570, cfi: -2169, cff: -1508, ebitda: 4212, pe: 22.01, evebit: 19.15}
+      ta: 22650, ek: 6276, ls: 13266, ks: 3108, nd: 9965, cfo: 3570, cfi: -2169, cff: -1508, ebitda: 1258, pe: 22.01, evebit: 19.15}
     - {ar: 2019, slut: '2019-12-31', oms: 15455, brutto: 5959, ebit: 2754, ptax: 2105, vinst: 1670, eps: 3.93, aktier: 424.6, utd: 2.05, imm: 7053, mat: 12893, fin: 1588, at: 21534, kassa: 3561, ot: 6209,
-      ta: 27743, ek: 7070, ls: 17529, ks: 3144, nd: 9937, cfo: 3874, cfi: -2376, cff: 1964, ebitda: 4328, pe: 31.61, evebit: 22.76}
+      ta: 27743, ek: 7070, ls: 17529, ks: 3144, nd: 9937, cfo: 3874, cfi: -2376, cff: 1964, ebitda: 1180, pe: 31.61, evebit: 22.76}
     - {ar: 2020, slut: '2020-12-31', oms: 15218, brutto: 5877, ebit: 2478, ptax: 1893, vinst: 1496, eps: 3.54, aktier: 423, utd: 2.18, imm: 10018, mat: 14148, fin: 1639, at: 25805, kassa: 553, ot: 3540,
-      ta: 29345, ek: 7454, ls: 18338, ks: 3553, nd: 13257, cfo: 3403, cfi: -4847, cff: -1559, ebitda: 4149, pe: 32.04, evebit: 24.71}
+      ta: 29345, ek: 7454, ls: 18338, ks: 3553, nd: 13257, cfo: 3403, cfi: -4847, cff: -1559, ebitda: 807, pe: 32.04, evebit: 24.71}
     - {ar: 2021, slut: '2021-12-31', oms: 17931, brutto: 6820, ebit: 2957, ptax: 2349, vinst: 1816, eps: 4.32, aktier: 420.4, utd: 2.3, imm: 9926, mat: 14419, fin: 1683, at: 26028, kassa: 118, ot: 3069,
-      ta: 29097, ek: 7126, ls: 17889, ks: 4082, nd: 13287, cfo: 4338, cfi: -1894, cff: -2900, ebitda: 4956, pe: 34.29, evebit: 25.55}
+      ta: 29097, ek: 7126, ls: 17889, ks: 4082, nd: 13287, cfo: 4338, cfi: -1894, cff: -2900, ebitda: 1689, pe: 34.29, evebit: 25.55}
     - {ar: 2022, slut: '2022-12-31', oms: 19698, brutto: 7404, ebit: 3428, ptax: 2918, vinst: 2238, eps: 5.42, aktier: 412.8, utd: 2.6, imm: 10150, mat: 15719, fin: 1947, at: 27816, kassa: 351, ot: 3551,
-      ta: 31367, ek: 6864, ls: 20109, ks: 4394, nd: 14633, cfo: 4536, cfi: -3063, cff: -1216, ebitda: 5466, pe: 28.49, evebit: 22.86}
+      ta: 31367, ek: 6864, ls: 20109, ks: 4394, nd: 14633, cfo: 4536, cfi: -3063, cff: -1216, ebitda: 1390, pe: 28.49, evebit: 22.86}
     - {ar: 2023, slut: '2023-12-31', oms: 20426, brutto: 7820, ebit: 3823, ptax: 3021, vinst: 2304, eps: 5.69, aktier: 404.9, utd: 2.8, imm: 10032, mat: 16968, fin: 2038, at: 29038, kassa: 458, ot: 3804,
-      ta: 32823, ek: 6896, ls: 21701, ks: 4226, nd: 15771, cfo: 4719, cfi: -3091, cff: -1524, ebitda: 5894, pe: 33.09, evebit: 24.06}
+      ta: 32823, ek: 6896, ls: 21701, ks: 4226, nd: 15771, cfo: 4719, cfi: -3091, cff: -1524, ebitda: 1752, pe: 33.09, evebit: 24.06}
     - {ar: 2024, slut: '2024-12-31', oms: 22063, brutto: 8680, ebit: 4149, ptax: 3458, vinst: 2746, eps: 6.84, aktier: 401.5, utd: 3, imm: 17626, mat: 19340, fin: 2827, at: 39793, kassa: 414, ot: 4774,
-      ta: 44567, ek: 8254, ls: 30055, ks: 6258, nd: 23486, cfo: 5390, cfi: -10601, cff: 5155, ebitda: 6416, pe: 30.64, evebit: 25.94}
+      ta: 44567, ek: 8254, ls: 30055, ks: 6258, nd: 23486, cfo: 5390, cfi: -10601, cff: 5155, ebitda: 1882, pe: 30.64, evebit: 25.94}
     - {ar: 2025, slut: '2025-12-31', oms: 25204, brutto: 10192, ebit: 4607, ptax: 3426, vinst: 2708, eps: 6.72, aktier: 402.7, utd: 3.3, imm: 17647, mat: 20378, fin: 2900, at: 40925, kassa: 201, ot: 4910,
-      ta: 45835, ek: 9991, ls: 30320, ks: 5524, nd: 22706, cfo: 6043, cfi: -3566, cff: -2673, ebitda: 7470, pe: 34.46, evebit: 25.17}
+      ta: 45835, ek: 9991, ls: 30320, ks: 5524, nd: 22706, cfo: 6043, cfi: -3566, cff: -2673, ebitda: 1744, pe: 34.46, evebit: 25.17}

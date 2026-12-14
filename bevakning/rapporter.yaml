@@ -204,6 +204,11 @@ rapporter:
     rapport: 'Helår 2026'
     bekraftad: false
     kalla: 'Uppskattat ur förra årets rapportdag i mitten av mars'
+  - bolag: jpmorgan
+    datum: 2027-04-13
+    rapport: 'Q1 2027'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
   - bolag: national-grid
     datum: 2027-05-13
     rapport: 'Helår 2026/27'
