@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-14'
+datum: '2026-12-15'
 bolag:
   tsmc:
     cik: 1046179
@@ -340,7 +340,6 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/xslF345X06/doc4.xml'}
     - {datum: '2026-11-12', publicerad: '2026-11-13', namn: Petno Douglas B, roll: Co-President; CEO CIB, typ: gåva, kod: G, riktning: köp, aktier: 8702.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 79159.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008974/xslF345X06/doc4.xml'}
-    - {datum: '2026-10-14', publicerad: '2026-10-15', namn: Burke Stephen B, roll: styrelse, typ: gåva, kod: G, riktning: sälj, aktier: 30000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 179166.9615, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000122520826008428/xslF345X06/doc4.xml'}
     agare:
     - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000421/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-12-04', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000420/xslSCHEDULE_13G_X02/primary_doc.xml'}
@@ -358,17 +357,13 @@ bolag:
     - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000389/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000388/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000387/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000373/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000372/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000371/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000370/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000369/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-15', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000368/xslSCHEDULE_13G_X02/primary_doc.xml'}
   arista:
     cik: 1596532
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-10', publicerad: '2026-12-14', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: gåva, kod: G, riktning: sälj, aktier: 422000.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 12988010.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000328/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 24599.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 546579.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000326/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: köp, aktier: 100000.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 646579.0,
