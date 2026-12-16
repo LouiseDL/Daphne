@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-15'
+datum: '2026-12-16'
 bolag:
   tsmc:
     cik: 1046179
@@ -290,7 +290,6 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000019/xslF345X06/wk-form4_1792528368.xml'}
     agare:
     - {datum: '2026-10-19', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000031601126000036/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13D, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000095/xslSCHEDULE_13D_X02/primary_doc.xml'}
   waste-connections:
     cik: 1318220
     namn_sec: Waste Connections, Inc.
@@ -351,17 +350,13 @@ bolag:
     - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000399/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000398/xslSCHEDULE_13G_X02/primary_doc.xml'}
     - {datum: '2026-11-05', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000397/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000392/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000391/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000390/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000389/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000388/xslSCHEDULE_13G_X02/primary_doc.xml'}
-    - {datum: '2026-10-16', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/19617/000001961726000387/xslSCHEDULE_13G_X02/primary_doc.xml'}
   arista:
     cik: 1596532
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-11', publicerad: '2026-12-15', namn: Nightingale Todd, roll: President and COO, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 187.33, belopp: 187330.0, valuta: USD, kvar: 83004.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000330/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-10', publicerad: '2026-12-14', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: gåva, kod: G, riktning: sälj, aktier: 422000.0, kurs: 0.0, belopp: 0.0, valuta: USD,
       kvar: 12988010.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000328/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-08', publicerad: '2026-12-10', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: annat, kod: J, riktning: sälj, aktier: 24599.0, kurs: 0.0, belopp: 0.0, valuta: USD, kvar: 546579.0,
