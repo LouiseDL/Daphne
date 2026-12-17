@@ -3,15 +3,15 @@
 # utvecklingen 1 och 3 månader, i år och 12 månader (andelar, 0.052 = +5,2 %), börsvärdet (miljoner i kursens valuta),
 # P/E och EV/EBIT (senaste tolv månaderna) och nästa rapport ur Börsdata – eller kursen ur Yahoo Finance för bolag som
 # Börsdata saknar (kalla: yahoo). ej_hittade: bolagen jobbet inte hittade – sätt tickern med knappen Bevaka.
-uppdaterad: '2026-12-16T17:11:15+01:00'
-kpi_dag: '2026-12-16'
+uppdaterad: '2026-12-17T06:18:48+01:00'
+kpi_dag: '2026-12-17'
 bolag:
   hsbc: {namn: HSBC, kalla: borsdata, valuta: GBP, kurs: 11.84, kursdag: '2026-12-15', utv_1m: -0.1265, utv_3m: -0.2113, utv_ar: 0.0101, utv_12m: 0.0496, pe: 11.1, evebit: 70.8, borsvarde: 203376, rapport: '2027-02-23', rapport_typ: Q4 2026}
   meta: {namn: Meta Platforms, kalla: borsdata, valuta: USD, kurs: 657.72, kursdag: '2026-12-15', utv_1m: 0.025, utv_3m: -0.0187, utv_ar: -0.0036, utv_12m: 0.0158, pe: 22.2, evebit: 21.4, borsvarde: 1669458, rapport: '2027-01-28', rapport_typ: Q4 2026}
-  samsung-electronics: {namn: Samsung Electronics, kalla: yahoo, valuta: KRW, kurs: 171700.0, kursdag: '2026-12-15', utv_1m: -0.1665, utv_3m: -0.3091, utv_ar: 0.432, utv_12m: 0.6384}
+  samsung-electronics: {namn: Samsung Electronics, kalla: yahoo, valuta: KRW, kurs: 174000.0, kursdag: '2026-12-16', utv_1m: -0.1159, utv_3m: -0.3136, utv_ar: 0.4512, utv_12m: 0.6926}
   shell: {namn: Shell, kalla: borsdata, valuta: GBP, kurs: 35.2, kursdag: '2026-12-15', utv_1m: -0.054, utv_3m: -0.0331, utv_ar: 0.2865, utv_12m: 0.3009, pe: 8.0, evebit: 6.5, borsvarde: 198744, rapport: '2027-02-05', rapport_typ: Q4 2026}
-  sk-hynix: {namn: SK Hynix, kalla: yahoo, valuta: KRW, kurs: 1155000.0, kursdag: '2026-12-15', utv_1m: -0.0502, utv_3m: -0.3166, utv_ar: 0.7742, utv_12m: 1.0848}
-  tencent: {namn: Tencent, kalla: yahoo, valuta: HKD, kurs: 345.4, kursdag: '2026-12-15', utv_1m: -0.1066, utv_3m: -0.2129, utv_ar: -0.4234, utv_12m: -0.4272}
+  sk-hynix: {namn: SK Hynix, kalla: yahoo, valuta: KRW, kurs: 1176000.0, kursdag: '2026-12-16', utv_1m: 0.05, utv_3m: -0.3314, utv_ar: 0.8065, utv_12m: 1.2189}
+  tencent: {namn: Tencent, kalla: yahoo, valuta: HKD, kurs: 342.4, kursdag: '2026-12-16', utv_1m: -0.123, utv_3m: -0.21, utv_ar: -0.4284, utv_12m: -0.426}
   tesla: {namn: Tesla, kalla: borsdata, valuta: USD, kurs: 366.18, kursdag: '2026-12-15', utv_1m: -0.0616, utv_3m: 0.0269, utv_ar: -0.1858, utv_12m: -0.2296, pe: 366.2, evebit: 318.6, borsvarde: 1184775, rapport: '2027-01-28', rapport_typ: Q4 2026}
   visa: {namn: Visa, kalla: borsdata, valuta: USD, kurs: 417.06, kursdag: '2026-12-15', utv_1m: -0.0204, utv_3m: 0.1103, utv_ar: 0.1892, utv_12m: 0.2023, pe: 33.8, evebit: 26.6, borsvarde: 787226, rapport: '2027-01-29', rapport_typ: Q1 2027}
 innehav:
