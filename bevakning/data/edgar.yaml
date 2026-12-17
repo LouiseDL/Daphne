@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-16'
+datum: '2026-12-17'
 bolag:
   tsmc:
     cik: 1046179
@@ -317,6 +317,8 @@ bolag:
     namn_sec: MCKESSON CORP
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000927653&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-15', publicerad: '2026-12-16', namn: Smith LeAnn B, roll: EVP & Chief HR Officer, typ: sälj, kod: S, riktning: sälj, aktier: 1177.0, kurs: 1054.04, belopp: 1240605.0, valuta: USD,
+      kvar: 3621.0, lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000297/xslF345X06/form4.xml'}
     - {datum: '2026-11-05', publicerad: '2026-11-06', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 650.0, kurs: 1102.96, belopp: 716924.0, valuta: USD, kvar: 4414.496,
       lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000288/xslF345X06/form4.xml'}
     - {datum: '2026-11-04', publicerad: '2026-11-05', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 600.0, kurs: 1050.0, belopp: 630000.0, valuta: USD, kvar: 5064.496,
@@ -355,6 +357,8 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-14', publicerad: '2026-12-16', namn: Nightingale Todd, roll: President and COO, typ: sälj, kod: S, riktning: sälj, aktier: 1250.0, kurs: 195.0, belopp: 243750.0, valuta: USD, kvar: 81754.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000332/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-11', publicerad: '2026-12-15', namn: Nightingale Todd, roll: President and COO, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 187.33, belopp: 187330.0, valuta: USD, kvar: 83004.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000330/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-10', publicerad: '2026-12-14', namn: Ullal Jayshree, roll: 'styrelse, CEO and Chairperson', typ: gåva, kod: G, riktning: sälj, aktier: 422000.0, kurs: 0.0, belopp: 0.0, valuta: USD,
