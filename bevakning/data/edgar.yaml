@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-17'
+datum: '2026-12-18'
 bolag:
   tsmc:
     cik: 1046179
@@ -357,6 +357,24 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 7456.0, kurs: 188.3187, belopp: 1404104.0, valuta: USD, kvar: 179147700.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 21620.0, kurs: 189.2737, belopp: 4092097.0, valuta: USD, kvar: 179126080.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 76716.0, kurs: 190.35, belopp: 14602891.0, valuta: USD, kvar: 179049364.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 80259.0, kurs: 191.2995, belopp: 15353507.0, valuta: USD,
+      kvar: 178969105.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 77749.0, kurs: 192.2116, belopp: 14944260.0, valuta: USD,
+      kvar: 178891356.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 26647.0, kurs: 193.2124, belopp: 5148531.0, valuta: USD, kvar: 178864709.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 7273.0, kurs: 194.2187, belopp: 1412553.0, valuta: USD, kvar: 178857436.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 1960.0, kurs: 195.3429, belopp: 382872.0, valuta: USD, kvar: 178855476.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 320.0, kurs: 195.8524, belopp: 62673.0, valuta: USD, kvar: 178855156.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-14', publicerad: '2026-12-16', namn: Nightingale Todd, roll: President and COO, typ: sälj, kod: S, riktning: sälj, aktier: 1250.0, kurs: 195.0, belopp: 243750.0, valuta: USD, kvar: 81754.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000332/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-11', publicerad: '2026-12-15', namn: Nightingale Todd, roll: President and COO, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 187.33, belopp: 187330.0, valuta: USD, kvar: 83004.0,
