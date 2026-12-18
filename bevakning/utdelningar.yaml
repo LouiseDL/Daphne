@@ -2,7 +2,6 @@
 # utdelningen), belopp per aktie, valuta och typ (Börsdatas dividendType: 0 ordinarie, 1 extra) – två år bakåt
 # och de beslutade eller föreslagna framåt. Skrivs om av kursjobbet vid varje körning – ändra inte för hand.
 utdelningar:
-  - {bolag: amphenol, exdag: 2024-12-17, belopp: 0.08, valuta: USD, typ: ordinarie}
   - {bolag: broadcom, exdag: 2024-12-23, belopp: 0.59, valuta: USD, typ: ordinarie}
   - {bolag: jpmorgan, exdag: 2025-01-06, belopp: 1.25, valuta: USD, typ: ordinarie}
   - {bolag: costco, exdag: 2025-02-07, belopp: 1.16, valuta: USD, typ: ordinarie}
