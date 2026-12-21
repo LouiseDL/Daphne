@@ -5,7 +5,7 @@
 # finansiella tillgångar), at (anläggningstillgångar), kassa, ot (omsättningstillgångar), ta, ek, ls/ks (lång- och
 # kortfristiga skulder), nd (nettoskuld), cfo/cfi/cff (kassaflödet). Bolag utanför portföljerna (utanfor) har också
 # senaste stängningskursen. Inga estimat. Skrivs om av kursjobbet – ändra inte för hand.
-datum: '2026-12-14'
+datum: '2026-12-21'
 bolag:
   alphabet:
     namn: Alphabet Inc
@@ -131,10 +131,8 @@ bolag:
     namn: Broadcom Inc
     insId: 10390
     rapportvaluta: USD
-    senaste: {period: Q3 2026, slut: '2026-07-31', nd: 35444, aktier: 4766, kassa: 23975, ek: 99690}
+    senaste: {period: Q4 2026, slut: '2026-10-31', nd: 27615, aktier: 4776, kassa: 29608, ek: 112488}
     ar:
-    - {ar: 2014, slut: '2014-10-31', oms: 4269, brutto: 1877, ebit: 578, ptax: 342, vinst: 263, eps: 0.123, aktier: 2510, utd: 0.113, imm: 5213, mat: 1158, fin: 285, at: 6656, kassa: 1604, ot: 3835, ta: 10491,
-      ek: 3243, ls: 6232, ks: 1016, nd: 3905, cfo: 1175, cfi: -5885, cff: 5329, ebitda: 381, pe: 77.34, evebit: 48.07}
     - {ar: 2015, slut: '2015-10-31', oms: 6824, brutto: 3553, ebit: 1769, ptax: 1467, vinst: 1364, eps: 0.527, aktier: 2640, utd: 0.155, imm: 4951, mat: 1460, fin: 345, at: 6756, kassa: 1822, ot: 3759,
       ta: 10515, ek: 4714, ls: 4682, ks: 1119, nd: 2050, cfo: 2318, cfi: -241, cff: -1859, ebitda: 1520, pe: 25.09, evebit: 20.89}
     - {ar: 2016, slut: '2016-10-31', oms: 13240, brutto: 5940, ebit: 587, ptax: -1107, vinst: -1739, eps: -0.446, aktier: 3660, utd: 0.194, imm: 39800, mat: 2509, fin: 532, at: 42841, kassa: 3097, ot: 7125,
@@ -157,11 +155,13 @@ bolag:
       ta: 165645, ek: 67678, ls: 81270, ks: 16697, nd: 58218, cfo: 19962, cfi: -23070, cff: -1733, ebitda: 11752, pe: 135.84, evebit: 59.59}
     - {ar: 2025, slut: '2025-10-31', oms: 63887, brutto: 43294, ebit: 26075, ptax: 22729, vinst: 23126, eps: 4.91, aktier: 4712, utd: 2.36, imm: 130074, mat: 2530, fin: 6915, at: 139519, kassa: 16178, ot: 31573,
       ta: 171092, ek: 81292, ls: 71286, ks: 18514, nd: 48958, cfo: 27537, cfi: -580, cff: -20127, ebitda: 24044, pe: 82.76, evebit: 75.31}
+    - {ar: 2026, slut: '2026-10-31', oms: 106531, brutto: 73013, ebit: 55068, ptax: 52255, vinst: 45466, eps: 9.56, aktier: 4758, utd: 2.6, imm: 122527, mat: 3908, fin: 9720, at: 136155, kassa: 29608, ot: 67048,
+      ta: 203203, ek: 112488, ls: 67883, ks: 22832, nd: 27615, cfo: 47239, cfi: -3971, cff: -30822}
   costco:
     namn: Costco Wholesale Corp
     insId: 10625
     rapportvaluta: USD
-    senaste: {period: Q4 2026, slut: '2026-08-31', nd: -12725, aktier: 443.983, kassa: 21301, ek: 35803}
+    senaste: {period: Q1 2027, slut: '2026-11-30', nd: -14697, aktier: 443.847, kassa: 23198, ek: 23866}
     ar:
     - {ar: 2015, slut: '2015-08-31', oms: 116199, brutto: 15134, ebit: 3624, ptax: 3604, vinst: 2377, eps: 5.41, aktier: 439.455, utd: 6.51, imm: 0, mat: 15401, fin: 837, at: 16238, kassa: 6419, ot: 16779,
       ta: 33017, ek: 10843, ls: 5635, ks: 16539, nd: -284, cfo: 4285, cfi: -2480, cff: -2324, ebitda: 4751, pe: 26.72, evebit: 17.45}
@@ -186,7 +186,7 @@ bolag:
     - {ar: 2025, slut: '2025-08-31', oms: 275235, brutto: 35349, ebit: 10383, ptax: 10818, vinst: 8099, eps: 18.24, aktier: 443.985, utd: 4.92, imm: 0, mat: 34634, fin: 4085, at: 38719, kassa: 15284, ot: 38380,
       ta: 77099, ek: 29164, ls: 10827, ks: 37108, nd: -7036, cfo: 13335, cfi: -5311, cff: -3775, ebitda: 12809, pe: 51.72, evebit: 39.66}
     - {ar: 2026, slut: '2026-08-31', oms: 303154, brutto: 38875, ebit: 11685, ptax: 12251, vinst: 9226, eps: 20.78, aktier: 443.953, utd: 5.54, imm: 0, mat: 38330, fin: 4133, at: 42463, kassa: 21301, ot: 46582,
-      ta: 89045, ek: 35803, ls: 9290, ks: 43952, nd: -12725, cfo: 15817, cfi: -6378, cff: -3355}
+      ta: 89045, ek: 35803, ls: 9290, ks: 43952, nd: -12725, cfo: 15817, cfi: -6378, cff: -3355, ebitda: 14359, pe: 43.14, evebit: 32.97}
   eli-lilly:
     namn: Eli Lilly & Co
     insId: 12973
@@ -371,7 +371,7 @@ bolag:
       at: 3603412.6, kassa: 2484807.2, ot: 3088352.1, ta: 6691764.7, ek: 4279271.6, ls: 1103837.2, ks: 1308655.9, nd: -1437765.1, cfo: 1826177.1, cfi: -864842.8, cff: -346301, ebitda: 1984799.75, pe: 31.46,
       evebit: 26.48}
     - {ar: 2025, slut: '2025-12-31', oms: 3809054.3, brutto: 2281294, ebit: 1936095.6, ptax: 2041654.7, vinst: 1697604, eps: 327.35, aktier: 5185.66, utd: 95.7369, imm: 24952.6, mat: 3735759.8, fin: 354999.3,
-      at: 4115711.7, kassa: 3128068.1, ot: 3817130.8, ta: 7932842.5, ek: 5396219.2, ls: 1014209.3, ks: 1522414, nd: -2063485.4, cfo: 2274975.6, cfi: -1144393.4, cff: -440344.6, ebitda: 2624192, pe: 32.77,
+      at: 4115711.7, kassa: 3128068.1, ot: 3817130.8, ta: 7932842.5, ek: 5396219.2, ls: 1014209.3, ks: 1522414, nd: -2063485.4, cfo: 2274975.6, cfi: -1144393.4, cff: -440344.6, ebitda: 1936039.125, pe: 32.77,
       evebit: 27.67}
   waste-management:
     namn: Waste Management Inc
