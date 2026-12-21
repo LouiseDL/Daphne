@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-18'
+datum: '2026-12-21'
 bolag:
   tsmc:
     cik: 1046179
@@ -280,16 +280,7 @@ bolag:
       kvar: 10992.579, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000209688826000008/xslF345X06/wk-form4_1793740348.xml'}
     - {datum: '2026-11-01', publicerad: '2026-11-03', namn: Brown Adrienne S, roll: 'EVP,  President LLY Imm', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1098.656, kurs: 1417.54, belopp: 1557389.0,
       valuta: USD, kvar: 9893.923, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000209688826000008/xslF345X06/wk-form4_1793740348.xml'}
-    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Sulzberger Gabrielle, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 3.9976, kurs: 1240.34, belopp: 4958.0, valuta: USD, kvar: 3016.4449,
-      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000126238826000020/xslF345X06/wk-form4_1792528615.xml'}
-    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Luciano Juan R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 12.8325, kurs: 1240.34, belopp: 15917.0, valuta: USD, kvar: 16969.6463,
-      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000099/xslF345X06/wk-form4_1792528553.xml'}
-    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Fyrwald J Erik, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 7.9951, kurs: 1240.34, belopp: 9917.0, valuta: USD, kvar: 75544.1259,
-      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000097/xslF345X06/wk-form4_1792528484.xml'}
-    - {datum: '2026-10-19', publicerad: '2026-10-20', namn: Alvarez Ralph, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 10.0107, kurs: 1240.34, belopp: 12417.0, valuta: USD, kvar: 55848.2299,
-      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000019/xslF345X06/wk-form4_1792528368.xml'}
-    agare:
-    - {datum: '2026-10-19', form: SCHEDULE 13G/A, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000031601126000036/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    agare: []
   waste-connections:
     cik: 1318220
     namn_sec: Waste Connections, Inc.
@@ -327,8 +318,6 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000286/xslF345X06/form4.xml'}
     - {datum: '2026-11-03', publicerad: '2026-11-05', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 157.0, kurs: 999.62, belopp: 156940.0, valuta: USD,
       kvar: 5664.496, lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000286/xslF345X06/form4.xml'}
-    - {datum: '2026-10-15', publicerad: '2026-10-19', namn: Fraga Francisco, roll: 'EVP, CIO and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 800.491, kurs: 995.8, belopp: 797129.0, valuta: USD, kvar: 5423.496,
-      lank: 'https://www.sec.gov/Archives/edgar/data/927653/000092765326000255/xslF345X06/form4.xml'}
     agare: []
   jpmorgan:
     cik: 19617
@@ -357,6 +346,28 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 468.0, kurs: 195.6174, belopp: 91549.0, valuta: USD, kvar: 178865.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 808.0, kurs: 196.428, belopp: 158714.0, valuta: USD, kvar: 178057.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 683.0, kurs: 197.5839, belopp: 134950.0, valuta: USD, kvar: 177374.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 150.0, kurs: 198.3258, belopp: 29749.0, valuta: USD, kvar: 177224.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 606.0, kurs: 199.6846, belopp: 121009.0, valuta: USD, kvar: 176618.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 623.0, kurs: 200.3519, belopp: 124819.0, valuta: USD, kvar: 175995.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 129.0, kurs: 201.3586, belopp: 25975.0, valuta: USD, kvar: 175866.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 108.0, kurs: 202.5076, belopp: 21871.0, valuta: USD, kvar: 175758.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 319.0, kurs: 203.5408, belopp: 64930.0, valuta: USD, kvar: 175439.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 362.0, kurs: 204.3947, belopp: 73991.0, valuta: USD, kvar: 175077.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
+    - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 744.0, kurs: 205.5099, belopp: 152899.0, valuta: USD, kvar: 174333.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 7456.0, kurs: 188.3187, belopp: 1404104.0, valuta: USD, kvar: 179147700.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000334/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-15', publicerad: '2026-12-17', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 21620.0, kurs: 189.2737, belopp: 4092097.0, valuta: USD, kvar: 179126080.0,
