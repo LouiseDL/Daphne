@@ -4,7 +4,7 @@ datum: '2026-12-21'
 serier:
   styrranta:
     serie: SECBREPOEFF
-    senast: &id001 {datum: '2026-12-18', varde: 2}
+    senast: &id001 {datum: '2026-12-21', varde: 2}
     observationer:
     - {datum: '2026-08-24', varde: 1.75}
     - {datum: '2026-08-25', varde: 1.75}
@@ -90,6 +90,7 @@ serier:
     - {datum: '2026-12-15', varde: 2}
     - {datum: '2026-12-16', varde: 2}
     - {datum: '2026-12-17', varde: 2}
+    - {datum: '2026-12-18', varde: 2}
     - *id001
   obligation_2ar:
     serie: SEGVB2YC
