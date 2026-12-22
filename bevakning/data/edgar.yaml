@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-21'
+datum: '2026-12-22'
 bolag:
   tsmc:
     cik: 1046179
@@ -346,6 +346,8 @@ bolag:
     namn_sec: Arista Networks, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001596532&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-17', publicerad: '2026-12-21', namn: Breithaupt Chantelle Yvette, roll: 'Senior Vice President, CFO', typ: sälj, kod: S, riktning: sälj, aktier: 1224.0, kurs: 215.0, belopp: 263160.0,
+      valuta: USD, kvar: 72983.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000338/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 468.0, kurs: 195.6174, belopp: 91549.0, valuta: USD, kvar: 178865.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000336/xslF345X06/edgardoc.xml'}
     - {datum: '2026-12-16', publicerad: '2026-12-18', namn: Giancarlo Charles H, roll: styrelse, typ: sälj, kod: S, riktning: sälj, aktier: 808.0, kurs: 196.428, belopp: 158714.0, valuta: USD, kvar: 178057.0,
@@ -772,44 +774,6 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
     - {datum: '2026-10-30', publicerad: '2026-11-03', namn: Bechtolsheim Andreas, roll: ägare >10 %, typ: sälj, kod: S, riktning: sälj, aktier: 2435.0, kurs: 174.1378, belopp: 424026.0, valuta: USD, kvar: 180275156.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000256/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 17333.0, kurs: 14.1463, belopp: 245198.0,
-      valuta: USD, kvar: 30309.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 649.0, kurs: 177.9108, belopp: 115464.0, valuta: USD,
-      kvar: 29660.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 486.0, kurs: 179.0184, belopp: 87003.0, valuta: USD,
-      kvar: 29174.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3538.0, kurs: 180.1198, belopp: 637264.0, valuta: USD,
-      kvar: 25636.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 6487.0, kurs: 180.9298, belopp: 1173692.0, valuta: USD,
-      kvar: 19149.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5973.0, kurs: 181.7814, belopp: 1085780.0, valuta: USD,
-      kvar: 13176.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 200.0, kurs: 182.7925, belopp: 36558.0, valuta: USD,
-      kvar: 12976.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 599.0, kurs: 177.9108, belopp: 106569.0, valuta: USD,
-      kvar: 1170319.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 449.0, kurs: 179.0184, belopp: 80379.0, valuta: USD,
-      kvar: 1169870.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3265.0, kurs: 180.1198, belopp: 588091.0, valuta: USD,
-      kvar: 1166605.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5988.0, kurs: 180.9298, belopp: 1083408.0, valuta: USD,
-      kvar: 1160617.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 5514.0, kurs: 181.7814, belopp: 1002343.0, valuta: USD,
-      kvar: 1155103.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 185.0, kurs: 182.7925, belopp: 33817.0, valuta: USD,
-      kvar: 1154918.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 374.0, kurs: 177.9108, belopp: 66539.0, valuta: USD,
-      kvar: 442026.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 281.0, kurs: 179.0184, belopp: 50304.0, valuta: USD,
-      kvar: 441745.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 2041.0, kurs: 180.1198, belopp: 367625.0, valuta: USD,
-      kvar: 439704.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3742.0, kurs: 180.9298, belopp: 677039.0, valuta: USD,
-      kvar: 435962.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 3446.0, kurs: 181.7814, belopp: 626419.0, valuta: USD,
-      kvar: 432516.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
-    - {datum: '2026-10-20', publicerad: '2026-10-22', namn: Duda Kenneth, roll: 'styrelse, President and CTO', typ: sälj, kod: S, riktning: sälj, aktier: 116.0, kurs: 182.7925, belopp: 21204.0, valuta: USD,
-      kvar: 432400.0, lank: 'https://www.sec.gov/Archives/edgar/data/1596532/000159653226000248/xslF345X06/edgardoc.xml'}
     agare: []
   amphenol:
     cik: 820313
