@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-22'
+datum: '2026-12-23'
 bolag:
   tsmc:
     cik: 1046179
@@ -218,6 +218,14 @@ bolag:
     namn_sec: ELI LILLY & Co
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000059478&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-21', publicerad: '2026-12-22', namn: Sulzberger Gabrielle, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 3.7721, kurs: 1314.47, belopp: 4958.0, valuta: USD, kvar: 3195.1327,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000126238826000025/xslF345X06/wk-form4_1797977920.xml'}
+    - {datum: '2026-12-21', publicerad: '2026-12-22', namn: Luciano Juan R, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 12.1088, kurs: 1314.47, belopp: 15917.0, valuta: USD, kvar: 17182.8432,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000131/xslF345X06/wk-form4_1797977879.xml'}
+    - {datum: '2026-12-21', publicerad: '2026-12-22', namn: Fyrwald J Erik, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 7.5442, kurs: 1314.47, belopp: 9917.0, valuta: USD, kvar: 75823.4432,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000005947826000129/xslF345X06/wk-form4_1797977808.xml'}
+    - {datum: '2026-12-21', publicerad: '2026-12-22', namn: Alvarez Ralph, roll: styrelse, typ: tilldelning, kod: A, riktning: köp, aktier: 9.4461, kurs: 1314.47, belopp: 12417.0, valuta: USD, kvar: 56107.4883,
+      lank: 'https://www.sec.gov/Archives/edgar/data/59478/000131021526000023/xslF345X06/wk-form4_1797977775.xml'}
     - {datum: '2026-12-01', publicerad: '2026-12-02', namn: Ho Carole, roll: 'EVP & Pres, Lilly Neuroscience', typ: option utnyttjad, kod: M, riktning: köp, aktier: 904.631, kurs: 0.0, belopp: 0.0, valuta: USD,
       kvar: 904.631, lank: 'https://www.sec.gov/Archives/edgar/data/59478/000172460526000009/xslF345X06/wk-form4_1796246140.xml'}
     - {datum: '2026-12-01', publicerad: '2026-12-02', namn: Ho Carole, roll: 'EVP & Pres, Lilly Neuroscience', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 332.445, kurs: 1394.32, belopp: 463535.0,
