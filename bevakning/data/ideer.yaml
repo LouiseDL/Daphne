@@ -4,7 +4,7 @@
 # körningen – och kursen sedan dess mot index, räknad som för de avfärdade (bevakning/data/avfardade.yaml): da, 1m, 3m,
 # 6m, 12m och nu med utv, utv_kr, index_kr och mot_index (procentenheter mot OMXSPI för bolag i kronor, annars MSCI
 # ACWI). Sidan /ideer/facit/ räknar ur den (src/lib/idefacit.ts).
-uppdaterad: '2026-12-22T23:24:20+01:00'
-dag: '2026-12-22'
+uppdaterad: '2026-12-23T23:23:57+01:00'
+dag: '2026-12-23'
 bolag: {}
 ej_hittade: []
