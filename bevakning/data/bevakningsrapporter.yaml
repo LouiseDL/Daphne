@@ -16,3 +16,4 @@ rapporter:
   - {bolag: visa, datum: '2027-01-29', rapport: Q1 2027}
   - {bolag: shell, datum: '2027-02-05', rapport: Q4 2026}
   - {bolag: hsbc, datum: '2027-02-23', rapport: Q4 2026}
+  - {bolag: tesla, datum: '2027-04-22', rapport: Q1 2027}
