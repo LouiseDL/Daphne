@@ -8,6 +8,8 @@ bolag:
     namn_sec: TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001046179&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-22', publicerad: '2026-12-23', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 1000.0, kurs: 62.85, belopp: 62850.0, valuta: USD, kvar: 9000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000883/xslF345X06/wk-form4_1798023635.xml'}
+    - {datum: '2026-12-21', publicerad: '2026-12-23', namn: Hsu Kuo-Chin, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 300.0, kurs: 359.0, belopp: 107700.0, valuta: USD, kvar: 2288.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000882/xslF345X06/wk-form4_1798023628.xml'}
     - {datum: '2026-12-07', publicerad: '2026-12-09', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.14, belopp: 3016.0, valuta: USD, kvar: 1427.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000868/xslF345X06/wk-form4_1796816341.xml'}
     - {datum: '2026-12-07', publicerad: '2026-12-09', namn: Yoo Chue-San, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 54.0, kurs: 70.14, belopp: 3788.0, valuta: USD, kvar: 6852.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000867/xslF345X06/wk-form4_1796816335.xml'}
     - {datum: '2026-12-07', publicerad: '2026-12-09', namn: Yeap Choh Fei, roll: SVP, typ: köp, kod: P, riktning: köp, aktier: 58.0, kurs: 70.14, belopp: 4068.0, valuta: USD, kvar: 168.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000866/xslF345X06/wk-form4_1796816328.xml'}
@@ -52,9 +54,6 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000791/xslF345X06/wk-form4_1794310876.xml'}
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wu Yi-Huang, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 41.0, kurs: 70.5, belopp: 2890.0, valuta: USD, kvar: 240.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000790/xslF345X06/wk-form4_1794310870.xml'}
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 1384.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000789/xslF345X06/wk-form4_1794310863.xml'}
-    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Tien Bor-Zen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 396.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000782/xslF345X06/wk-form4_1794310702.xml'}
-    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Tien Bor-Zen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 6.0, kurs: 70.5, belopp: 423.0, valuta: USD, kvar: 98.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000782/xslF345X06/wk-form4_1794310702.xml'}
-    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Lin Chris Horng-Dar, roll: VP and CIO, typ: köp, kod: P, riktning: köp, aktier: 50.0, kurs: 70.5, belopp: 3525.0, valuta: USD, kvar: 95.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000781/xslF345X06/wk-form4_1794310695.xml'}
     agare:
     - {datum: '2026-10-27', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000201238326003352/xslSCHEDULE_13G_X02/primary_doc.xml'}
   emerson:
