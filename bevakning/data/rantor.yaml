@@ -94,7 +94,7 @@ serier:
     - *id001
   obligation_2ar:
     serie: SEGVB2YC
-    senast: &id002 {datum: '2026-12-22', varde: 2.768}
+    senast: &id002 {datum: '2026-12-23', varde: 2.678}
     observationer:
     - {datum: '2026-08-26', varde: 2.407}
     - {datum: '2026-08-27', varde: 2.434}
@@ -180,10 +180,11 @@ serier:
     - {datum: '2026-12-17', varde: 2.709}
     - {datum: '2026-12-18', varde: 2.635}
     - {datum: '2026-12-21', varde: 2.694}
+    - {datum: '2026-12-22', varde: 2.768}
     - *id002
   obligation_5ar:
     serie: SEGVB5YC
-    senast: &id003 {datum: '2026-12-22', varde: 2.771}
+    senast: &id003 {datum: '2026-12-23', varde: 2.802}
     observationer:
     - {datum: '2026-08-26', varde: 2.708}
     - {datum: '2026-08-27', varde: 2.735}
@@ -269,10 +270,11 @@ serier:
     - {datum: '2026-12-17', varde: 2.742}
     - {datum: '2026-12-18', varde: 2.753}
     - {datum: '2026-12-21', varde: 2.768}
+    - {datum: '2026-12-22', varde: 2.771}
     - *id003
   obligation_10ar:
     serie: SEGVB10YC
-    senast: &id004 {datum: '2026-12-22', varde: 2.978}
+    senast: &id004 {datum: '2026-12-23', varde: 3.002}
     observationer:
     - {datum: '2026-08-26', varde: 3.007}
     - {datum: '2026-08-27', varde: 3.026}
@@ -358,4 +360,5 @@ serier:
     - {datum: '2026-12-17', varde: 2.932}
     - {datum: '2026-12-18', varde: 2.943}
     - {datum: '2026-12-21', varde: 2.965}
+    - {datum: '2026-12-22', varde: 2.978}
     - *id004
