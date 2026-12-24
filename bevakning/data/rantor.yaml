@@ -1,12 +1,11 @@
 # Riksbanken (SWEA): styrräntan och statsobligationsräntorna 2, 5 och 10 år (nollkupong), dag för dag de senaste
 # 120 dagarna. Skrivs om av källjobbet – ändra inte för hand.
-datum: '2026-12-23'
+datum: '2026-12-24'
 serier:
   styrranta:
     serie: SECBREPOEFF
     senast: &id001 {datum: '2026-12-23', varde: 2}
     observationer:
-    - {datum: '2026-08-25', varde: 1.75}
     - {datum: '2026-08-26', varde: 1.75}
     - {datum: '2026-08-27', varde: 1.75}
     - {datum: '2026-08-28', varde: 1.75}
@@ -97,7 +96,6 @@ serier:
     serie: SEGVB2YC
     senast: &id002 {datum: '2026-12-22', varde: 2.768}
     observationer:
-    - {datum: '2026-08-25', varde: 2.418}
     - {datum: '2026-08-26', varde: 2.407}
     - {datum: '2026-08-27', varde: 2.434}
     - {datum: '2026-08-28', varde: 2.492}
@@ -187,7 +185,6 @@ serier:
     serie: SEGVB5YC
     senast: &id003 {datum: '2026-12-22', varde: 2.771}
     observationer:
-    - {datum: '2026-08-25', varde: 2.721}
     - {datum: '2026-08-26', varde: 2.708}
     - {datum: '2026-08-27', varde: 2.735}
     - {datum: '2026-08-28', varde: 2.793}
@@ -277,7 +274,6 @@ serier:
     serie: SEGVB10YC
     senast: &id004 {datum: '2026-12-22', varde: 2.978}
     observationer:
-    - {datum: '2026-08-25', varde: 3.017}
     - {datum: '2026-08-26', varde: 3.007}
     - {datum: '2026-08-27', varde: 3.026}
     - {datum: '2026-08-28', varde: 3.068}
