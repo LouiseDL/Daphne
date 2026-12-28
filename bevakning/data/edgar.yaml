@@ -8,6 +8,7 @@ bolag:
     namn_sec: TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001046179&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-23', publicerad: '2026-12-28', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 1000.0, kurs: 64.46, belopp: 64460.0, valuta: USD, kvar: 10000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000886/xslF345X06/wk-form4_1798455682.xml'}
     - {datum: '2026-12-22', publicerad: '2026-12-23', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 1000.0, kurs: 62.85, belopp: 62850.0, valuta: USD, kvar: 9000.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000883/xslF345X06/wk-form4_1798023635.xml'}
     - {datum: '2026-12-21', publicerad: '2026-12-23', namn: Hsu Kuo-Chin, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 300.0, kurs: 359.0, belopp: 107700.0, valuta: USD, kvar: 2288.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000882/xslF345X06/wk-form4_1798023628.xml'}
     - {datum: '2026-12-07', publicerad: '2026-12-09', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.14, belopp: 3016.0, valuta: USD, kvar: 1427.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000868/xslF345X06/wk-form4_1796816341.xml'}
@@ -53,7 +54,6 @@ bolag:
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Zhang Kevin Xiaoqiang, roll: SVP and Deputy Co-COO, typ: köp, kod: P, riktning: köp, aktier: 65.0, kurs: 70.5, belopp: 4582.0, valuta: USD, kvar: 7471.0,
       lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000791/xslF345X06/wk-form4_1794310876.xml'}
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wu Yi-Huang, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 41.0, kurs: 70.5, belopp: 2890.0, valuta: USD, kvar: 240.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000790/xslF345X06/wk-form4_1794310870.xml'}
-    - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 1384.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000789/xslF345X06/wk-form4_1794310863.xml'}
     agare: []
   emerson:
     cik: 32604
