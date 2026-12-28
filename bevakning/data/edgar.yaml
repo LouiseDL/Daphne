@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-24'
+datum: '2026-12-28'
 bolag:
   tsmc:
     cik: 1046179
@@ -54,8 +54,7 @@ bolag:
       lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000791/xslF345X06/wk-form4_1794310876.xml'}
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Wu Yi-Huang, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 41.0, kurs: 70.5, belopp: 2890.0, valuta: USD, kvar: 240.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000790/xslF345X06/wk-form4_1794310870.xml'}
     - {datum: '2026-11-06', publicerad: '2026-11-10', namn: Yuan Lipen, roll: VP, typ: köp, kod: P, riktning: köp, aktier: 43.0, kurs: 70.5, belopp: 3032.0, valuta: USD, kvar: 1384.0, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000789/xslF345X06/wk-form4_1794310863.xml'}
-    agare:
-    - {datum: '2026-10-27', form: SCHEDULE 13G, lank: 'https://www.sec.gov/Archives/edgar/data/1046179/000201238326003352/xslSCHEDULE_13G_X02/primary_doc.xml'}
+    agare: []
   emerson:
     cik: 32604
     namn_sec: EMERSON ELECTRIC CO
@@ -313,8 +312,6 @@ bolag:
       kvar: 32530.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420126000007/xslF345X06/primarydocument.xml'}
     - {datum: '2026-10-27', publicerad: '2026-10-29', namn: Little James, roll: Executive VP Engineering, typ: sälj, kod: S, riktning: sälj, aktier: 2000.0, kurs: 185.22, belopp: 370440.0, valuta: USD,
       kvar: 32395.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000113041626000005/xslF345X06/primarydocument.xml'}
-    - {datum: '2026-10-26', publicerad: '2026-10-28', namn: Tan Derek, roll: SR VP Chief Accounting Officer, typ: sälj, kod: S, riktning: sälj, aktier: 1000.0, kurs: 186.77, belopp: 186770.0, valuta: USD,
-      kvar: 404.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000205308926000003/xslF345X06/primarydocument.xml'}
     agare: []
   mckesson:
     cik: 927653
