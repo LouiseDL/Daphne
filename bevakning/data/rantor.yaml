@@ -1,10 +1,10 @@
 # Riksbanken (SWEA): styrräntan och statsobligationsräntorna 2, 5 och 10 år (nollkupong), dag för dag de senaste
 # 120 dagarna. Skrivs om av källjobbet – ändra inte för hand.
-datum: '2026-12-28'
+datum: '2026-12-29'
 serier:
   styrranta:
     serie: SECBREPOEFF
-    senast: &id001 {datum: '2026-12-28', varde: 2}
+    senast: &id001 {datum: '2026-12-29', varde: 2}
     observationer:
     - {datum: '2026-08-31', varde: 1.75}
     - {datum: '2026-09-01', varde: 1.75}
@@ -89,10 +89,11 @@ serier:
     - {datum: '2026-12-21', varde: 2}
     - {datum: '2026-12-22', varde: 2}
     - {datum: '2026-12-23', varde: 2}
+    - {datum: '2026-12-28', varde: 2}
     - *id001
   obligation_2ar:
     serie: SEGVB2YC
-    senast: &id002 {datum: '2026-12-23', varde: 2.678}
+    senast: &id002 {datum: '2026-12-28', varde: 2.754}
     observationer:
     - {datum: '2026-08-31', varde: 2.524}
     - {datum: '2026-09-01', varde: 2.546}
@@ -176,10 +177,11 @@ serier:
     - {datum: '2026-12-18', varde: 2.635}
     - {datum: '2026-12-21', varde: 2.694}
     - {datum: '2026-12-22', varde: 2.768}
+    - {datum: '2026-12-23', varde: 2.678}
     - *id002
   obligation_5ar:
     serie: SEGVB5YC
-    senast: &id003 {datum: '2026-12-23', varde: 2.802}
+    senast: &id003 {datum: '2026-12-28', varde: 2.821}
     observationer:
     - {datum: '2026-08-31', varde: 2.853}
     - {datum: '2026-09-01', varde: 2.864}
@@ -263,10 +265,11 @@ serier:
     - {datum: '2026-12-18', varde: 2.753}
     - {datum: '2026-12-21', varde: 2.768}
     - {datum: '2026-12-22', varde: 2.771}
+    - {datum: '2026-12-23', varde: 2.802}
     - *id003
   obligation_10ar:
     serie: SEGVB10YC
-    senast: &id004 {datum: '2026-12-23', varde: 3.002}
+    senast: &id004 {datum: '2026-12-28', varde: 3.021}
     observationer:
     - {datum: '2026-08-31', varde: 3.117}
     - {datum: '2026-09-01', varde: 3.134}
@@ -350,4 +353,5 @@ serier:
     - {datum: '2026-12-18', varde: 2.943}
     - {datum: '2026-12-21', varde: 2.965}
     - {datum: '2026-12-22', varde: 2.978}
+    - {datum: '2026-12-23', varde: 3.002}
     - *id004
