@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-28'
+datum: '2026-12-29'
 bolag:
   tsmc:
     cik: 1046179
@@ -298,6 +298,8 @@ bolag:
     namn_sec: Waste Connections, Inc.
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001318220&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-22', publicerad: '2026-12-28', namn: Shea Patrick James, roll: 'Exec VP, General Counsel & Sec', typ: gåva, kod: G, riktning: sälj, aktier: 117.0, kurs: 0.0, belopp: 0.0, valuta: USD,
+      kvar: 19505.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000142822726000005/xslF345X06/primarydocument.xml'}
     - {datum: '2026-11-11', publicerad: '2026-11-13', namn: Whitney Mary Anne, roll: Executive Vice President & CFO, typ: sälj, kod: S, riktning: sälj, aktier: 5500.0, kurs: 190.0, belopp: 1045000.0, valuta: USD,
       kvar: 56935.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420226000003/xslF345X06/primarydocument.xml'}
     - {datum: '2026-11-02', publicerad: '2026-11-03', namn: Nielsen Iii Robert, roll: SR VP Operations, typ: sälj, kod: S, riktning: sälj, aktier: 1500.0, kurs: 185.5, belopp: 278250.0, valuta: USD, kvar: 1250.0,
@@ -310,8 +312,6 @@ bolag:
       kvar: 37947.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420126000007/xslF345X06/primarydocument.xml'}
     - {datum: '2026-10-29', publicerad: '2026-11-02', namn: Black Matthew Stephen, roll: Sr VP Chief Tax Officer, typ: sälj, kod: S, riktning: sälj, aktier: 5417.0, kurs: 180.04, belopp: 975277.0, valuta: USD,
       kvar: 32530.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000154420126000007/xslF345X06/primarydocument.xml'}
-    - {datum: '2026-10-27', publicerad: '2026-10-29', namn: Little James, roll: Executive VP Engineering, typ: sälj, kod: S, riktning: sälj, aktier: 2000.0, kurs: 185.22, belopp: 370440.0, valuta: USD,
-      kvar: 32395.0, lank: 'https://www.sec.gov/Archives/edgar/data/1318220/000113041626000005/xslF345X06/primarydocument.xml'}
     agare: []
   mckesson:
     cik: 927653
