@@ -3,29 +3,29 @@
 # utvecklingen 1 och 3 månader, i år och 12 månader (andelar, 0.052 = +5,2 %), börsvärdet (miljoner i kursens valuta),
 # P/E och EV/EBIT (senaste tolv månaderna) och nästa rapport ur Börsdata – eller kursen ur Yahoo Finance för bolag som
 # Börsdata saknar (kalla: yahoo). ej_hittade: bolagen jobbet inte hittade – sätt tickern med knappen Bevaka.
-uppdaterad: '2026-12-29T23:18:15+01:00'
-kpi_dag: '2026-12-29'
+uppdaterad: '2026-12-30T17:21:25+01:00'
+kpi_dag: '2026-12-30'
 bolag:
-  hsbc: {namn: HSBC, kalla: borsdata, valuta: GBP, kurs: 12.302, kursdag: '2026-12-24', utv_1m: -0.0081, utv_3m: -0.1806, utv_ar: 0.0495, utv_12m: 0.0486, pe: 11.6, evebit: 71.1, borsvarde: 211312, rapport: '2027-02-23', rapport_typ: Q4 2026}
-  meta: {namn: Meta Platforms, kalla: borsdata, valuta: USD, kurs: 729.11, kursdag: '2026-12-28', utv_1m: 0.1592, utv_3m: 0.0189, utv_ar: 0.1046, utv_12m: 0.0992, pe: 24.8, evebit: 24.0, borsvarde: 1870411, rapport: '2027-01-28', rapport_typ: Q4 2026}
+  hsbc: {namn: HSBC, kalla: borsdata, valuta: GBP, kurs: 12.194, kursdag: '2026-12-29', utv_1m: -0.0395, utv_3m: -0.1915, utv_ar: 0.0403, utv_12m: 0.0469, pe: 11.5, evebit: 71.1, borsvarde: 209456, rapport: '2027-02-23', rapport_typ: Q4 2026}
+  meta: {namn: Meta Platforms, kalla: borsdata, valuta: USD, kurs: 722.07, kursdag: '2026-12-29', utv_1m: 0.148, utv_3m: -0.0226, utv_ar: 0.0939, utv_12m: 0.0962, pe: 24.3, evebit: 23.5, borsvarde: 1832794, rapport: '2027-01-28', rapport_typ: Q4 2026}
   samsung-electronics: {namn: Samsung Electronics, kalla: yahoo, valuta: KRW, kurs: 181100.0, kursdag: '2026-12-29', utv_1m: 0.0112, utv_3m: -0.3354, utv_ar: 0.5104, utv_12m: 0.5155}
-  shell: {namn: Shell, kalla: borsdata, valuta: GBP, kurs: 38.365, kursdag: '2026-12-24', utv_1m: 0.0801, utv_3m: 0.0531, utv_ar: 0.4022, utv_12m: 0.422, pe: 8.8, evebit: 7.0, borsvarde: 216614, rapport: '2027-02-05', rapport_typ: Q4 2026}
+  shell: {namn: Shell, kalla: borsdata, valuta: GBP, kurs: 38.9, kursdag: '2026-12-29', utv_1m: 0.0685, utv_3m: 0.0811, utv_ar: 0.4218, utv_12m: 0.4345, pe: 8.9, evebit: 7.1, borsvarde: 219635, rapport: '2027-02-05', rapport_typ: Q4 2026}
   sk-hynix: {namn: SK Hynix, kalla: yahoo, valuta: KRW, kurs: 1157000.0, kursdag: '2026-12-29', utv_1m: 0.0423, utv_3m: -0.3445, utv_ar: 0.7773, utv_12m: 0.8078}
   tencent: {namn: Tencent, kalla: yahoo, valuta: HKD, kurs: 348.2, kursdag: '2026-12-29', utv_1m: -0.0108, utv_3m: -0.194, utv_ar: -0.4187, utv_12m: -0.4163}
-  tesla: {namn: Tesla, kalla: borsdata, valuta: USD, kurs: 385.83, kursdag: '2026-12-28', utv_1m: -0.0354, utv_3m: 0.0794, utv_ar: -0.1421, utv_12m: -0.1881, pe: 393.5, evebit: 343.0, borsvarde: 1273234, rapport: '2027-01-28', rapport_typ: Q4 2026}
-  visa: {namn: Visa, kalla: borsdata, valuta: USD, kurs: 447.08, kursdag: '2026-12-28', utv_1m: 0.0408, utv_3m: 0.2158, utv_ar: 0.2748, utv_12m: 0.2594, pe: 36.3, evebit: 28.5, borsvarde: 844513, rapport: '2027-01-29', rapport_typ: Q1 2027}
+  tesla: {namn: Tesla, kalla: borsdata, valuta: USD, kurs: 384.24, kursdag: '2026-12-29', utv_1m: -0.0394, utv_3m: 0.089, utv_ar: -0.1456, utv_12m: -0.164, pe: 384.2, evebit: 334.7, borsvarde: 1243208, rapport: '2027-01-28', rapport_typ: Q4 2026}
+  visa: {namn: Visa, kalla: borsdata, valuta: USD, kurs: 446.89, kursdag: '2026-12-29', utv_1m: 0.0403, utv_3m: 0.2214, utv_ar: 0.2742, utv_12m: 0.2602, pe: 36.2, evebit: 28.5, borsvarde: 843532, rapport: '2027-01-29', rapport_typ: Q1 2027}
 innehav:
-  alphabet: {kalla: borsdata, valuta: USD, kurs: 290.16, kursdag: '2026-12-28', utv_1m: 0.0553, utv_3m: -0.1534, utv_ar: -0.073, utv_12m: -0.0745, pe: 15.1, evebit: 21.9, borsvarde: 3557465, rapport: '2027-02-04', rapport_typ: Q4 2026}
-  amphenol: {kalla: borsdata, valuta: USD, kurs: 79.0, kursdag: '2026-12-28', utv_1m: 0.0514, utv_3m: -0.0664, utv_ar: 0.1692, utv_12m: 0.1497, pe: 32.5, evebit: 22.0, borsvarde: 192991, rapport: '2027-01-27', rapport_typ: Q4 2026}
-  analog-devices: {kalla: borsdata, valuta: USD, kurs: 362.43, kursdag: '2026-12-28', utv_1m: 0.0475, utv_3m: -0.0835, utv_ar: 0.3364, utv_12m: 0.3092, pe: 35.0, evebit: 30.8, borsvarde: 174815, rapport: '2027-05-20', rapport_typ: Q2 2027}
-  arista: {kalla: borsdata, valuta: USD, kurs: 234.69, kursdag: '2026-12-28', utv_1m: 0.3432, utv_3m: 0.1453, utv_ar: 0.7911, utv_12m: 0.7801, pe: 62.2, evebit: 53.9, borsvarde: 295386, rapport: '2027-02-12', rapport_typ: Q4 2026}
-  broadcom: {kalla: borsdata, valuta: USD, kurs: 404.12, kursdag: '2026-12-28', utv_1m: 0.2938, utv_3m: 0.156, utv_ar: 0.1676, utv_12m: 0.1476, pe: 41.7, evebit: 34.9, borsvarde: 1895492, rapport: '2027-03-04', rapport_typ: Q1 2027}
-  costco: {kalla: borsdata, valuta: USD, kurs: 1053.08, kursdag: '2026-12-28', utv_1m: -0.0407, utv_3m: 0.141, utv_ar: 0.2212, utv_12m: 0.2058, pe: 48.0, evebit: 37.2, borsvarde: 466924, rapport: '2027-03-04', rapport_typ: Q2 2027}
-  eli-lilly: {kalla: borsdata, valuta: USD, kurs: 1346.24, kursdag: '2026-12-28', utv_1m: -0.0331, utv_3m: 0.1363, utv_ar: 0.2527, utv_12m: 0.2491, pe: 43.8, evebit: 28.2, borsvarde: 1206224, rapport: '2027-02-04', rapport_typ: Q4 2026}
-  emerson: {kalla: borsdata, valuta: USD, kurs: 164.77, kursdag: '2026-12-28', utv_1m: 0.0153, utv_3m: 0.0338, utv_ar: 0.2415, utv_12m: 0.2141, pe: 34.2, evebit: 25.7, borsvarde: 91993, rapport: '2027-02-03', rapport_typ: Q1 2027}
-  jpmorgan: {kalla: borsdata, valuta: USD, kurs: 311.42, kursdag: '2026-12-28', utv_1m: -0.0357, utv_3m: -0.0748, utv_ar: -0.0335, utv_12m: -0.0503, pe: 13.0, evebit: 53.1, borsvarde: 842615, rapport: '2027-01-14', rapport_typ: Q4 2026}
-  mckesson: {kalla: borsdata, valuta: USD, kurs: 1098.5, kursdag: '2026-12-28', utv_1m: 0.0212, utv_3m: 0.2829, utv_ar: 0.3392, utv_12m: 0.3263, pe: 28.1, evebit: 19.4, borsvarde: 131252, rapport: '2027-02-03', rapport_typ: Q3 2027}
-  prologis: {kalla: borsdata, valuta: USD, kurs: 133.21, kursdag: '2026-12-28', utv_1m: 0.0493, utv_3m: 0.0058, utv_ar: 0.0435, utv_12m: 0.035, pe: 29.2, evebit: 44.4, borsvarde: 124329, rapport: '2027-01-21', rapport_typ: Q4 2026}
-  tsmc: {kalla: borsdata, valuta: USD, kurs: 348.03, kursdag: '2026-12-28', utv_1m: -0.015, utv_3m: -0.2315, utv_ar: 0.1452, utv_12m: 0.1492, pe: 22.8, evebit: 19.1, borsvarde: 1805308, rapport: '2027-01-15', rapport_typ: Q4 2026}
-  waste-management: {kalla: borsdata, valuta: USD, kurs: 242.98, kursdag: '2026-12-28', utv_1m: -0.0142, utv_3m: 0.177, utv_ar: 0.1059, utv_12m: 0.099, pe: 31.6, evebit: 24.8, borsvarde: 97007, rapport: '2027-02-03', rapport_typ: Q4 2026}
+  alphabet: {kalla: borsdata, valuta: USD, kurs: 285.55, kursdag: '2026-12-29', utv_1m: 0.0385, utv_3m: -0.1624, utv_ar: -0.0877, utv_12m: -0.0893, pe: 14.7, evebit: 21.3, borsvarde: 3468076, rapport: '2027-02-04', rapport_typ: Q4 2026}
+  amphenol: {kalla: borsdata, valuta: USD, kurs: 78.38, kursdag: '2026-12-29', utv_1m: 0.0431, utv_3m: -0.0707, utv_ar: 0.16, utv_12m: 0.1451, pe: 32.5, evebit: 21.9, borsvarde: 192770, rapport: '2027-01-27', rapport_typ: Q4 2026}
+  analog-devices: {kalla: borsdata, valuta: USD, kurs: 358.64, kursdag: '2026-12-29', utv_1m: 0.0365, utv_3m: -0.0994, utv_ar: 0.3224, utv_12m: 0.3012, pe: 34.9, evebit: 30.7, borsvarde: 174484, rapport: '2027-02-18', rapport_typ: Q1 2027}
+  arista: {kalla: borsdata, valuta: USD, kurs: 232.72, kursdag: '2026-12-29', utv_1m: 0.3319, utv_3m: 0.1472, utv_ar: 0.7761, utv_12m: 0.7348, pe: 61.7, evebit: 53.5, borsvarde: 293093, rapport: '2027-02-12', rapport_typ: Q4 2026}
+  broadcom: {kalla: borsdata, valuta: USD, kurs: 397.98, kursdag: '2026-12-29', utv_1m: 0.2742, utv_3m: 0.1208, utv_ar: 0.1499, utv_12m: 0.1391, pe: 41.6, evebit: 34.9, borsvarde: 1893589, rapport: '2027-03-04', rapport_typ: Q1 2027}
+  costco: {kalla: borsdata, valuta: USD, kurs: 1056.83, kursdag: '2026-12-29', utv_1m: -0.0373, utv_3m: 0.143, utv_ar: 0.2255, utv_12m: 0.2178, pe: 48.2, evebit: 37.4, borsvarde: 469153, rapport: '2027-03-04', rapport_typ: Q2 2027}
+  eli-lilly: {kalla: borsdata, valuta: USD, kurs: 1350.39, kursdag: '2026-12-29', utv_1m: -0.0302, utv_3m: 0.1399, utv_ar: 0.2566, utv_12m: 0.2518, pe: 43.8, evebit: 28.2, borsvarde: 1206742, rapport: '2027-02-04', rapport_typ: Q4 2026}
+  emerson: {kalla: borsdata, valuta: USD, kurs: 164.95, kursdag: '2026-12-29', utv_1m: 0.0164, utv_3m: 0.049, utv_ar: 0.2428, utv_12m: 0.2199, pe: 34.3, evebit: 25.7, borsvarde: 92306, rapport: '2027-02-03', rapport_typ: Q1 2027}
+  jpmorgan: {kalla: borsdata, valuta: USD, kurs: 311.19, kursdag: '2026-12-29', utv_1m: -0.0364, utv_3m: -0.071, utv_ar: -0.0342, utv_12m: -0.0388, pe: 13.0, evebit: 53.1, borsvarde: 841777, rapport: '2027-01-14', rapport_typ: Q4 2026}
+  mckesson: {kalla: borsdata, valuta: USD, kurs: 1106.82, kursdag: '2026-12-29', utv_1m: 0.029, utv_3m: 0.2798, utv_ar: 0.3493, utv_12m: 0.3328, pe: 28.4, evebit: 19.6, borsvarde: 132929, rapport: '2027-02-03', rapport_typ: Q3 2027}
+  prologis: {kalla: borsdata, valuta: USD, kurs: 131.64, kursdag: '2026-12-29', utv_1m: 0.0369, utv_3m: -0.0073, utv_ar: 0.0312, utv_12m: 0.0246, pe: 28.9, evebit: 44.1, borsvarde: 123020, rapport: '2027-01-21', rapport_typ: Q4 2026}
+  tsmc: {kalla: borsdata, valuta: USD, kurs: 342.59, kursdag: '2026-12-29', utv_1m: -0.0304, utv_3m: -0.2503, utv_ar: 0.1273, utv_12m: 0.1385, pe: 22.5, evebit: 18.7, borsvarde: 1776682, rapport: '2027-01-15', rapport_typ: Q4 2026}
+  waste-management: {kalla: borsdata, valuta: USD, kurs: 243.42, kursdag: '2026-12-29', utv_1m: -0.0125, utv_3m: 0.1754, utv_ar: 0.1079, utv_12m: 0.0951, pe: 31.9, evebit: 25.0, borsvarde: 97770, rapport: '2027-02-03', rapport_typ: Q4 2026}
 ej_hittade: [roche]
