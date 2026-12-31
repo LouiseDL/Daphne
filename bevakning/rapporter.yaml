@@ -234,6 +234,11 @@ rapporter:
     rapport: 'Q1 2027'
     bekraftad: false
     kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
+  - bolag: eli-lilly
+    datum: 2027-04-30
+    rapport: 'Q1 2027'
+    bekraftad: false
+    kalla: 'Börsdata (rapportkalender, preliminärt för bolag utanför Norden)'
   - bolag: national-grid
     datum: 2027-05-13
     rapport: 'Helår 2026/27'
