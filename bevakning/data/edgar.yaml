@@ -1,7 +1,7 @@
 # SEC EDGAR för innehaven med amerikansk notering: insynshandel (Form 4) de senaste 60 dagarna – typ P köp,
 # S sälj, A tilldelning, M option utnyttjad, F skatt vid intjäning – och ägaranmälningar (SC 13D/G). Skrivs om av
 # källjobbet – ändra inte för hand. kvar = aktier efter transaktionen.
-datum: '2026-12-29'
+datum: '2026-12-31'
 bolag:
   tsmc:
     cik: 1046179
@@ -60,6 +60,14 @@ bolag:
     namn_sec: EMERSON ELECTRIC CO
     lank: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000032604&type=4&owner=include&count=40
     insyn:
+    - {datum: '2026-12-28', publicerad: '2026-12-30', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: sälj, aktier: 24691.0, kurs: null, belopp: null, valuta: USD, kvar: 183844.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000018/xslF345X06/wk-form4_1798664715.xml'}
+    - {datum: '2026-12-28', publicerad: '2026-12-30', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: köp, aktier: 24691.0, kurs: null, belopp: null, valuta: USD, kvar: 74503.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000018/xslF345X06/wk-form4_1798664715.xml'}
+    - {datum: '2026-12-28', publicerad: '2026-12-30', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: sälj, aktier: 24691.0, kurs: null, belopp: null, valuta: USD, kvar: 159153.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000018/xslF345X06/wk-form4_1798664715.xml'}
+    - {datum: '2026-12-28', publicerad: '2026-12-30', namn: Krishnan Ram R., roll: Executive Vice Pres & COO, typ: gåva, kod: G, riktning: köp, aktier: 24691.0, kurs: null, belopp: null, valuta: USD, kvar: 24691.0,
+      lank: 'https://www.sec.gov/Archives/edgar/data/32604/000184794626000018/xslF345X06/wk-form4_1798664715.xml'}
     - {datum: '2026-12-21', publicerad: '2026-12-23', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: option utnyttjad, kod: M, riktning: köp, aktier: 5347.0, kurs: 64.44, belopp: 344561.0, valuta: USD,
       kvar: 150816.0, lank: 'https://www.sec.gov/Archives/edgar/data/32604/000136309226000008/xslF345X06/wk-form4_1798060137.xml'}
     - {datum: '2026-12-21', publicerad: '2026-12-23', namn: Baughman Michael J, roll: 'Exec VP, CFO & CAO', typ: skatt vid intjäning, kod: F, riktning: sälj, aktier: 1463.0, kurs: 164.0, belopp: 239932.0,
