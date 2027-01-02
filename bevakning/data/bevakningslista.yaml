@@ -3,8 +3,8 @@
 # utvecklingen 1 och 3 månader, i år och 12 månader (andelar, 0.052 = +5,2 %), börsvärdet (miljoner i kursens valuta),
 # P/E och EV/EBIT (senaste tolv månaderna) och nästa rapport ur Börsdata – eller kursen ur Yahoo Finance för bolag som
 # Börsdata saknar (kalla: yahoo). ej_hittade: bolagen jobbet inte hittade – sätt tickern med knappen Bevaka.
-uppdaterad: '2027-01-01T17:20:06+01:00'
-kpi_dag: '2027-01-01'
+uppdaterad: '2027-01-02T06:18:56+01:00'
+kpi_dag: '2027-01-02'
 bolag:
   hsbc: {namn: HSBC, kalla: borsdata, valuta: GBP, kurs: 12.142, kursdag: '2026-12-31', utv_1m: -0.0504, utv_3m: -0.1549, utv_ar: 0.0358, utv_12m: 0.0358, pe: 11.4, evebit: 71.0, borsvarde: 208563, rapport: '2027-02-23', rapport_typ: Q4 2026}
   meta: {namn: Meta Platforms, kalla: borsdata, valuta: USD, kurs: 703.13, kursdag: '2026-12-31', utv_1m: 0.0851, utv_3m: -0.0314, utv_ar: 0.0652, utv_12m: 0.0652, pe: 23.7, evebit: 22.9, borsvarde: 1784720, rapport: '2027-01-28', rapport_typ: Q4 2026}
@@ -17,7 +17,7 @@ bolag:
 innehav:
   alphabet: {kalla: borsdata, valuta: USD, kurs: 281.25, kursdag: '2026-12-31', utv_1m: -0.0624, utv_3m: -0.1685, utv_ar: -0.1014, utv_12m: -0.1014, pe: 14.5, evebit: 21.0, borsvarde: 3415852, rapport: '2027-02-04', rapport_typ: Q4 2026}
   amphenol: {kalla: borsdata, valuta: USD, kurs: 76.04, kursdag: '2026-12-31', utv_1m: -0.0927, utv_3m: -0.1124, utv_ar: 0.1254, utv_12m: 0.1254, pe: 31.5, evebit: 21.3, borsvarde: 187015, rapport: '2027-01-27', rapport_typ: Q4 2026}
-  analog-devices: {kalla: borsdata, valuta: USD, kurs: 350.52, kursdag: '2026-12-31', utv_1m: -0.0506, utv_3m: -0.1337, utv_ar: 0.2925, utv_12m: 0.2925, pe: 34.1, evebit: 30.1, borsvarde: 170534, rapport: '2027-05-20', rapport_typ: Q2 2027}
+  analog-devices: {kalla: borsdata, valuta: USD, kurs: 350.52, kursdag: '2026-12-31', utv_1m: -0.0506, utv_3m: -0.1337, utv_ar: 0.2925, utv_12m: 0.2925, pe: 34.1, evebit: 30.1, borsvarde: 170534, rapport: '2027-02-18', rapport_typ: Q1 2027}
   arista: {kalla: borsdata, valuta: USD, kurs: 228.02, kursdag: '2026-12-31', utv_1m: 0.1651, utv_3m: 0.1151, utv_ar: 0.7402, utv_12m: 0.7402, pe: 60.5, evebit: 52.4, borsvarde: 287174, rapport: '2027-02-12', rapport_typ: Q4 2026}
   broadcom: {kalla: borsdata, valuta: USD, kurs: 386.85, kursdag: '2026-12-31', utv_1m: 0.1316, utv_3m: 0.1257, utv_ar: 0.1177, utv_12m: 0.1177, pe: 40.5, evebit: 33.9, borsvarde: 1840632, rapport: '2027-03-04', rapport_typ: Q1 2027}
   costco: {kalla: borsdata, valuta: USD, kurs: 1051.37, kursdag: '2026-12-31', utv_1m: -0.0239, utv_3m: 0.1491, utv_ar: 0.2192, utv_12m: 0.2192, pe: 47.9, evebit: 37.2, borsvarde: 466729, rapport: '2027-03-04', rapport_typ: Q2 2027}
